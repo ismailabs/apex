@@ -34,6 +34,17 @@ for (const m of MAPS.LIST) {
   assert.strictEqual(td.VL.length, td.N, `${m.id}: VL length mismatch`);
   assert.strictEqual(td.LINE.length, td.N, `${m.id}: LINE length mismatch`);
   assert.strictEqual(td.GRAVEL.length, td.N, `${m.id}: GRAVEL length mismatch`);
+  assert.strictEqual(td.Y.length, td.N, `${m.id}: Y length mismatch`);
+  assert.strictEqual(td.slope.length, td.N, `${m.id}: slope length mismatch`);
+  for (let i = 0; i < td.N; i++) {
+    assert(Number.isFinite(td.Y[i]) && Number.isFinite(td.slope[i]), `${m.id}: non-finite elevation`);
+  }
+  if (m.id === 'classic') {
+    assert(td.Y.every(v => v === 0), 'classic must remain flat (Y=0)');
+  } else {
+    assert(td.LEN > 2500, `${m.id}: expected longer circuit (LEN=${td.LEN})`);
+    assert(Math.max(...td.Y) > 5, `${m.id}: expected hills/elevation`);
+  }
   for (const [x, z] of td.P) {
     assert(Number.isFinite(x) && Number.isFinite(z), `${m.id}: non-finite track point`);
   }
