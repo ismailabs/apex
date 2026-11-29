@@ -81,9 +81,33 @@ export async function setMap(map) {
   if (error) throw error;
 }
 
-export async function startRace() {
-  const { error } = await client.rpc('start_race');
+async function getRaceClockFromRpc(rpcName) {
+  const perfBefore = performance.now();
+  const localBefore = Date.now();
+  const { data, error } = await client.rpc(rpcName);
+  const localAfter = Date.now();
+  const perfAfter = performance.now();
   if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  const serverNowMs = Date.parse(row?.server_now);
+  const startAtMs = Date.parse(row?.start_at);
+  if (!Number.isFinite(serverNowMs) || !Number.isFinite(startAtMs)) throw new Error('The server did not return the shared race start time.');
+  const perfMidpoint = (perfBefore + perfAfter) / 2;
+  return {
+    startAtPerf: perfMidpoint + (startAtMs - serverNowMs),
+    clockOffsetMs: serverNowMs - (localBefore + localAfter) / 2,
+    roundTripMs: perfAfter - perfBefore,
+    serverNowMs,
+    startAtMs,
+  };
+}
+
+export async function startRace() {
+  return getRaceClockFromRpc('start_race');
+}
+
+export async function getRaceClock() {
+  return getRaceClockFromRpc('get_race_clock');
 }
 
 export async function endRace() {
@@ -114,6 +138,12 @@ window.APEX_MULTIPLAYER_NET = {
   links: new Map(),
   endRace,
   sendSnapshot(buffer) { for (const id of this.links.keys()) fastSend(id, buffer); },
+  sendPaused(paused) {
+    const payload = { t: 'paused', paused: !!paused };
+    for (const entry of this.links.values()) if (entry.ctrl?.open) {
+      try { entry.ctrl.send(payload); } catch (_) {}
+    }
+  },
   sendFinish(time) {
     const payload = { t: 'finish', time };
     for (const entry of this.links.values()) if (entry.ctrl?.open) {

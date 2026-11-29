@@ -1,6 +1,7 @@
 import {
   createRoom,
   fetchRoomState,
+  getRaceClock,
   getUser,
   joinRoom,
   leaveRoom,
@@ -37,6 +38,8 @@ let lastMapSent = '';
 let operationPending = false;
 let peer = null;
 let localPeerId = '';
+let peerIdPublished = false;
+let roomMessageBase = '';
 let roomPlayers = [];
 let onlineRaceActive = false;
 let onlineRaceStartPending = false;
@@ -48,6 +51,7 @@ let externalSignOutPending = false;
 const peerLinks = new Map();
 const pendingConnections = new Map();
 const watchedPeerConnections = new WeakSet();
+const peerWatch = new Map();
 
 function playerName(user) {
   return user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Racer';
@@ -63,13 +67,7 @@ function isValidRoomCode(value) {
   return /^\d{4}$/.test(value);
 }
 
-function normalizeSnapshot(data) {
-  if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) return null;
-  const buf = data instanceof ArrayBuffer ? data : data.buffer;
-  const off = data instanceof ArrayBuffer ? 0 : data.byteOffset;
-  if (off % Float32Array.BYTES_PER_ELEMENT !== 0 || data.byteLength < 8 * Float32Array.BYTES_PER_ELEMENT) return null;
-  return new Float32Array(buf, off, 8);
-}
+const normalizeSnapshot = data => window.APEX_NET_CODEC.toSnapshot(data);
 
 function debugRemote(userId) {
   const debug = window.APEX_MULTIPLAYER_DEBUG;
@@ -77,7 +75,7 @@ function debugRemote(userId) {
   return debug.remotes[userId] || (debug.remotes[userId] = {
     sent: 0, received: 0, rejected: 0, lastSnapshotAt: 0,
     txPerSecond: 0, rxPerSecond: 0, rejectPerSecond: 0,
-    connOpen: false, ice: '—', candidate: '—',
+    connOpen: false, connectionState: 'waiting', ice: '—', candidate: '—', warning: '', path: 'p2p',
   });
 }
 
@@ -94,6 +92,7 @@ async function updateDebugIce(userId, connection) {
   if (!debug || !connection?.peerConnection) return;
   const pc = connection.peerConnection;
   debug.ice = pc.iceConnectionState || '—';
+  debug.rtc = pc.connectionState || '—';
   try {
     const stats = await pc.getStats();
     let selected = null;
@@ -135,7 +134,51 @@ if (window.APEX_MULTIPLAYER_DEBUG) {
 }
 
 function setRoomMessage(message = '') {
-  $('roomMessage').textContent = message;
+  roomMessageBase = message;
+  renderRoomMessage();
+}
+
+function renderRoomMessage() {
+  const warnings = [];
+  for (const player of roomPlayers) {
+    if (player.user_id === currentUser?.id) continue;
+    const warning = peerWatch.get(player.user_id)?.warning;
+    if (warning) warnings.push(warning);
+  }
+  $('roomMessage').textContent = [roomMessageBase, ...warnings].filter(Boolean).join('\n');
+  gameUI.setConnectionWarning(warnings.join('\n'));
+}
+
+function peerLinkOpen(userId) {
+  const entry = peerLinks.get(userId);
+  return Boolean(entry?.fast?.open && entry?.ctrl?.open);
+}
+
+function watchPeer(player) {
+  if (!player || player.user_id === currentUser?.id || !activeRoomCode) return;
+  let state = peerWatch.get(player.user_id);
+  if (!state) peerWatch.set(player.user_id, state = { timer: null, warning: '', failed: false });
+  if (peerLinkOpen(player.user_id)) {
+    if (state.timer !== null) clearTimeout(state.timer);
+    state.timer = null;
+    state.warning = '';
+    state.failed = false;
+    const debug = debugRemote(player.user_id);
+    if (debug) { debug.connectionState = 'open'; debug.warning = ''; }
+    renderRoomMessage();
+    return;
+  }
+  if (state.timer !== null) return;
+  const roomCode = activeRoomCode;
+  state.timer = setTimeout(() => {
+    state.timer = null;
+    if (roomCode !== activeRoomCode || !roomPlayers.some(item => item.user_id === player.user_id) || peerLinkOpen(player.user_id)) return;
+    state.failed = true;
+    state.warning = `Can't connect to ${player.display_name || 'Racer'}. Their network may block direct connections.`;
+    const debug = debugRemote(player.user_id);
+    if (debug) { debug.connectionState = 'timed out'; debug.warning = state.warning; }
+    renderRoomMessage();
+  }, 8000);
 }
 
 function setLobbyMessage(message = '') {
@@ -167,7 +210,16 @@ function refreshConnectionDots() {
     if (userId !== currentUser?.id && window.APEX_MULTIPLAYER_DEBUG) {
       const remote = debugRemote(userId);
       remote.connOpen = Boolean(entry?.fast?.open);
-      if (entry?.fast?.peerConnection) remote.ice = entry.fast.peerConnection.iceConnectionState || '—';
+      const pc = entry?.fast?.peerConnection;
+      if (pc) { remote.ice = pc.iceConnectionState || '—'; remote.rtc = pc.connectionState || '—'; }
+      const watched = peerWatch.get(userId);
+      remote.connectionState = entry?.fast?.open && entry?.ctrl?.open ? 'open' : watched?.failed ? 'timed out' : entry?.fast || entry?.ctrl ? 'connecting' : playerPeerIdMissing(userId) ? 'waiting for peer ID' : 'waiting';
+      remote.warning = watched?.warning || '';
+      remote.path = 'p2p';
+    }
+    if (userId !== currentUser?.id) {
+      const player = roomPlayers.find(item => item.user_id === userId);
+      if (player) watchPeer(player);
     }
   }
   const debug = window.APEX_MULTIPLAYER_DEBUG;
@@ -176,7 +228,7 @@ function refreshConnectionDots() {
     debug.peerId = localPeerId || '—';
     let total = 0;
     let open = 0;
-    for (const player of roomPlayers) {
+  for (const player of roomPlayers) {
       if (player.user_id === currentUser?.id) continue;
       total++;
       const entry = peerLinks.get(player.user_id);
@@ -204,11 +256,17 @@ function watchIceConnectionState(connection) {
   reportState();
 }
 
+function playerPeerIdMissing(userId) {
+  return !roomPlayers.some(player => player.user_id === userId && player.peer_id);
+}
+
 function closePeerLink(userId) {
   const entry = peerLinks.get(userId);
   if (!entry) return;
   peerLinks.delete(userId);
   window.APEX_MULTIPLAYER_NET?.links.delete(userId);
+  if (entry.fastRetryTimer !== null) clearTimeout(entry.fastRetryTimer);
+  if (entry.ctrlRetryTimer !== null) clearTimeout(entry.ctrlRetryTimer);
   entry.fast?.close();
   entry.ctrl?.close();
   refreshConnectionDots();
@@ -230,10 +288,25 @@ function peerLinkFor(userId, peerId) {
     entry = null;
   }
   if (!entry) {
-    entry = { peerId, fast: null, ctrl: null };
+    entry = { peerId, fast: null, ctrl: null, fastRetries: 0, ctrlRetries: 0, fastRetryTimer: null, ctrlRetryTimer: null };
     peerLinks.set(userId, entry);
   }
   return entry;
+}
+
+function schedulePeerRetry(userId, field) {
+  if (!activeRoomCode || !currentUser?.id || currentUser.id >= userId) return;
+  const entry = peerLinks.get(userId);
+  if (!entry) return;
+  const timerKey = `${field}RetryTimer`, retriesKey = `${field}Retries`;
+  if (entry[timerKey] !== null || entry[retriesKey] >= 3) return;
+  const retryNumber = ++entry[retriesKey];
+  entry[timerKey] = setTimeout(() => {
+    entry[timerKey] = null;
+    const player = roomPlayers.find(item => item.user_id === userId);
+    if (entry[field] || !player?.peer_id || !peer?.open || !peerIdPublished || peerLinks.get(userId) !== entry) return;
+    connectPeerChannel(player, field);
+  }, retryNumber * 750);
 }
 
 function bindPeerConnection(userId, peerId, connection) {
@@ -271,6 +344,10 @@ function bindPeerConnection(userId, peerId, connection) {
       gameUI.receiveSnapshot(userId, f32);
     } else if (data?.t === 'finish' && Number.isFinite(data.time)) {
       gameUI.receiveFinish(userId, data.time);
+    } else if (data?.t === 'paused' && typeof data.paused === 'boolean') {
+      gameUI.setRemotePaused(userId, data.paused);
+      const remote = debugRemote(userId);
+      if (remote) remote.paused = data.paused;
     }
   });
   watchIceConnectionState(connection);
@@ -278,8 +355,10 @@ function bindPeerConnection(userId, peerId, connection) {
     console.info('[conn] open', connection.peer, field);
     const remote = debugRemote(userId);
     if (remote && field === 'fast') remote.connOpen = true;
+    if (entry) entry[`${field}Retries`] = 0;
     watchIceConnectionState(connection);
     if (field === 'fast') void updateDebugIce(userId, connection);
+    else if (document.hidden) window.APEX_MULTIPLAYER_NET?.sendPaused(true);
     refreshConnectionDots();
   });
   connection.on('close', () => {
@@ -288,12 +367,14 @@ function bindPeerConnection(userId, peerId, connection) {
     if (remote && field === 'fast') remote.connOpen = false;
     if (peerLinks.get(userId) === entry && entry[field] === connection) entry[field] = null;
     refreshConnectionDots();
+    schedulePeerRetry(userId, field);
   });
   connection.on('error', error => {
     console.info('[conn] error', connection.peer, field, friendlyError(error));
     if (peerLinks.get(userId) === entry && entry[field] === connection) entry[field] = null;
     connection.close();
     refreshConnectionDots();
+    schedulePeerRetry(userId, field);
     if (activeRoomCode) setRoomMessage(`Peer connection issue: ${friendlyError(error)}`);
   });
   refreshConnectionDots();
@@ -304,52 +385,61 @@ function handleIncomingConnection(connection) {
     connection.close();
     return;
   }
-  const player = roomPlayers.find(item => item.peer_id === connection.peer && item.user_id !== currentUser?.id);
+  const userId = connection.metadata?.userId;
+  if (!userId || userId === currentUser?.id) { connection.close(); return; }
+  const player = roomPlayers.find(item => item.user_id === userId && item.user_id !== currentUser?.id);
   if (player) {
-    bindPeerConnection(player.user_id, connection.peer, connection);
+    if (player.peer_id && player.peer_id !== connection.peer) { connection.close(); return; }
+    bindPeerConnection(userId, connection.peer, connection);
     return;
   }
-  let waiting = pendingConnections.get(connection.peer);
-  if (!waiting) pendingConnections.set(connection.peer, waiting = []);
+  let waiting = pendingConnections.get(userId);
+  if (!waiting) pendingConnections.set(userId, waiting = []);
   if (waiting.length >= 2) connection.close();
   else waiting.push(connection);
 }
 
 function connectPeerChannel(player, label) {
+  if (!peer?.open || !peerIdPublished || !player.peer_id || currentUser.id >= player.user_id) return;
   const entry = peerLinkFor(player.user_id, player.peer_id);
-  if (entry[label]) return;
+  if (entry[label] || entry[`${label}RetryTimer`] !== null) return;
   const options = label === 'fast'
-    ? { label: 'fast', reliable: false, serialization: 'raw' }
-    : { label: 'ctrl', reliable: true, serialization: 'json' };
+    ? { label: 'fast', reliable: false, serialization: 'raw', metadata: { userId: currentUser.id } }
+    : { label: 'ctrl', reliable: true, serialization: 'json', metadata: { userId: currentUser.id } };
   try {
     bindPeerConnection(player.user_id, player.peer_id, peer.connect(player.peer_id, options));
   } catch (error) {
     setRoomMessage(`Could not connect to ${player.display_name || 'a player'}: ${friendlyError(error)}`);
+    schedulePeerRetry(player.user_id, label);
   }
 }
 
 function reconcilePeerMesh(players) {
   roomPlayers = players;
-  const participants = players.filter(player => player.user_id !== currentUser?.id && player.peer_id);
-  const byPeerId = new Map(participants.map(player => [player.peer_id, player]));
+  const participants = players.filter(player => player.user_id !== currentUser?.id);
 
   for (const userId of peerLinks.keys()) {
     const player = players.find(item => item.user_id === userId);
     if (!player?.peer_id || player.peer_id !== peerLinks.get(userId).peerId) closePeerLink(userId);
   }
 
-  for (const [peerId, connections] of pendingConnections) {
-    const player = byPeerId.get(peerId);
+  for (const [userId, connections] of pendingConnections) {
+    const player = players.find(item => item.user_id === userId);
     if (!player) continue;
-    pendingConnections.delete(peerId);
-    for (const connection of connections) bindPeerConnection(player.user_id, peerId, connection);
+    pendingConnections.delete(userId);
+    for (const connection of connections) {
+      if (player.peer_id && player.peer_id !== connection.peer) connection.close();
+      else bindPeerConnection(userId, connection.peer, connection);
+    }
   }
 
-  if (peer?.open && currentUser?.id) {
+  if (peer?.open && peerIdPublished && currentUser?.id) {
     for (const player of participants) {
       if (currentUser.id < player.user_id) {
-        connectPeerChannel(player, 'fast');
-        connectPeerChannel(player, 'ctrl');
+        if (player.peer_id) {
+          connectPeerChannel(player, 'fast');
+          connectPeerChannel(player, 'ctrl');
+        }
       }
     }
   }
@@ -375,7 +465,9 @@ function ensurePeer() {
       if (window.APEX_MULTIPLAYER_DEBUG) { window.APEX_MULTIPLAYER_DEBUG.peerOpen = true; window.APEX_MULTIPLAYER_DEBUG.peerId = peerId; }
       try {
         await updateMe(null, peerId);
+        peerIdPublished = true;
       } catch (error) {
+        peerIdPublished = false;
         if (activeRoomCode) setRoomMessage(friendlyError(error));
       }
       reconcilePeerMesh(roomPlayers);
@@ -386,6 +478,7 @@ function ensurePeer() {
       if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.peerOpen = false;
       if (activeRoomCode) setRoomMessage('PeerJS signaling disconnected. Existing peer connections may remain open.');
       refreshConnectionDots();
+      try { instance.reconnect(); } catch (error) { console.info('[peer] reconnect error', friendlyError(error)); }
     });
     instance.on('error', error => {
       console.info('[peer] error', friendlyError(error));
@@ -399,6 +492,7 @@ function ensurePeer() {
       if (peer !== instance) return;
       peer = null;
       localPeerId = '';
+      peerIdPublished = false;
       closePeerConnections();
     });
   } catch (error) {
@@ -407,13 +501,17 @@ function ensurePeer() {
 }
 
 async function publishPeerId() {
-  if (peer?.open && localPeerId) await updateMe(null, localPeerId);
+  if (peer?.open && localPeerId) {
+    await updateMe(null, localPeerId);
+    peerIdPublished = true;
+  }
 }
 
 function destroyPeer() {
   const oldPeer = peer;
   peer = null;
   localPeerId = '';
+  peerIdPublished = false;
   closePeerConnections();
   if (oldPeer && !oldPeer.destroyed) oldPeer.destroy();
 }
@@ -508,10 +606,15 @@ function closeRoomView() {
   if (unsubscribeRoom) unsubscribeRoom();
   unsubscribeRoom = null;
   activeRoomCode = '';
+  peerIdPublished = false;
   if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
   firstRoomUpdate = true;
   lastMapSent = '';
   roomPlayers = [];
+  roomMessageBase = '';
+  for (const state of peerWatch.values()) if (state.timer !== null) clearTimeout(state.timer);
+  peerWatch.clear();
+  renderRoomMessage();
   restorePickers();
 }
 
@@ -555,22 +658,16 @@ function claimOnlineRaceStart(status) {
   return true;
 }
 
-function peerConnectionsOpen(players) {
-  return players.every(player => player.user_id === currentUser?.id || (
-    peerLinks.get(player.user_id)?.fast?.open && peerLinks.get(player.user_id)?.ctrl?.open
-  ));
-}
-
 async function startOnlineRaceAfterPeers(code, room, players, generation) {
-  const deadline = Date.now() + 8000;
-  while (generation === onlineRaceStartGeneration && code === activeRoomCode &&
-         !peerConnectionsOpen(players) && Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  if (generation !== onlineRaceStartGeneration || code !== activeRoomCode) return;
   try {
+    const raceClock = await getRaceClock();
+    if (generation !== onlineRaceStartGeneration || code !== activeRoomCode) return;
+    if (window.APEX_MULTIPLAYER_DEBUG) {
+      window.APEX_MULTIPLAYER_DEBUG.clockOffsetMs = Math.round(raceClock.clockOffsetMs);
+      window.APEX_MULTIPLAYER_DEBUG.clockRttMs = Math.round(raceClock.roundTripMs);
+    }
     onlineRaceActive = Boolean(gameUI.startOnlineRace(
-      room.map_id, room.race_seed, players, currentUser.id, room.leader_id,
+      room.map_id, room.race_seed, players, currentUser.id, room.leader_id, raceClock.startAtPerf,
     ));
     setRoomMessage(onlineRaceActive ? 'The race has started.' : 'Could not initialize the online race.');
   } catch (error) {
@@ -662,7 +759,7 @@ function renderRoomState(code, state, error) {
   lastMapSent = room.map_id;
   if (room.status !== 'racing') setRoomMessage('');
   else if (onlineRaceActive) setRoomMessage('The race has started.');
-  else if (onlineRaceStartPending) setRoomMessage('Waiting for peer connections…');
+  else if (onlineRaceStartPending) setRoomMessage('Waiting for the shared start time…');
 }
 
 async function openRoom(code) {
@@ -752,6 +849,7 @@ $('googleSignIn').addEventListener('click', async () => {
 });
 
 $('createRoomBtn').addEventListener('click', () => runRoomAction(async () => {
+  gameUI.prepareOnlineControls();
   currentUser = await getUser();
   if (!currentUser) { showSignIn(); return; }
   ensurePeer();
@@ -767,6 +865,7 @@ $('roomCodeInput').addEventListener('input', event => {
 });
 
 $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
+  gameUI.prepareOnlineControls();
   const code = $('roomCodeInput').value;
   if (!isValidRoomCode(code)) return;
   currentUser = await getUser();
@@ -802,6 +901,7 @@ mapList.addEventListener('click', async event => {
 
 $('startRaceBtn').addEventListener('click', async () => {
   if (!activeRoomCode || !isLeader || roomPlayers.length < 2 || startRacePending) return;
+  gameUI.prepareOnlineControls();
   startRacePending = true;
   $('startRaceBtn').disabled = true;
   setRoomMessage('Starting race…');
@@ -833,3 +933,7 @@ $('onlineBack').addEventListener('click', returnToMenu);
 $('lobbyBack').addEventListener('click', returnToMenu);
 $('lobbyHomeSignOut').addEventListener('click', signOutFromOnline);
 $('roomLobbySignOut').addEventListener('click', signOutFromOnline);
+
+document.addEventListener('visibilitychange', () => {
+  if (activeRoomCode) window.APEX_MULTIPLAYER_NET?.sendPaused(document.hidden);
+});
