@@ -71,6 +71,69 @@ function normalizeSnapshot(data) {
   return new Float32Array(buf, off, 8);
 }
 
+function debugRemote(userId) {
+  const debug = window.APEX_MULTIPLAYER_DEBUG;
+  if (!debug) return null;
+  return debug.remotes[userId] || (debug.remotes[userId] = {
+    sent: 0, received: 0, rejected: 0, lastSnapshotAt: 0,
+    txPerSecond: 0, rxPerSecond: 0, rejectPerSecond: 0,
+    connOpen: false, ice: '—', candidate: '—',
+  });
+}
+
+function packetShape(data) {
+  const constructor = data?.constructor?.name || '(none)';
+  const byteLength = data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+    ? data.byteLength
+    : data?.buffer instanceof ArrayBuffer ? data.buffer.byteLength : '(none)';
+  return { type: typeof data, constructor, byteLength };
+}
+
+async function updateDebugIce(userId, connection) {
+  const debug = debugRemote(userId);
+  if (!debug || !connection?.peerConnection) return;
+  const pc = connection.peerConnection;
+  debug.ice = pc.iceConnectionState || '—';
+  try {
+    const stats = await pc.getStats();
+    let selected = null;
+    for (const report of stats.values()) {
+      if (report.type === 'transport' && report.selectedCandidatePairId) {
+        selected = stats.get(report.selectedCandidatePairId);
+        break;
+      }
+      if (report.type === 'candidate-pair' && (report.selected || (report.nominated && report.state === 'succeeded'))) selected = report;
+    }
+    if (!selected) { debug.candidate = '—'; return; }
+    const local = stats.get(selected.localCandidateId);
+    const remote = stats.get(selected.remoteCandidateId);
+    debug.candidate = [local?.candidateType, remote?.candidateType].filter(Boolean).join('/') || '—';
+  } catch (_) {
+    debug.candidate = 'stats unavailable';
+  }
+}
+
+if (window.APEX_MULTIPLAYER_DEBUG) {
+  let previousAt = performance.now();
+  setInterval(() => {
+    const debug = window.APEX_MULTIPLAYER_DEBUG;
+    const now = performance.now();
+    const elapsed = now - previousAt;
+    if (elapsed > 0) for (const [userId, remote] of Object.entries(debug.remotes)) {
+      remote.txPerSecond = Math.round((remote.sent - (remote.previousSent || 0)) * 1000 / elapsed);
+      remote.rxPerSecond = Math.round((remote.received - (remote.previousReceived || 0)) * 1000 / elapsed);
+      remote.rejectPerSecond = Math.round((remote.rejected - (remote.previousRejected || 0)) * 1000 / elapsed);
+      remote.previousSent = remote.sent;
+      remote.previousReceived = remote.received;
+      remote.previousRejected = remote.rejected;
+      const connection = peerLinks.get(userId)?.fast;
+      remote.connOpen = Boolean(connection?.open);
+      if (connection?.peerConnection) void updateDebugIce(userId, connection);
+    }
+    previousAt = now;
+  }, 1000);
+}
+
 function setRoomMessage(message = '') {
   $('roomMessage').textContent = message;
 }
@@ -101,9 +164,16 @@ function refreshConnectionDots() {
     dot.classList.toggle('connected', connected);
     dot.title = connected ? 'Connected' : 'Disconnected';
     dot.setAttribute('aria-label', dot.title);
+    if (userId !== currentUser?.id && window.APEX_MULTIPLAYER_DEBUG) {
+      const remote = debugRemote(userId);
+      remote.connOpen = Boolean(entry?.fast?.open);
+      if (entry?.fast?.peerConnection) remote.ice = entry.fast.peerConnection.iceConnectionState || '—';
+    }
   }
   const debug = window.APEX_MULTIPLAYER_DEBUG;
   if (debug) {
+    debug.peerOpen = Boolean(peer?.open && !peer.destroyed);
+    debug.peerId = localPeerId || '—';
     let total = 0;
     let open = 0;
     for (const player of roomPlayers) {
@@ -121,7 +191,15 @@ function watchIceConnectionState(connection) {
   const peerConnection = connection.peerConnection;
   if (!peerConnection || watchedPeerConnections.has(peerConnection)) return;
   watchedPeerConnections.add(peerConnection);
-  const reportState = () => console.info('[peer] iceConnectionState', connection.peer, peerConnection.iceConnectionState);
+  const reportState = () => {
+    console.info('[peer] iceConnectionState', connection.peer, peerConnection.iceConnectionState);
+    for (const [userId, entry] of peerLinks) if (entry.fast === connection) {
+      const debug = debugRemote(userId);
+      if (debug) debug.ice = peerConnection.iceConnectionState || '—';
+      if (peerConnection.iceConnectionState === 'connected' || peerConnection.iceConnectionState === 'completed') void updateDebugIce(userId, connection);
+      break;
+    }
+  };
   peerConnection.addEventListener('iceconnectionstatechange', reportState);
   reportState();
 }
@@ -177,9 +255,18 @@ function bindPeerConnection(userId, peerId, connection) {
   window.APEX_MULTIPLAYER_NET?.links.set(userId, entry);
   connection.on('data', data => {
     if (field === 'fast') {
-      const f32 = normalizeSnapshot(data);
-      if (!f32) return;
       const debug = window.APEX_MULTIPLAYER_DEBUG;
+      const remote = debugRemote(userId);
+      if (remote) remote.received++;
+      if (remote && !remote.firstPacketLogged) {
+        remote.firstPacketLogged = true;
+        console.info(`[snap] first packet from ${userId}`, packetShape(data));
+      }
+      const f32 = normalizeSnapshot(data);
+      if (!f32) {
+        if (remote) { remote.rejected++; remote.lastReject = 'payload shape/alignment/length'; }
+        return;
+      }
       if (debug) debug.packetsReceived++;
       gameUI.receiveSnapshot(userId, f32);
     } else if (data?.t === 'finish' && Number.isFinite(data.time)) {
@@ -188,17 +275,22 @@ function bindPeerConnection(userId, peerId, connection) {
   });
   watchIceConnectionState(connection);
   connection.on('open', () => {
-    console.info('[peer] open', connection.peer);
+    console.info('[conn] open', connection.peer, field);
+    const remote = debugRemote(userId);
+    if (remote && field === 'fast') remote.connOpen = true;
     watchIceConnectionState(connection);
+    if (field === 'fast') void updateDebugIce(userId, connection);
     refreshConnectionDots();
   });
   connection.on('close', () => {
-    console.info('[peer] close', connection.peer);
+    console.info('[conn] close', connection.peer, field);
+    const remote = debugRemote(userId);
+    if (remote && field === 'fast') remote.connOpen = false;
     if (peerLinks.get(userId) === entry && entry[field] === connection) entry[field] = null;
     refreshConnectionDots();
   });
   connection.on('error', error => {
-    console.info('[peer] error', connection.peer, friendlyError(error));
+    console.info('[conn] error', connection.peer, field, friendlyError(error));
     if (peerLinks.get(userId) === entry && entry[field] === connection) entry[field] = null;
     connection.close();
     refreshConnectionDots();
@@ -280,6 +372,7 @@ function ensurePeer() {
       if (peer !== instance) return;
       console.info('[peer] open', peerId);
       localPeerId = peerId;
+      if (window.APEX_MULTIPLAYER_DEBUG) { window.APEX_MULTIPLAYER_DEBUG.peerOpen = true; window.APEX_MULTIPLAYER_DEBUG.peerId = peerId; }
       try {
         await updateMe(null, peerId);
       } catch (error) {
@@ -289,6 +382,8 @@ function ensurePeer() {
     });
     instance.on('connection', handleIncomingConnection);
     instance.on('disconnected', () => {
+      console.info('[peer] disconnected', localPeerId || '(no id)');
+      if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.peerOpen = false;
       if (activeRoomCode) setRoomMessage('PeerJS signaling disconnected. Existing peer connections may remain open.');
       refreshConnectionDots();
     });
@@ -300,6 +395,7 @@ function ensurePeer() {
     });
     instance.on('close', () => {
       console.info('[peer] close');
+      if (window.APEX_MULTIPLAYER_DEBUG) { window.APEX_MULTIPLAYER_DEBUG.peerOpen = false; window.APEX_MULTIPLAYER_DEBUG.peerId = '—'; }
       if (peer !== instance) return;
       peer = null;
       localPeerId = '';

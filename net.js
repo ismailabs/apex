@@ -97,7 +97,16 @@ const fastSend = (userId, buffer) => {
   try {
     connection.send(buffer.slice(0));
     const debug = window.APEX_MULTIPLAYER_DEBUG;
-    if (debug) debug.packetsSent++;
+    if (debug) {
+      debug.packetsSent++;
+      const remote = debug.remotes[userId] || (debug.remotes[userId] = {
+        sent: 0, received: 0, rejected: 0, lastSnapshotAt: 0,
+        txPerSecond: 0, rxPerSecond: 0, rejectPerSecond: 0,
+        connOpen: Boolean(connection.open), ice: '—', candidate: '—',
+      });
+      remote.sent++;
+      remote.connOpen = Boolean(connection.open);
+    }
   } catch (_) {}
 };
 

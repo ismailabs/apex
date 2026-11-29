@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APEX PeerJS loopback</title>
+<style>
+  body { margin: 24px; max-width: 900px; background: #111; color: #eee; font: 16px/1.5 system-ui, sans-serif }
+  button, input { padding: 9px 12px; font: inherit }
+  input { width: min(100%, 420px) }
+  pre { padding: 14px; min-height: 180px; overflow: auto; background: #222; white-space: pre-wrap }
+  section { margin: 18px 0 }
+</style>
+<h1>APEX PeerJS loopback</h1>
+<p>Standalone diagnostic. It uses PeerJS 1.5.5, the game’s 8-float raw snapshot layout, and the same payload normalization checks used in <code>lobby-ui.js</code>.</p>
+<section>
+  <button id="loopback">Run 300 packet loopback</button>
+</section>
+<section>
+  <button id="create">Create pair peer</button>
+  <p>My peer ID: <strong id="peerId">—</strong></p>
+  <input id="remoteId" placeholder="Paste the other page’s peer ID">
+  <button id="connect">Connect to pair peer</button>
+</section>
+<pre id="output">Ready.</pre>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+const output = document.querySelector('#output');
+const peerLabel = document.querySelector('#peerId');
+const peers = [];
+const write = message => { output.textContent += `\n${message}`; };
+const reset = message => { output.textContent = message; };
+
+// These are deliberately the same packet layout and payload normalization as the game.
+function encodeSnapshot(seq, sentAt) {
+  const packet = new Float32Array(8);
+  packet[0] = seq; packet[1] = sentAt; packet[2] = 3; packet[3] = -8;
+  packet[4] = 1.2; packet[5] = 44; packet[6] = -0.3; packet[7] = 2;
+  return packet.buffer;
+}
+function decodeSnapshot(data) {
+  if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) return null;
+  const buf = data instanceof ArrayBuffer ? data : data.buffer;
+  const off = data instanceof ArrayBuffer ? 0 : data.byteOffset;
+  if (off % Float32Array.BYTES_PER_ELEMENT !== 0 || data.byteLength < 8 * Float32Array.BYTES_PER_ELEMENT) return null;
+  return new Float32Array(buf, off, 8);
+}
+function createPeer() {
+  const peer = new Peer(undefined, { config: { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ] } });
+  peers.push(peer);
+  peer.on('open', id => write(`[peer] open ${id}`));
+  peer.on('error', error => write(`[peer] error ${error.type || error.message || error}`));
+  peer.on('disconnected', () => write('[peer] disconnected'));
+  peer.on('close', () => write('[peer] close'));
+  peer.on('connection', conn => { write(`[conn] incoming from ${conn.peer}`); observeConnection(conn); });
+  return peer;
+}
+function candidateType(conn) {
+  const pc = conn.peerConnection;
+  if (!pc) return Promise.resolve('peer connection unavailable');
+  return pc.getStats().then(stats => {
+    let pair;
+    for (const report of stats.values()) {
+      if (report.type === 'transport' && report.selectedCandidatePairId) { pair = stats.get(report.selectedCandidatePairId); break; }
+      if (report.type === 'candidate-pair' && (report.selected || (report.nominated && report.state === 'succeeded'))) pair = report;
+    }
+    if (!pair) return 'not selected';
+    const local = stats.get(pair.localCandidateId), remote = stats.get(pair.remoteCandidateId);
+    return `${local?.candidateType || '?'}/${remote?.candidateType || '?'}`;
+  }).catch(error => `stats error: ${error.message}`);
+}
+function observeConnection(conn) {
+  conn.on('open', async () => write(`[conn] open ${conn.peer}; ICE ${conn.peerConnection?.iceConnectionState || '—'}; candidate ${await candidateType(conn)}`));
+  conn.on('close', () => write(`[conn] close ${conn.peer}`));
+  conn.on('error', error => write(`[conn] error ${error.type || error.message || error}`));
+  conn.on('data', data => {
+    if (conn.onSnapshot) conn.onSnapshot(data);
+  });
+}
+
+document.querySelector('#loopback').onclick = () => {
+  reset('Starting two local PeerJS peers…');
+  const a = createPeer(), b = createPeer();
+  let received = 0, rejected = 0;
+  const latencies = [];
+  let finished = false, seq = 0, sender = null;
+  let connectPoll = null;
+  const timeout = setTimeout(() => finish('timeout'), 15000);
+  const finish = reason => {
+    if (finished) return;
+    finished = true; clearTimeout(timeout); clearInterval(sender); clearInterval(connectPoll);
+    latencies.sort((x, y) => x - y);
+    const percentile = p => latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil(p * latencies.length) - 1)].toFixed(2) : '—';
+    write(`RESULT (${reason}): received=${received}; rejected=${rejected}; median=${percentile(.5)} ms; p95=${percentile(.95)} ms`);
+    for (const peer of [a, b]) peer.destroy();
+  };
+  b.on('connection', conn => {
+    conn.onSnapshot = data => {
+      const packet = decodeSnapshot(data);
+      if (!packet || !Number.isFinite(packet[0]) || !Number.isFinite(packet[1])) { rejected++; return; }
+      received++; latencies.push(performance.now() - packet[1]);
+      if (received >= 300) finish('300 packets received');
+    };
+  });
+  connectPoll = setInterval(() => {
+    if (a.open && b.open && !sender) {
+      clearInterval(connectPoll);
+      write(`[loopback] peers ready ${a.id} → ${b.id}`);
+      const conn = a.connect(b.id, { label: 'fast', reliable: false, serialization: 'raw' });
+      observeConnection(conn);
+      conn.on('open', () => {
+        sender = setInterval(() => {
+          if (seq >= 300) { clearInterval(sender); return; }
+          conn.send(encodeSnapshot(seq++, performance.now()));
+        }, 1000 / 30);
+      });
+    }
+  }, 100);
+};
+
+document.querySelector('#create').onclick = () => {
+  const peer = createPeer();
+  peer.on('open', id => { peerLabel.textContent = id; });
+};
+document.querySelector('#connect').onclick = () => {
+  const peer = peers.find(item => item.open);
+  const remoteId = document.querySelector('#remoteId').value.trim();
+  if (!peer || !remoteId) { write('Create a peer and enter the other page’s peer ID first.'); return; }
+  const conn = peer.connect(remoteId, { label: 'fast', reliable: false, serialization: 'raw' });
+  observeConnection(conn);
+};
+</script>
+</html>
