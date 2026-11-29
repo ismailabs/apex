@@ -5,14 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Apex GP</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="description" content="Three laps. Seven rivals. One grid. Play Apex GP free in your browser.">
+<link rel="canonical" href="https://apex.ismailstudio.my/">
+<meta name="theme-color" content="#101318">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Apex GP">
+<meta property="og:title" content="Apex GP">
+<meta property="og:description" content="Three laps. Seven rivals. One grid. Play Apex GP.">
+<meta property="og:url" content="https://apex.ismailstudio.my/">
+<meta property="og:image" content="https://apex.ismailstudio.my/og-image.png?v=1">
+<meta property="og:image:secure_url" content="https://apex.ismailstudio.my/og-image.png?v=1">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Apex GP racing game: race cars on a circuit with a Play Now button">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Apex GP">
+<meta name="twitter:description" content="Three laps. Seven rivals. One grid. Play Apex GP.">
+<meta name="twitter:image" content="https://apex.ismailstudio.my/og-image.png?v=1">
+<meta name="twitter:image:alt" content="Apex GP racing game: race cars on a circuit with a Play Now button">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Apex GP">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 /* Full-viewport 3D canvas with trackside-timing HUD layered above. Single dark look by design. */
 :root{color-scheme:dark;--bg:#101318;--ink:#f4f5f7;--dim:#a2aab8;--acc:#e10600;--panel:rgba(16,19,24,.80);--line:#2a2f38;--card:#171b22;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;overflow:hidden}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+html,body{height:100dvh}
 body{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-canvas#g{display:block;width:100%;height:100%;touch-action:none}
+canvas#g{display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 [hidden]{display:none!important}
 .hud{position:absolute;pointer-events:none;background:var(--panel);border-left:4px solid var(--acc);padding:6px 14px;line-height:1}
 .hud small{display:block;color:var(--dim);font-size:15px;font-weight:500;margin-bottom:3px}
@@ -67,6 +95,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #table li.me{background:#262d39}
 #table s{text-decoration:none;width:10px;height:16px;background:var(--c)}
 #table span{flex:1}
+#installNotice{position:fixed;z-index:60;left:50%;bottom:max(8px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(380px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:9px 10px;background:#171b22;border:1px solid #454c58;border-left:4px solid var(--acc);border-radius:5px;box-shadow:0 5px 24px #0009;font-size:16px;line-height:1.15}
+#installNotice p{flex:1;margin:0;color:var(--ink);font-size:16px;line-height:1.15}
+#installNotice button{flex:none;background:var(--panel);border:1px solid var(--line);color:var(--ink);font:700 15px 'Barlow Condensed','Arial Narrow',Arial,sans-serif;padding:6px 9px;border-radius:4px;cursor:pointer}
+#installNotice button.primary{background:var(--acc);border-color:var(--acc)}
 @media (max-width:760px){
  .hud b{font-size:27px}.hud small{font-size:13px}
  #hl,#hr{gap:10px;padding:5px 8px}#hr>div{min-width:66px}
@@ -93,7 +125,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @keyframes tilt{0%,20%{transform:rotate(0deg)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
 body.mobile #tools{top:8px;bottom:auto;left:50%;transform:translateX(-50%);gap:4px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 260px)}
 body.mobile:not(.racing) #tools{left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;max-width:none}
-body.racing #fsBtn{display:none}
 body.mobile #tools button{font-size:13px;padding:5px 8px;white-space:nowrap}
 body.mobile .hud b{font-size:24px}body.mobile .hud small{font-size:12px}
 body.mobile #hl,body.mobile #hr{gap:10px;padding:4px 8px}body.mobile #hr>div{min-width:58px}
@@ -215,7 +246,12 @@ body.autogas #tGas{display:none}
  <button class="go" id="backToLobbyBtn" hidden>Back to Lobby</button>
  <button class="go" id="homeBtn">Return to Home</button>
 </div></div>
-<div id="tools"><button type="button" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button><button type="button" id="fsBtn" hidden>Full screen</button></div>
+<div id="tools"><button type="button" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button><button type="button" id="fsBtn">Full screen (F)</button></div>
+<div id="installNotice" role="region" aria-label="Install Apex GP" aria-live="polite" hidden>
+ <p id="installNoticeText"></p>
+ <button type="button" class="primary" id="installAction">Install</button>
+ <button type="button" id="installDismiss">Not now</button>
+</div>
 <div id="touchUI" hidden>
  <div id="steerPad">
   <button type="button" class="tbtn" id="tLeft" aria-label="Steer left">◀</button>
@@ -1479,6 +1515,7 @@ function newGrid(){
  }
  cars=Array.from({length:TOTAL_CARS},(_,s)=>mkCar(s));pl=cars[PLAYER_SLOT];cars.forEach(syncModel)}
 function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf){
+ hideInstallNotice();
  const mapIndex=APEX_MAPS.LIST.findIndex(m=>m.id===mapId);if(mapIndex<0)return false;
  const sorted=players.slice(0,8);onlineLocalSlot=Math.max(0,sorted.findIndex(p=>p.user_id===localUserId));onlineLeader=localUserId===leaderId;
  onlineNames=sorted.map((p,slot)=>({id:p.user_id,name:p.display_name||'Racer',carId:p.car_id,finish:null,laps:0,idx:gridIdx(slot)}));onlineRaceMode=true;onlineStartAtPerf=startAtPerf;
@@ -1774,7 +1811,7 @@ function endRace(){
  $('pos').textContent=onlineRaceMode?'Race Complete':ord[place];$('tt').textContent=fmt(pl.finishT);$('eb').textContent=fmt(pl.best);
  $('backToLobbyBtn').hidden=!onlineRaceMode||!onlineLeader;$('homeBtn').hidden=onlineRaceMode;
  renderResults();
- $('end').hidden=false}
+ $('end').hidden=false;scheduleInstallNotice()}
 
 /* ================= INPUT & UI ================= */
 const driving=()=>S==='race'||S==='count';
@@ -1782,6 +1819,7 @@ addEventListener('keydown',e=>{
  K[e.code]=1;
  if(driving()&&/^(Space|Arrow)/.test(e.code))e.preventDefault();
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==='KeyF'&&!mobileUI){e.preventDefault();toggleFullscreen();return}
  if(e.code==='Escape'&&$('rotateWarn').hidden){e.preventDefault();toggleSettings($('settingsPanel').hidden);return}
  if(e.code==='KeyR'&&S==='race'){respawn(pl);wrongT=0}
  if(e.code==='KeyC'&&driving())setCam(1-camMode);
@@ -1813,9 +1851,8 @@ const TOUCH_BTNS=[['tLeft','left'],['tRight','right'],['tGas','th'],['tBrake','b
 function clearTouch(){for(const[id,key]of TOUCH_BTNS){T_IN[key]=false;$(id).classList.remove('active')}}
 function enableMobileUI(){
  mobileUI=true;document.body.classList.add('mobile');
- $('ctrlHint').textContent='Tap Start Race for full-screen landscape play. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake.';
- $('fsBtn').hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
- $('fsBtn').textContent='Full screen';
+ $('ctrlHint').textContent='Tap Start Race for landscape play. Use Full for true full-screen play on supported devices. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake.';
+ $('fsBtn').textContent='Full';
  if(driving())$('touchUI').hidden=false;
  setMute(muted);setCam(camMode);
  GYRO.syncUI();
@@ -1829,23 +1866,75 @@ function checkOrientation(){
   if(paused){clearTouch();GYRO.resetMotion();for(const k in K)K[k]=0;if(AC&&AC.state==='running')AC.suspend()}
   else{if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();resize()}}}
 async function enterFullscreen(){
- const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+ const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
  if(req&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{await req.call(el,{navigationUI:'hide'})}catch(_){}}
- try{await screen.orientation?.lock?.('landscape')}catch(_){}
+ if(/Android/i.test(navigator.userAgent))try{await screen.orientation?.lock?.('landscape')}catch(_){}
  resize();checkOrientation();syncFsUI()}
 function syncFsUI(){
- const supported=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+ const supported=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
  const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
- $('fsSettingsBtn').hidden=!supported;
+ const standalone=isStandalone();
+ $('fsBtn').hidden=standalone;
+ $('fsBtn').textContent=active?'Exit full screen':mobileUI?'Full':'Full screen (F)';
+ $('fsSettingsBtn').hidden=!supported||standalone;
  $('fsSettingsBtn').textContent=active?'Exit full screen':'Full screen';
 }
 function toggleFullscreen(){
  if(document.fullscreenElement||document.webkitFullscreenElement){const ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex)try{ex.call(document)}catch(_){}}
- else enterFullscreen();
+ else if(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)enterFullscreen();
+ else showIosInstallInstructions();
 }
 $('fsBtn').onclick=e=>{e.currentTarget.blur();toggleFullscreen()};
-document.addEventListener('fullscreenchange',syncFsUI);
-document.addEventListener('webkitfullscreenchange',syncFsUI);
+document.addEventListener('fullscreenchange',()=>{syncFsUI();resize();checkOrientation()});
+document.addEventListener('webkitfullscreenchange',()=>{syncFsUI();resize();checkOrientation()});
+addEventListener('resize',()=>{resize();checkOrientation()});
+addEventListener('orientationchange',()=>{resize();checkOrientation()});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{resize();checkOrientation()});
+/*INSTALL-ELIGIBILITY-START*/
+function shouldShowInstall({ua='',standalone=false,dismissedAt=null,now=Date.now(),hasPromptEvent=false,maxTouchPoints=0,installed=false}={}){
+ if(standalone||installed)return false;
+ const dismissed=Number(dismissedAt);
+ if(Number.isFinite(dismissed)&&dismissed>0&&now-dismissed<14*24*60*60*1000)return false;
+ const ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&maxTouchPoints>1);
+ return ios||!!hasPromptEvent;
+}
+/*INSTALL-ELIGIBILITY-END*/
+let installPromptEvent=null,installNoticeTimer=0,installedApp=false;
+try{installedApp=localStorage.getItem('apexInstalled')==='1'}catch(_){}
+function isStandalone(){return !!(installedApp||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)}
+function isIosDevice(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)}
+function installDismissedAt(){try{return Number(localStorage.getItem('apexInstallDismissed'))||null}catch(_){return null}}
+function hideInstallNotice(){ $('installNotice').hidden=true }
+function dismissInstallNotice(){try{localStorage.setItem('apexInstallDismissed',String(Date.now()))}catch(_){}hideInstallNotice()}
+function showInstallNotice(forceIOS=false){
+ const panel=$('installNotice'),text=$('installNoticeText'),action=$('installAction'),dismiss=$('installDismiss');
+ if(!forceIOS){
+  const onStart=S==='menu'&&!$('start').hidden,onResults=S==='end'&&!$('end').hidden;
+  if((!onStart&&!onResults)||!shouldShowInstall({ua:navigator.userAgent,maxTouchPoints:navigator.maxTouchPoints,standalone:isStandalone(),installed:installedApp,dismissedAt:installDismissedAt(),now:Date.now(),hasPromptEvent:!!installPromptEvent})){hideInstallNotice();return false}
+ }
+ const ios=forceIOS||isIosDevice();text.textContent=ios?'Install Apex GP: tap Share, then Add to Home Screen':'Install Apex GP for full-screen play';
+ action.hidden=ios||!installPromptEvent;dismiss.hidden=ios;action.textContent='Install';dismiss.textContent='Not now';
+ if(ios){action.hidden=false;action.textContent='Got it'}
+ panel.hidden=false;return true
+}
+function showIosInstallInstructions(){showInstallNotice(true)}
+function scheduleInstallNotice(){
+ clearTimeout(installNoticeTimer);hideInstallNotice();
+ installNoticeTimer=setTimeout(()=>showInstallNotice(),3000)
+}
+$('installDismiss').addEventListener('click',dismissInstallNotice);
+$('installAction').addEventListener('click',async()=>{
+ if(isIosDevice()||!installPromptEvent){dismissInstallNotice();return}
+ const promptEvent=installPromptEvent;installPromptEvent=null;
+ try{await promptEvent.prompt();await promptEvent.userChoice;hideInstallNotice()}
+ catch(_){hideInstallNotice()}
+});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPromptEvent=e;scheduleInstallNotice()});
+addEventListener('appinstalled',()=>{installedApp=true;try{localStorage.setItem('apexInstalled','1')}catch(_){}hideInstallNotice();syncFsUI()});
+scheduleInstallNotice();
+addEventListener('load',()=>{
+ if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker'in navigator){try{navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}}
+},{once:true});
 function syncTouches(e){
  if(e.cancelable)e.preventDefault();
  if(!mobileUI)enableMobileUI();
@@ -2181,7 +2270,7 @@ function syncSettingsUI(){
  setMute(muted);setCam(camMode);syncFsUI();GYRO.syncUI();
 }
 const toggleSettings=show=>{$('settingsPanel').hidden=!show;if(show)syncSettingsUI();checkOrientation()};
-const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';msgTimer=0;document.body.classList.remove('racing');$('hud').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('start').hidden=false;clearTouch();S='menu';newGrid();toggleSettings(false)};
+const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';msgTimer=0;document.body.classList.remove('racing');$('hud').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('start').hidden=false;clearTouch();S='menu';newGrid();toggleSettings(false);scheduleInstallNotice()};
 $('settingsBtn').onclick=e=>{e.currentTarget.blur();toggleSettings(true)};
 $('startGyroBtn').onclick=()=>toggleSettings(true);
 $('settingsClose').onclick=()=>toggleSettings(false);
@@ -2199,9 +2288,9 @@ $('gyroAssist').onchange=e=>{GYRO.assist=Number(e.target.value);GYRO.savePrefs()
 $('gyroAuto').onchange=e=>{GYRO.autoGas=e.target.checked;GYRO.savePrefs();GYRO.syncUI()};
 
 // Ask for motion access first: iOS only allows the prompt directly from a tap.
-const startRace=()=>{aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();if(mobileUI)enterFullscreen();init()};
+const startRace=()=>{hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();if(mobileUI)enterFullscreen();init()};
 $('goBtn').onclick=startRace;
-$('homeBtn').onclick=()=>{S='menu';newGrid();$('end').hidden=true;$('start').hidden=false};
+$('homeBtn').onclick=()=>{S='menu';newGrid();$('end').hidden=true;$('start').hidden=false;scheduleInstallNotice()};
 
 /* ================= MAIN LOOP ================= */
 let W=0,H=0;
