@@ -13,6 +13,8 @@ const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_K
   },
 });
 
+const roomSubscriptions = new Set();
+
 export async function signInGoogle() {
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',
@@ -34,9 +36,15 @@ export async function getUser() {
 
 export function onAuth(cb) {
   const { data } = client.auth.onAuthStateChange((event, session) => {
-    cb(session?.user ?? null, event);
+    cb(session?.user ?? null, event, session);
   });
   return () => data.subscription.unsubscribe();
+}
+
+export async function setRealtimeAuth(accessToken) {
+  if (!accessToken) return;
+  await client.realtime.setAuth(accessToken);
+  for (const subscription of roomSubscriptions) subscription.resubscribe();
 }
 
 export async function createRoom(name, car, map) {
@@ -86,7 +94,11 @@ export async function endRace() {
 const fastSend = (userId, buffer) => {
   const connection = window.APEX_MULTIPLAYER_NET?.links?.get(userId)?.fast;
   if (!connection?.open || !connection.dataChannel || connection.dataChannel.bufferedAmount > 8 * 1024 * 1024 - 32) return;
-  try { connection.send(buffer); } catch (_) {}
+  try {
+    connection.send(buffer.slice(0));
+    const debug = window.APEX_MULTIPLAYER_DEBUG;
+    if (debug) debug.packetsSent++;
+  } catch (_) {}
 };
 
 window.APEX_MULTIPLAYER_NET = {
@@ -115,7 +127,11 @@ export async function fetchRoomState(code) {
 export function subscribeRoom(code, cb) {
   let fetching = false;
   let fetchAgain = false;
+  let channel = null;
+  let channelGeneration = 0;
+  let closed = false;
   const refetch = async () => {
+    if (closed) return;
     if (fetching) {
       fetchAgain = true;
       return;
@@ -124,20 +140,52 @@ export function subscribeRoom(code, cb) {
     try {
       do {
         fetchAgain = false;
-        cb(await fetchRoomState(code));
+        const state = await fetchRoomState(code);
+        if (!closed) cb(state);
       } while (fetchAgain);
     } catch (error) {
-      cb(null, error);
+      if (!closed) cb(null, error);
     } finally {
       fetching = false;
     }
   };
-  const channel = client.channel(`room:${code}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, refetch)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${code}` }, refetch)
-    .subscribe((status) => {
-      if (status === 'SUBSCRIBED') refetch();
-      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') cb(null, new Error(`Realtime subscription ${status.toLowerCase()}.`));
-    });
-  return () => client.removeChannel(channel);
+  const attach = () => {
+    if (closed) return;
+    const generation = ++channelGeneration;
+    const nextChannel = client.channel(`room:${code}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, refetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${code}` }, refetch)
+      .subscribe((status) => {
+        console.info('[net] realtime', status);
+        if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.realtime = status;
+        if (closed || generation !== channelGeneration) return;
+        if (status === 'SUBSCRIBED') refetch();
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          cb(null, new Error(`Realtime subscription ${status.toLowerCase()}.`));
+        }
+      });
+    channel = nextChannel;
+  };
+  const subscription = {
+    resubscribe() {
+      if (closed) return;
+      const generation = ++channelGeneration;
+      const previous = channel;
+      channel = null;
+      const removed = previous ? client.removeChannel(previous) : Promise.resolve();
+      void removed.finally(() => {
+        if (!closed && generation === channelGeneration) attach();
+      });
+    },
+  };
+  roomSubscriptions.add(subscription);
+  attach();
+  return () => {
+    if (closed) return;
+    closed = true;
+    channelGeneration++;
+    roomSubscriptions.delete(subscription);
+    if (channel) void client.removeChannel(channel);
+    channel = null;
+  };
 }

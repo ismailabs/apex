@@ -6,7 +6,9 @@ import {
   leaveRoom,
   onAuth,
   setMap,
+  setRealtimeAuth,
   signInGoogle,
+  signOut,
   startRace,
   subscribeRoom,
   updateMe,
@@ -27,6 +29,8 @@ const mapHome = { parent: mapList.parentNode, next: mapList.nextSibling };
 let currentUser = null;
 let activeRoomCode = '';
 let unsubscribeRoom = null;
+let lobbyPollTimer = null;
+let lobbyPollInFlight = false;
 let isLeader = false;
 let firstRoomUpdate = true;
 let lastMapSent = '';
@@ -35,11 +39,36 @@ let peer = null;
 let localPeerId = '';
 let roomPlayers = [];
 let onlineRaceActive = false;
+let onlineRaceStartPending = false;
+let onlineRaceStartAttempted = false;
+let onlineRaceStartGeneration = 0;
+let startRacePending = false;
+let signOutPending = false;
+let externalSignOutPending = false;
 const peerLinks = new Map();
 const pendingConnections = new Map();
+const watchedPeerConnections = new WeakSet();
 
 function playerName(user) {
   return user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Racer';
+}
+
+function updateSignedInBars(user) {
+  const label = `Signed in as ${playerName(user)}`;
+  $('lobbyHomeSignedIn').textContent = label;
+  $('roomLobbySignedIn').textContent = label;
+}
+
+function isValidRoomCode(value) {
+  return /^\d{4}$/.test(value);
+}
+
+function normalizeSnapshot(data) {
+  if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) return null;
+  const buf = data instanceof ArrayBuffer ? data : data.buffer;
+  const off = data instanceof ArrayBuffer ? 0 : data.byteOffset;
+  if (off % Float32Array.BYTES_PER_ELEMENT !== 0 || data.byteLength < 8 * Float32Array.BYTES_PER_ELEMENT) return null;
+  return new Float32Array(buf, off, 8);
 }
 
 function setRoomMessage(message = '') {
@@ -73,6 +102,28 @@ function refreshConnectionDots() {
     dot.title = connected ? 'Connected' : 'Disconnected';
     dot.setAttribute('aria-label', dot.title);
   }
+  const debug = window.APEX_MULTIPLAYER_DEBUG;
+  if (debug) {
+    let total = 0;
+    let open = 0;
+    for (const player of roomPlayers) {
+      if (player.user_id === currentUser?.id) continue;
+      total++;
+      const entry = peerLinks.get(player.user_id);
+      if (entry?.fast?.open && entry?.ctrl?.open) open++;
+    }
+    debug.peersOpen = open;
+    debug.peersTotal = total;
+  }
+}
+
+function watchIceConnectionState(connection) {
+  const peerConnection = connection.peerConnection;
+  if (!peerConnection || watchedPeerConnections.has(peerConnection)) return;
+  watchedPeerConnections.add(peerConnection);
+  const reportState = () => console.info('[peer] iceConnectionState', connection.peer, peerConnection.iceConnectionState);
+  peerConnection.addEventListener('iceconnectionstatechange', reportState);
+  reportState();
 }
 
 function closePeerLink(userId) {
@@ -126,19 +177,28 @@ function bindPeerConnection(userId, peerId, connection) {
   window.APEX_MULTIPLAYER_NET?.links.set(userId, entry);
   connection.on('data', data => {
     if (field === 'fast') {
-      if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) return;
-      const packet = ArrayBuffer.isView(data) ? data : new Float32Array(data);
-      gameUI.receiveSnapshot(userId, packet);
+      const f32 = normalizeSnapshot(data);
+      if (!f32) return;
+      const debug = window.APEX_MULTIPLAYER_DEBUG;
+      if (debug) debug.packetsReceived++;
+      gameUI.receiveSnapshot(userId, f32);
     } else if (data?.t === 'finish' && Number.isFinite(data.time)) {
       gameUI.receiveFinish(userId, data.time);
     }
   });
-  connection.on('open', refreshConnectionDots);
+  watchIceConnectionState(connection);
+  connection.on('open', () => {
+    console.info('[peer] open', connection.peer);
+    watchIceConnectionState(connection);
+    refreshConnectionDots();
+  });
   connection.on('close', () => {
+    console.info('[peer] close', connection.peer);
     if (peerLinks.get(userId) === entry && entry[field] === connection) entry[field] = null;
     refreshConnectionDots();
   });
   connection.on('error', error => {
+    console.info('[peer] error', connection.peer, friendlyError(error));
     if (peerLinks.get(userId) === entry && entry[field] === connection) entry[field] = null;
     connection.close();
     refreshConnectionDots();
@@ -211,10 +271,14 @@ function ensurePeer() {
     return;
   }
   try {
-    const instance = new window.Peer();
+    const instance = new window.Peer(undefined, { config: { iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+    ] } });
     peer = instance;
     instance.on('open', async peerId => {
       if (peer !== instance) return;
+      console.info('[peer] open', peerId);
       localPeerId = peerId;
       try {
         await updateMe(null, peerId);
@@ -229,11 +293,13 @@ function ensurePeer() {
       refreshConnectionDots();
     });
     instance.on('error', error => {
+      console.info('[peer] error', friendlyError(error));
       if (activeRoomCode) setRoomMessage(`PeerJS connection issue: ${friendlyError(error)}`);
       else setLobbyMessage(`PeerJS connection issue: ${friendlyError(error)}`);
       refreshConnectionDots();
     });
     instance.on('close', () => {
+      console.info('[peer] close');
       if (peer !== instance) return;
       peer = null;
       localPeerId = '';
@@ -256,6 +322,47 @@ function destroyPeer() {
   if (oldPeer && !oldPeer.destroyed) oldPeer.destroy();
 }
 
+function handleExternalSignOut() {
+  if (signOutPending || externalSignOutPending) return;
+  externalSignOutPending = true;
+  setTimeout(async () => {
+    try {
+      try { await leaveRoom(); } catch (_) {}
+      destroyPeer();
+      closeRoomView();
+      try { sessionStorage.removeItem('apexOnlineSignIn'); } catch (_) {}
+      showSignIn();
+    } finally {
+      externalSignOutPending = false;
+    }
+  }, 0);
+}
+
+async function signOutFromOnline() {
+  if (signOutPending) return;
+  signOutPending = true;
+  $('lobbyHomeSignOut').disabled = true;
+  $('roomLobbySignOut').disabled = true;
+  try {
+    try { await leaveRoom(); } catch (_) {}
+    destroyPeer();
+    closeRoomView();
+    await signOut();
+    currentUser = null;
+    $('onlineError').textContent = '';
+    showSignIn();
+  } catch (error) {
+    const message = friendlyError(error);
+    $('onlineError').textContent = message;
+    if (currentUser) showLobbyHome(currentUser, message);
+    else showSignIn();
+  } finally {
+    signOutPending = false;
+    $('lobbyHomeSignOut').disabled = false;
+    $('roomLobbySignOut').disabled = false;
+  }
+}
+
 function showSignIn() {
   $('start').hidden = true;
   onlineScreen.hidden = false;
@@ -270,7 +377,7 @@ function showLobbyHome(user, message = '') {
   signInPanel.hidden = true;
   lobbyHome.hidden = false;
   roomLobby.hidden = true;
-  $('lobbyWelcome').textContent = `Signed in as ${playerName(user)}.`;
+  updateSignedInBars(user);
   setLobbyMessage(message);
 }
 
@@ -280,6 +387,7 @@ function showRoomLobby() {
   signInPanel.hidden = true;
   lobbyHome.hidden = true;
   roomLobby.hidden = false;
+  if (currentUser) updateSignedInBars(currentUser);
   $('lobbyCarHost').append(carList);
   $('lobbyMapHost').append(mapList);
 }
@@ -295,6 +403,12 @@ function restorePickers() {
 }
 
 function closeRoomView() {
+  stopLobbyPolling();
+  closePeerConnections();
+  onlineRaceStartGeneration++;
+  onlineRaceStartPending = false;
+  onlineRaceStartAttempted = false;
+  startRacePending = false;
   if (unsubscribeRoom) unsubscribeRoom();
   unsubscribeRoom = null;
   activeRoomCode = '';
@@ -302,8 +416,72 @@ function closeRoomView() {
   firstRoomUpdate = true;
   lastMapSent = '';
   roomPlayers = [];
-  closePeerConnections();
   restorePickers();
+}
+
+function stopLobbyPolling() {
+  if (lobbyPollTimer !== null) clearInterval(lobbyPollTimer);
+  lobbyPollTimer = null;
+}
+
+async function pollRoomState(code) {
+  if (code !== activeRoomCode || onlineRaceActive || lobbyPollInFlight) return;
+  lobbyPollInFlight = true;
+  try {
+    renderRoomState(code, await fetchRoomState(code));
+  } catch (error) {
+    renderRoomState(code, null, error);
+  } finally {
+    lobbyPollInFlight = false;
+  }
+}
+
+function startLobbyPolling(code) {
+  if (lobbyPollTimer !== null) return;
+  lobbyPollTimer = setInterval(() => { void pollRoomState(code); }, 2000);
+}
+
+function sortRoomPlayers(players) {
+  return players.slice().sort((a, b) => {
+    const joinedOrder = Date.parse(a.joined_at) - Date.parse(b.joined_at);
+    if (Number.isFinite(joinedOrder) && joinedOrder !== 0) return joinedOrder;
+    if (a.user_id < b.user_id) return -1;
+    if (a.user_id > b.user_id) return 1;
+    return 0;
+  }).slice(0, 8);
+}
+
+function claimOnlineRaceStart(status) {
+  if (status !== 'racing' || onlineRaceActive || onlineRaceStartPending || onlineRaceStartAttempted) return false;
+  onlineRaceStartAttempted = true;
+  onlineRaceStartPending = true;
+  onlineRaceStartGeneration++;
+  return true;
+}
+
+function peerConnectionsOpen(players) {
+  return players.every(player => player.user_id === currentUser?.id || (
+    peerLinks.get(player.user_id)?.fast?.open && peerLinks.get(player.user_id)?.ctrl?.open
+  ));
+}
+
+async function startOnlineRaceAfterPeers(code, room, players, generation) {
+  const deadline = Date.now() + 8000;
+  while (generation === onlineRaceStartGeneration && code === activeRoomCode &&
+         !peerConnectionsOpen(players) && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  if (generation !== onlineRaceStartGeneration || code !== activeRoomCode) return;
+  try {
+    onlineRaceActive = Boolean(gameUI.startOnlineRace(
+      room.map_id, room.race_seed, players, currentUser.id, room.leader_id,
+    ));
+    setRoomMessage(onlineRaceActive ? 'The race has started.' : 'Could not initialize the online race.');
+  } catch (error) {
+    setRoomMessage(String(error?.message || error || 'Could not initialize the online race.'));
+  } finally {
+    onlineRaceStartPending = false;
+  }
 }
 
 function renderPlayers(room, players) {
@@ -351,13 +529,18 @@ function renderRoomState(code, state, error) {
   }
 
   const { room, players } = state;
+  if (room.status === 'lobby') startLobbyPolling(code);
+  else stopLobbyPolling();
   isLeader = room.leader_id === currentUser?.id;
   reconcilePeerMesh(players);
   $('roomCode').textContent = String(room.code).trim();
   $('roomMapName').textContent = gameUI.getMapName(room.map_id);
   $('roomMapLine').hidden = false;
   $('lobbyMapPicker').hidden = !isLeader || room.status !== 'lobby';
-  $('startRaceBtn').hidden = !isLeader || room.status !== 'lobby';
+  const canStartRace = isLeader && room.status === 'lobby';
+  $('startRaceBtn').hidden = !canStartRace;
+  $('startRaceBtn').disabled = !canStartRace || players.length < 2 || startRacePending;
+  $('startRaceHint').hidden = !canStartRace || players.length >= 2;
   renderPlayers(room, players);
 
   if (firstRoomUpdate) {
@@ -369,15 +552,21 @@ function renderRoomState(code, state, error) {
     gameUI.selectMapId(room.map_id);
   }
   if (room.status === 'racing') {
-    if (!onlineRaceActive) {
-      onlineRaceActive = gameUI.startOnlineRace(room.map_id, room.race_seed, players, currentUser.id, room.leader_id);
-    } else gameUI.setOnlineLeader(isLeader);
+    if (claimOnlineRaceStart(room.status)) {
+      const generation = onlineRaceStartGeneration;
+      void startOnlineRaceAfterPeers(code, room, sortRoomPlayers(players), generation);
+    } else if (onlineRaceActive) gameUI.setOnlineLeader(isLeader);
   } else {
+    onlineRaceStartGeneration++;
+    onlineRaceStartPending = false;
+    onlineRaceStartAttempted = false;
     if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
     showRoomLobby();
   }
   lastMapSent = room.map_id;
-  setRoomMessage(room.status === 'racing' ? 'The race has started.' : '');
+  if (room.status !== 'racing') setRoomMessage('');
+  else if (onlineRaceActive) setRoomMessage('The race has started.');
+  else if (onlineRaceStartPending) setRoomMessage('Waiting for peer connections…');
 }
 
 async function openRoom(code) {
@@ -409,13 +598,22 @@ async function runRoomAction(action) {
   } finally {
     operationPending = false;
     $('createRoomBtn').disabled = false;
-    $('joinRoomBtn').disabled = !/^\d{4}$/.test($('roomCodeInput').value);
+    $('joinRoomBtn').disabled = !isValidRoomCode($('roomCodeInput').value);
   }
 }
 
-onAuth(user => {
+onAuth((user, event, session) => {
   currentUser = user;
+  if (user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
+    void setRealtimeAuth(session?.access_token).catch(error => {
+      if (activeRoomCode) setRoomMessage(`Realtime authentication failed: ${friendlyError(error)}`);
+    });
+  }
   if (!user) {
+    if (event === 'SIGNED_OUT') {
+      handleExternalSignOut();
+      return;
+    }
     destroyPeer();
     try { sessionStorage.removeItem('apexOnlineSignIn'); } catch (_) {}
     if (activeRoomCode) {
@@ -469,12 +667,12 @@ $('createRoomBtn').addEventListener('click', () => runRoomAction(async () => {
 
 $('roomCodeInput').addEventListener('input', event => {
   event.target.value = event.target.value.replace(/\D/g, '').slice(0, 4);
-  $('joinRoomBtn').disabled = !/^\d{4}$/.test(event.target.value) || operationPending;
+  $('joinRoomBtn').disabled = !isValidRoomCode(event.target.value) || operationPending;
 });
 
 $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
   const code = $('roomCodeInput').value;
-  if (!/^\d{4}$/.test(code)) return;
+  if (!isValidRoomCode(code)) return;
   currentUser = await getUser();
   if (!currentUser) { showSignIn(); return; }
   ensurePeer();
@@ -507,15 +705,17 @@ mapList.addEventListener('click', async event => {
 });
 
 $('startRaceBtn').addEventListener('click', async () => {
-  if (!activeRoomCode || !isLeader) return;
+  if (!activeRoomCode || !isLeader || roomPlayers.length < 2 || startRacePending) return;
+  startRacePending = true;
   $('startRaceBtn').disabled = true;
   setRoomMessage('Starting race…');
   try {
     await startRace();
   } catch (error) {
-    setRoomMessage(friendlyError(error));
+    setRoomMessage(String(error?.message || error || 'Could not start the race.'));
   } finally {
-    $('startRaceBtn').disabled = false;
+    startRacePending = false;
+    $('startRaceBtn').disabled = roomPlayers.length < 2;
   }
 });
 
@@ -535,3 +735,5 @@ $('leaveRoomBtn').addEventListener('click', async () => {
 
 $('onlineBack').addEventListener('click', returnToMenu);
 $('lobbyBack').addEventListener('click', returnToMenu);
+$('lobbyHomeSignOut').addEventListener('click', signOutFromOnline);
+$('roomLobbySignOut').addEventListener('click', signOutFromOnline);
