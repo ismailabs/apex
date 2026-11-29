@@ -14,6 +14,9 @@ const requiredMeta = [
   'name="twitter:image"', 'name="twitter:image:alt"'
 ];
 for (const tag of requiredMeta) assert(html.includes(tag), `missing metadata tag ${tag}`);
+const iconLinks = [...html.matchAll(/<link\b[^>]*rel="icon"[^>]*>/g)];
+assert.deepStrictEqual(iconLinks.map(match => match[0]), ['<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">']);
+assert(html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">'));
 
 const imageUrl = html.match(/<meta property="og:image" content="([^"]+)"/);
 assert(imageUrl, 'og:image URL missing');
@@ -38,18 +41,27 @@ assert.strictEqual(manifest.short_name, 'Apex GP');
 assert.strictEqual(manifest.start_url, '/');
 assert.strictEqual(manifest.scope, '/');
 assert.strictEqual(manifest.display, 'standalone');
-assert.deepStrictEqual(manifest.display_override, ['fullscreen', 'standalone']);
-assert.strictEqual(manifest.orientation, 'landscape');
+assert(!Object.hasOwn(manifest, 'display_override'));
+assert.strictEqual(manifest.orientation, 'any');
 assert.strictEqual(manifest.background_color, '#101318');
 assert.strictEqual(manifest.theme_color, '#101318');
 assert(manifest.categories.includes('games'));
 assert.strictEqual(manifest.lang, 'en');
 for (const icon of manifest.icons) {
-  const iconPath = path.join(root, icon.src.replace(/^\//, ''));
+  const parsedIcon = new URL(icon.src, 'https://apex.ismailstudio.my');
+  assert.strictEqual(parsedIcon.search, '?v=2');
+  const iconPath = path.join(root, parsedIcon.pathname.replace(/^\//, ''));
   assert(fs.existsSync(iconPath), `manifest icon missing: ${icon.src}`);
   const expected = icon.sizes.split('x').map(Number);
   assert.deepStrictEqual(pngSize(iconPath), expected, `${icon.src} dimensions mismatch`);
 }
+
+const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v2'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes('cache.add(url).catch'), 'precache failures must not block service worker install');
+assert(!serviceWorker.includes('cache.addAll('), 'one failed precache resource must not abort installation');
+assert(serviceWorker.includes('!response.redirected'), 'navigation must not return redirected responses');
+assert(serviceWorker.includes('return Response.error();'), 'navigation fallback must always return a Response');
 
 const helper = html.match(/\/\*INSTALL-ELIGIBILITY-START\*\/([\s\S]*?)\/\*INSTALL-ELIGIBILITY-END\*\//);
 assert(helper, 'install eligibility markers missing');

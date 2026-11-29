@@ -1,17 +1,18 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v1';
+const CACHE_NAME = 'apex-v2';
 const PRECACHE = [
   '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
-  '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png',
-  '/favicon-32.png', '/apple-touch-icon.png'
+  '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',
+  '/apple-touch-icon.png?v=2'
 ];
 const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(PRECACHE);
+    let cache=null;
+    try{cache=await caches.open(CACHE_NAME)}catch(_){}
+    if(cache)await Promise.all(PRECACHE.map(url => cache.add(url).catch(() => null)));
     await self.skipWaiting();
   })());
 });
@@ -44,14 +45,24 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
+      let cache=null;
+      try{cache=await caches.open(CACHE_NAME)}catch(_){}
       try {
         const response = await fetch(request);
-        if (response.ok) await cache.put(request, response.clone());
-        return response;
-      } catch (_) {
-        return (await cache.match(request)) || (await cache.match('/index.html')) || Response.error();
-      }
+        if (!response.redirected && response.type !== 'opaqueredirect') {
+          if (response.ok && cache) try{await cache.put(request, response.clone())}catch(_){}
+          return response;
+        }
+      } catch (_) {}
+      try{
+        if(cache){
+          const cached=await cache.match(request);
+          if(cached&&!cached.redirected&&cached.type!=='opaqueredirect')return cached;
+          const fallback=await cache.match('/index.html');
+          if(fallback&&!fallback.redirected&&fallback.type!=='opaqueredirect')return fallback;
+        }
+      }catch(_){}
+      return Response.error();
     })());
     return;
   }

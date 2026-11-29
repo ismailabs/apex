@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Apex GP</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <meta name="description" content="Three laps. Seven rivals. One grid. Play Apex GP free in your browser.">
 <link rel="canonical" href="https://apex.ismailstudio.my/">
 <meta name="theme-color" content="#101318">
@@ -25,8 +25,7 @@
 <meta name="twitter:description" content="Three laps. Seven rivals. One grid. Play Apex GP.">
 <meta name="twitter:image" content="https://apex.ismailstudio.my/og-image.png?v=1">
 <meta name="twitter:image:alt" content="Apex GP racing game: race cars on a circuit with a Play Now button">
-<link rel="icon" type="image/svg+xml" sizes="32x32" href="/favicon.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1901,12 +1900,13 @@ function shouldShowInstall({ua='',standalone=false,dismissedAt=null,now=Date.now
 /*INSTALL-ELIGIBILITY-END*/
 let installPromptEvent=null,installNoticeTimer=0,installedApp=false;
 try{installedApp=localStorage.getItem('apexInstalled')==='1'}catch(_){}
-function isStandalone(){return !!(installedApp||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)}
-function isIosDevice(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)}
+function isStandalone(){try{return !!(installedApp||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)}catch(_){return false}}
+function isIosDevice(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)}catch(_){return false}}
 function installDismissedAt(){try{return Number(localStorage.getItem('apexInstallDismissed'))||null}catch(_){return null}}
-function hideInstallNotice(){ $('installNotice').hidden=true }
+function hideInstallNotice(){try{$('installNotice').hidden=true}catch(_){}}
 function dismissInstallNotice(){try{localStorage.setItem('apexInstallDismissed',String(Date.now()))}catch(_){}hideInstallNotice()}
 function showInstallNotice(forceIOS=false){
+ try{
  const panel=$('installNotice'),text=$('installNoticeText'),action=$('installAction'),dismiss=$('installDismiss');
  if(!forceIOS){
   const onStart=S==='menu'&&!$('start').hidden,onResults=S==='end'&&!$('end').hidden;
@@ -1916,25 +1916,28 @@ function showInstallNotice(forceIOS=false){
  action.hidden=ios||!installPromptEvent;dismiss.hidden=ios;action.textContent='Install';dismiss.textContent='Not now';
  if(ios){action.hidden=false;action.textContent='Got it'}
  panel.hidden=false;return true
+ }catch(_){hideInstallNotice();return false}
 }
-function showIosInstallInstructions(){showInstallNotice(true)}
+function showIosInstallInstructions(){try{showInstallNotice(true)}catch(_){}}
 function scheduleInstallNotice(){
- clearTimeout(installNoticeTimer);hideInstallNotice();
- installNoticeTimer=setTimeout(()=>showInstallNotice(),3000)
+ try{clearTimeout(installNoticeTimer);hideInstallNotice();installNoticeTimer=setTimeout(()=>{try{showInstallNotice()}catch(_){hideInstallNotice()}},3000)}catch(_){hideInstallNotice()}
 }
-$('installDismiss').addEventListener('click',dismissInstallNotice);
-$('installAction').addEventListener('click',async()=>{
- if(isIosDevice()||!installPromptEvent){dismissInstallNotice();return}
- const promptEvent=installPromptEvent;installPromptEvent=null;
- try{await promptEvent.prompt();await promptEvent.userChoice;hideInstallNotice()}
- catch(_){hideInstallNotice()}
-});
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPromptEvent=e;scheduleInstallNotice()});
-addEventListener('appinstalled',()=>{installedApp=true;try{localStorage.setItem('apexInstalled','1')}catch(_){}hideInstallNotice();syncFsUI()});
-scheduleInstallNotice();
-addEventListener('load',()=>{
- if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker'in navigator){try{navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}}
-},{once:true});
+try{
+ $('installDismiss').addEventListener('click',dismissInstallNotice);
+ $('installAction').addEventListener('click',async()=>{
+  try{
+   if(isIosDevice()||!installPromptEvent){dismissInstallNotice();return}
+   const promptEvent=installPromptEvent;installPromptEvent=null;
+   await promptEvent.prompt();await promptEvent.userChoice;hideInstallNotice()
+  }catch(_){hideInstallNotice()}
+ });
+ addEventListener('beforeinstallprompt',e=>{try{e.preventDefault();installPromptEvent=e;scheduleInstallNotice()}catch(_){hideInstallNotice()}});
+ addEventListener('appinstalled',()=>{try{installedApp=true;try{localStorage.setItem('apexInstalled','1')}catch(_){}hideInstallNotice();syncFsUI()}catch(_){hideInstallNotice()}});
+ scheduleInstallNotice();
+}catch(_){hideInstallNotice()}
+try{addEventListener('load',()=>{
+ try{if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}
+},{once:true})}catch(_){}
 function syncTouches(e){
  if(e.cancelable)e.preventDefault();
  if(!mobileUI)enableMobileUI();
