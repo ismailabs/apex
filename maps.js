@@ -103,13 +103,14 @@ const APEX_MAPS = (() => {
       ground: { base: 0xe3cf94, particle: [227, 207, 148], road: 0x34343a, curb: [0xffffff, 0x1aa6c8], barrier: 0xf2f2f2 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'sepang', name: 'Sepang, Malaysia', desc: 'Hot tropical GP circuit: twin-peak grandstand, teal run-offs and palms.',
+    { id: 'sepang', name: 'Sepang, Malaysia', desc: 'Hot tropical GP circuit: layered umbrella grandstand, teal run-offs and hazy blue hills.',
       difficulty: 'Medium', weatherLabel: 'Sunny',
       cp: SEPANG_CP, sc: 1.1, ox: 749, oy: 527, startAt: [740, 500],
-      elev: { amp: 7, harmonics: [[2, 0.4, 0.5], [3, 0.25, 1.7]] },
-      sky: { horizon: 0xdcebf1, top: 0x3f95e0, sunColor: 0xfff3d6, sunDir: [-0.2, 0.85, -0.3], sunIntensity: 1.45,
-             hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.7, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
-      ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x2f2f33, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
+      elev: { amp: 5, v2: true, maxGrade: 0.05, harmonics: [[2, 0.4, 0.5], [3, 0.25, 1.7]] },
+      thumb: { img: 'assets/thumbs/sepang.webp' },
+      sky: { horizon: 0xe5eeee, top: 0x3a8fe0, sunColor: 0xfff0d2, sunDir: [-0.2, 0.85, -0.3], sunIntensity: 1.2,
+             hemiSky: 0xdcecf8, hemiGround: 0x4a7a3a, hemiIntensity: 0.72, ambientIntensity: 0.32, fogNear: 170, fogFar: 900, nightMode: false },
+      ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x6e7178, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
     { id: 'monaco', name: 'Monaco, France', desc: 'Tight street circuit: harbour yachts, Casino hill and a long tunnel.',
@@ -1071,7 +1072,7 @@ const APEX_MAPS = (() => {
 
   // Real-brand sponsor boards standing on the barriers along the straights.
   // brands: [{ text, bg, fg }]
-  function addSponsorBoards(ctx, added, brands, every = 7) {
+  function addSponsorBoards(ctx, added, brands, every = 7, skip = null) {
     const { THREE, scene, track, tex, disposeList } = ctx;
     const { N, T, CURV, WALL, Y, at } = track;
     const mats = brands.map(b => {
@@ -1086,7 +1087,7 @@ const APEX_MAPS = (() => {
     });
     const geo = new THREE.PlaneGeometry(12, 1.5); disposeList.push(geo);
     for (let i = 3, k = 0; i < N; i += every, k++) {
-      if (Math.abs(CURV[i]) > 1 / 120) continue;
+      if (Math.abs(CURV[i]) > 1 / 120 || (skip && skip(i))) continue;
       const side = k % 2 ? 1 : -1, p = at(i, side * (WALL + 0.15));
       const m = new THREE.Mesh(geo, mats[k % mats.length]);
       m.position.set(p[0], Y[i] + 2.0, p[1]);
@@ -1130,90 +1131,466 @@ const APEX_MAPS = (() => {
     if (crowd.length) added.push(instanced(new THREE.BoxGeometry(0.45, 0.75, 0.45), lam(0xffffff), crowd, false));
   }
 
+  // ---- Sepang helpers (new; used by buildSepang only, other maps are not affected) ----------------
+  // Needs the existing shared helpers makeNearest, mergeBoxes, svgIdx, addStands, addBoostPad, buildCommonTrack.
+  const sepSS = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+
+  // Height-field terrain that follows the road (E2): level with the road near the track, flat zones (flatEx) under the
+  // stands and pits, gentle rolling tropical hills further out, a low grassy berm behind the mown strip, and an edge that
+  // fades down to the ground plane (floorY) so no seam shows. One mesh, vertex colours, built once.
+  // o: { near, flatEx (Float32Array per sample, extra width kept level), relief, cell, margin, floorY }
+  // Returns { mesh, heightAt, surfaceAt, near }.
+  function addSepangTerrain(ctx, o = {}) {
+    const { THREE, scene, track, tex, speckle, disposeList } = ctx;
+    const { N, Y, slope, WALL, BX, BZ } = track;
+    const near = o.near || makeNearest(track), flatEx = o.flatEx || new Float32Array(N);
+    const cell = o.cell || 16, margin = o.margin || 430, relief = o.relief === undefined ? 9 : o.relief, floorY = o.floorY === undefined ? -3 : o.floorY;
+    const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vnoise = (x, z) => {
+      const xi = Math.floor(x), zi = Math.floor(z), fx = sepSS(x - xi), fz = sepSS(z - zi);
+      const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+      return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+    };
+    const heightAt = (x, z, nn) => {
+      const n = nn || near(x, z), d = n.d, ex = flatEx[n.i];
+      const sm = Math.abs(slope[n.i]) * cell * 0.6 * (1 - sepSS((d - 12) / 8));          // keeps the triangulated surface under the road on slopes
+      const roadH = n.y - (0.2 + sm + 0.1 * sepSS((d - (WALL + 4)) / 16));
+      const out = sepSS((d - (WALL + 6 + ex)) / 24);
+      if (out <= 0) return roadH;
+      const base = n.y + (near.avgY(x, z) - n.y) * sepSS((d - 70) / 260);                // follows the road, relaxes to the lap mean far away
+      const roll = relief * (vnoise(x / 260 + 3, z / 260 - 5) - 0.35) * sepSS((d - (WALL + 30 + ex)) / 120)
+        + 2.2 * (vnoise(x / 70, z / 70) - 0.5) * sepSS((d - (WALL + 40 + ex)) / 60);
+      const berm = 1.1 * sepSS((d - (WALL + 14 + ex)) / 10) * (1 - sepSS((d - (WALL + 34 + ex)) / 14));
+      return roadH + (base + roll + berm - roadH) * out;
+    };
+    const C = { lush: [0.16, 0.38, 0.14], mid: [0.23, 0.49, 0.18], dry: [0.40, 0.55, 0.22], mown: [0.27, 0.57, 0.23], edge: [0.25, 0.54, 0.23] };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const x0 = BX[0] - margin, z0 = BZ[0] - margin;
+    const nx = Math.ceil((BX[1] - BX[0] + 2 * margin) / cell), nz = Math.ceil((BZ[1] - BZ[0] + 2 * margin) / cell), W = nx + 1;
+    const pos = [], col = [], uv = [], idx = [], hv = new Float32Array(W * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * cell, z = z0 + j * cell, nn = near(x, z), d = nn.d;
+      const eg = sepSS(1 - Math.min(1, Math.min(i, nx - i, j, nz - j) / 6));               // 1 at the outer edge
+      const h = heightAt(x, z, nn) * (1 - eg) + (floorY + 0.05) * eg;
+      pos.push(x, h, z); uv.push(i / nx, j / nz); hv[j * W + i] = h;
+      let c = mix(C.lush, C.mid, vnoise(x / 55, z / 55));
+      c = mix(c, C.dry, sepSS((vnoise(x / 150 + 9, z / 150 - 2) - 0.6) / 0.12) * 0.7);
+      c = mix(c, C.mown, 1 - sepSS((d - (WALL + 6)) / 20));
+      c = mix(c, C.edge, eg);
+      col.push(c[0], c[1], c[2]);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const detail = tex(256, 256, speckle('#e8e8e8', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
+    const mat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
+    scene.add(mesh); disposeList.push(geo, mat);
+    const surfaceAt = (x, z) => {            // rendered (triangulated) surface height, same split as the index buffer
+      const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
+      const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j));
+      const ha = hv[j * W + i], hb = hv[j * W + i + 1], hc = hv[(j + 1) * W + i], hd = hv[(j + 1) * W + i + 1];
+      return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+    };
+    return { mesh, heightAt, surfaceAt, near };
+  }
+
+  // Layered hazy mountains: smooth periodic ridge lines, vertex colours fading into the sky horizon colour at the base
+  // (tropical heat haze). One mesh per layer, no fog. layers: [{ r, h, col, haze }]
+  function addSepangRidges(ctx, added, layers) {
+    const { THREE, scene, disposeList, rand, mapDef } = ctx;
+    const hz = new THREE.Color(mapDef.sky.horizon);
+    for (const L of layers) {
+      const n = 180, ph = [rand() * 6.28, rand() * 6.28, rand() * 6.28, rand() * 6.28], pos = [], col = [];
+      const top = new THREE.Color(L.col).lerp(hz, L.haze);
+      const hAt = a => L.h * (0.5 + 0.22 * Math.sin(3 * a + ph[0]) + 0.16 * Math.sin(7 * a + ph[1]) + 0.1 * Math.sin(13 * a + ph[2]) + 0.05 * Math.sin(31 * a + ph[3]));
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, ha = hAt(a), hb = hAt(b);
+        const A = [Math.cos(a) * L.r, -6, Math.sin(a) * L.r], B = [Math.cos(b) * L.r, -6, Math.sin(b) * L.r];
+        const C = [B[0], hb, B[2]], D = [A[0], ha, A[2]];
+        pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+        for (const k of [0, 0, 1, 0, 1, 1]) col.push(k ? top.r : hz.r, k ? top.g : hz.g, k ? top.b : hz.b);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
+      const mesh = new THREE.Mesh(g, m); scene.add(mesh); added.push(mesh); disposeList.push(g, m);
+    }
+  }
+
+  // Raw arrays for a petal-style tensile canopy: elliptical sheet, raised centre, drooping scalloped rim.
+  // Winding is upward (+y): white top uses FrontSide, dark underside uses BackSide. Pure function (tested in Node).
+  function sepangCanopyData(o) {
+    const rings = 7, seg = o.petals * 4, pos = [0, o.peak, 0], idx = [];
+    for (let r = 1; r <= rings; r++) {
+      const t = r / rings;
+      for (let s = 0; s < seg; s++) {
+        const th = s / seg * Math.PI * 2, lobe = 0.5 - 0.5 * Math.cos(o.petals * th);    // 0 on a rib, 1 in a valley
+        const rr = t * (1 - o.scallop * lobe * t * t * t);
+        const h = o.edge + (o.peak - o.edge) * (1 - Math.pow(t, 1.7)) - o.sag * lobe * t * t;
+        pos.push(Math.cos(th) * o.rx * rr, h, Math.sin(th) * o.rz * rr);
+      }
+    }
+    for (let s = 0; s < seg; s++) idx.push(0, 1 + (s + 1) % seg, 1 + s);
+    for (let r = 1; r < rings; r++) {
+      const a = 1 + (r - 1) * seg, b = 1 + r * seg;
+      for (let s = 0; s < seg; s++) { const s1 = (s + 1) % seg; idx.push(a + s, a + s1, b + s, a + s1, b + s1, b + s); }
+    }
+    return { pos, idx };
+  }
+  // 2 draw calls (shared geometry): white top + dark underside. o: { cx, cy, cz, rx, rz, peak, edge, petals, scallop, sag, topMat, underMat }
+  function addSepangCanopy(ctx, parent, o) {
+    const { THREE, disposeList } = ctx;
+    const d = sepangCanopyData(o), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
+    geo.setIndex(d.idx); geo.computeVertexNormals();
+    const top = new THREE.Mesh(geo, o.topMat), under = new THREE.Mesh(geo, o.underMat);
+    top.position.set(o.cx, o.cy, o.cz); under.position.set(o.cx, o.cy - 0.22, o.cz);
+    top.castShadow = true;
+    parent.add(top); parent.add(under); disposeList.push(geo);
+  }
+
+  // Sloped seating plane with a tiled crowd texture, in a stand's local frame (x along the track, z = side * q, q = away from the track).
+  function addSepangRake(ctx, parent, side, x0, x1, q0, y0, q1, y1, mat, tileX, tileQ) {
+    const { THREE, disposeList } = ctx;
+    const len = Math.hypot(q1 - q0, y1 - y0), ny = (q1 - q0) / len, nq = -(y1 - y0) / len;     // up and toward the track
+    const pos = [x0, y0, side * q0, x1, y0, side * q0, x1, y1, side * q1, x0, y1, side * q1];
+    const uv = [0, 0, (x1 - x0) / tileX, 0, (x1 - x0) / tileX, len / tileQ, 0, len / tileQ], nor = [];
+    for (let k = 0; k < 4; k++) nor.push(0, ny, side * nq);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; parent.add(m); disposeList.push(g); return m;
+  }
+
+  // Flat strip on the road surface between two lateral offsets (functions of k = 0..n), optional vertex colours. One mesh.
+  function addSepangStrip(ctx, i0, n, latA, latB, y, mat, o = {}) {
+    const { THREE, scene, track, disposeList } = ctx;
+    const { N, SEG, at, yAt } = track, tile = o.tile || 9;
+    const pos = [], uv = [], col = [], nor = [], idx = [];
+    for (let k = 0; k <= n; k++) {
+      const i = (i0 + k) % N, a = at(i, latA(k)), b = at(i, latB(k)), h = yAt(i, 0) + y;
+      pos.push(a[0], h, a[1], b[0], h, b[1]); uv.push(k * SEG / tile, 0, k * SEG / tile, 1); nor.push(0, 1, 0, 0, 1, 0);
+      if (o.color) { const c = o.color(k); col.push(c[0], c[1], c[2], c[0], c[1], c[2]); }
+      if (k < n) { const j = 2 * k; idx.push(j, j + 1, j + 3, j, j + 3, j + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    if (col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); disposeList.push(g); return m;
+  }
+
+  // Continuous vertical board strip standing on the barrier (sample range i0..i0+n, side +-1, heights y0..y1 above the road).
+  function addSepangWallBoards(ctx, i0, n, side, y0, y1, mat, tile) {
+    const { THREE, scene, track, disposeList } = ctx;
+    const { N, SEG, WALL, at, yAt } = track;
+    const pos = [], uv = [], idx = [];
+    for (let k = 0; k <= n; k++) {
+      const i = (i0 + k) % N, p = at(i, side * (WALL + 0.15)), h = yAt(i, 0);
+      pos.push(p[0], h + y0, p[1], p[0], h + y1, p[1]); uv.push(k * SEG / tile, 0, k * SEG / tile, 1);
+      if (k < n) { const j = 2 * k; idx.push(j, j + 1, j + 3, j, j + 3, j + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); scene.add(m); disposeList.push(g); return m;
+  }
+
+  // Canvas texture factories shared by the Sepang stands and pits.
+  function sepangTextures(ctx) {
+    const { tex, rand } = ctx;
+    const board = (bg, fg, text, font) => tex(512, 64, (g, w, h) => {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = font || 'bold 40px Arial, Helvetica, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
+    }, 1, 1);
+    return {
+      board,
+      petronas: rx => tex(512, 64, (g, w, h) => {        // teal board, white lettering, dark green end cap
+        g.fillStyle = '#00a19b'; g.fillRect(0, 0, w, h); g.fillStyle = '#006b66'; g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h);
+        g.fillStyle = '#ffffff'; g.font = 'bold 40px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PETRONAS', w / 2, h / 2 + 2);
+      }, rx, 1),
+      crowd: tex(256, 64, (g, w, h) => {                // green and white seat blocks with scattered spectators
+        for (let b = 0; b < 4; b++) {
+          g.fillStyle = b % 2 ? '#e7eeee' : '#1fa88a'; g.fillRect(b * 64, 0, 64, h);
+          g.fillStyle = b % 2 ? '#c4cfd1' : '#157a66'; g.fillRect(b * 64, h - 10, 64, 10);
+        }
+        const cs = ['#e33b3b', '#ffc83d', '#3d7bff', '#ffffff', '#2fc28a', '#ff8000', '#20242c'];
+        for (let k = 0; k < 130; k++) { g.fillStyle = cs[Math.floor(rand() * cs.length)]; g.fillRect(rand() * w, rand() * (h - 14), 5, 7); }
+      }, 1, 1),
+      glass: rx => tex(256, 64, (g, w, h) => {          // dark glazing band with white mullions (upper floor / hospitality)
+        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2c4658'); gr.addColorStop(1, '#16232d');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(190,225,240,.18)'; g.fillRect(0, 6, w, 8);
+        g.fillStyle = '#eef3f4'; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 4, h); g.fillRect(0, h - 5, w, 5);
+      }, rx, 1),
+      garage: rx => tex(256, 64, (g, w, h) => {         // ground floor: white piers, dark garage bays, small teal numbers
+        g.fillStyle = '#eaf0f1'; g.fillRect(0, 0, w, h);
+        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#26323a'); gr.addColorStop(1, '#4a5860');
+        g.fillStyle = gr; g.fillRect(18, 12, w - 36, h - 12);
+        g.fillStyle = '#00a19b'; g.fillRect(w / 2 - 12, 3, 24, 7);
+        g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(22, h - 14, w - 44, 4);
+      }, rx, 1),
+      wear: tex(256, 256, (g, w, h) => {                // soft tarmac wear patches (transparent), world-aligned
+        g.clearRect(0, 0, w, h);
+        for (let k = 0; k < 22; k++) {
+          const x = rand() * w, y = rand() * h, r = 18 + rand() * 40, d = rand() < 0.7;
+          const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, d ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      }, 1, 1),
+      flag: tex(256, 128, (g, w, h) => {                // Malaysian flag (simplified)
+        for (let s = 0; s < 14; s++) { g.fillStyle = s % 2 ? '#ffffff' : '#cc0001'; g.fillRect(0, s * h / 14, w, h / 14 + 1); }
+        g.fillStyle = '#010066'; g.fillRect(0, 0, w * 0.5, h * 0.5);
+        g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(w * 0.2, h * 0.25, h * 0.19, 0, 7); g.fill();
+        g.fillStyle = '#010066'; g.beginPath(); g.arc(w * 0.235, h * 0.25, h * 0.155, 0, 7); g.fill();
+        g.fillStyle = '#ffcc00'; g.beginPath();
+        for (let k = 0; k < 28; k++) { const a = k / 28 * 6.2832 - 1.57, r = k % 2 ? h * 0.05 : h * 0.12; g.lineTo(w * 0.33 + Math.cos(a) * r, h * 0.25 + Math.sin(a) * r); }
+        g.fill();
+      })
+    };
+  }
+
+  // Main grandstand: two seating tiers with a glazed hospitality band, layered petal canopies (large lower, smaller upper),
+  // central mast with a waving Malaysian flag, tilted wing roofs, PETRONAS boards on the front. About 16 draw calls, no instances.
+  function addSepangMainStand(ctx, added, idx, side, T0) {
+    const { THREE, scene, track, lam, onTick, disposeList } = ctx;
+    const { T, WALL, Y, at } = track;
+    const L = 240, X0 = -L / 2, X1 = L / 2, c = at(idx, side * (WALL + 16));
+    const g = new THREE.Group(); g.position.set(c[0], Y[idx], c[1]); g.rotation.y = -T[idx]; scene.add(g); added.push(g);
+    const q = v => side * v, face = side < 0 ? 4 : 5;                       // box face looking at the track
+    const bm = (col, em) => { const m = new THREE.MeshLambertMaterial({ color: col, emissive: em || 0 }); disposeList.push(m); return m; };
+    const crowdMat = new THREE.MeshLambertMaterial({ map: T0.crowd, side: THREE.DoubleSide }); disposeList.push(crowdMat);
+    const boardMat = new THREE.MeshBasicMaterial({ map: T0.petronas(L / 12), side: THREE.DoubleSide }); disposeList.push(boardMat);
+
+    // front boards and seating
+    const bg = new THREE.PlaneGeometry(L, 1.8); disposeList.push(bg);
+    const bd = new THREE.Mesh(bg, boardMat); bd.position.set(0, 0.95, q(-4.4)); g.add(bd);
+    addSepangRake(ctx, g, side, X0, X1, -4, 1.9, 10, 7.4, crowdMat, 32, 2);
+    addSepangRake(ctx, g, side, X0, X1, 20.8, 11.8, 36, 19.6, crowdMat, 32, 2);
+
+    // glazed hospitality band between the tiers
+    const gm = []; for (let k = 0; k < 6; k++) gm.push(k === face ? new THREE.MeshLambertMaterial({ map: T0.glass(L / 12) }) : bm(0xdfe6e8));
+    disposeList.push(...gm);
+    const hg = new THREE.BoxGeometry(L, 4.4, 4.4); disposeList.push(hg);
+    const hb = new THREE.Mesh(hg, gm); hb.position.set(0, 9.6, q(18.6)); g.add(hb);
+
+    // concrete: concourse slab, rear wall, canopy columns, wing columns (one merged mesh)
+    const conc = [[0, 7.1, q(13.2), L, 0.6, 6.4], [0, 10, q(36.3), L, 19.8, 0.5]];
+    for (const x of [-60, -30, 0, 30, 60]) conc.push([x, 7.75, q(-8), 0.5, 15.5, 0.5]);
+    for (const x of [-36, -18, 0, 18, 36]) conc.push([x, 11.65, q(41), 0.5, 23.3, 0.5]);
+    for (const s of [-1, 1]) for (const x of [80, 100, 120]) { conc.push([s * x, 4.5, q(-2), 0.5, 9, 0.5]); conc.push([s * x, 11.1, q(36.6), 0.5, 22.2, 0.5]); }
+    const cg = mergeBoxes(THREE, conc), cm = new THREE.Mesh(cg, bm(0xcfd6dc)); cm.castShadow = true; g.add(cm); disposeList.push(cg);
+
+    // layered canopies: lower (large) over the first tier, upper (smaller, higher, set back) over the second
+    const top = new THREE.MeshLambertMaterial({ color: 0xf3f5f2, emissive: 0x15171a }), under = new THREE.MeshLambertMaterial({ color: 0x232a31, emissive: 0x0c0f12, side: THREE.BackSide });
+    disposeList.push(top, under);
+    addSepangCanopy(ctx, g, { cx: 0, cy: 0, cz: q(5), rx: 70, rz: 17, peak: 18.4, edge: 14.2, petals: 14, scallop: 0.1, sag: 1.0, topMat: top, underMat: under });
+    addSepangCanopy(ctx, g, { cx: 0, cy: 0, cz: q(28), rx: 44, rz: 15, peak: 27.2, edge: 22.6, petals: 10, scallop: 0.1, sag: 0.9, topMat: top, underMat: under });
+
+    // tilted wing roofs either side of the umbrellas (rise toward the back, like the rake)
+    const wg = new THREE.BoxGeometry(52, 0.5, 40); disposeList.push(wg);
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(wg, top); w.position.set(s * 96, 15.5, q(17)); w.rotation.x = -side * 0.33; w.castShadow = true; g.add(w); }
+
+    // mast, finial and waving flag
+    const mg = new THREE.CylinderGeometry(0.35, 0.5, 33, 8), mm = new THREE.Mesh(mg, bm(0xe6ebee)); mm.position.set(0, 11.8 + 16.5, q(24)); g.add(mm);
+    const fg = new THREE.SphereGeometry(0.9, 8, 6), fm = new THREE.Mesh(fg, bm(0xe6ebee)); fm.position.set(0, 45.2, q(24)); g.add(fm);
+    const flg = new THREE.PlaneGeometry(11, 5.5, 10, 4), flm = new THREE.MeshBasicMaterial({ map: T0.flag, side: THREE.DoubleSide });
+    const flag = new THREE.Mesh(flg, flm); flag.position.set(5.9, 41.4, q(24)); g.add(flag); disposeList.push(mg, fg, flg, flm);
+    const fp = flg.attributes.position, fx = new Float32Array(fp.count); let tt = 0;
+    for (let i = 0; i < fp.count; i++) fx[i] = fp.getX(i);
+    onTick(dt => { tt += dt; for (let i = 0; i < fp.count; i++) fp.setZ(i, Math.sin(fx[i] * 0.9 - tt * 4) * (0.05 + 0.5 * (fx[i] + 5.5) / 11)); fp.needsUpdate = true; });
+    return g;
+  }
+
+  // Long white two-storey pit building with glass-fronted upper floor, garage bays, projecting dark-soffit roof, control tower,
+  // PETRONAS teal boards on the barrier, and a tapered pit lane with yellow edge line, entry and exit signs.
+  function addSepangPits(ctx, added, idx, side, T0) {
+    const { THREE, scene, track, tex, lam, disposeList } = ctx;
+    const { N, T, WALL, Y, at } = track;
+    const L = 230, c = at(idx, side * (WALL + 20));
+    const g = new THREE.Group(); g.position.set(c[0], Y[idx], c[1]); g.rotation.y = -T[idx]; scene.add(g); added.push(g);
+    const face = side < 0 ? 4 : 5;
+    const bm = col => { const m = new THREE.MeshLambertMaterial({ color: col }); disposeList.push(m); return m; };
+    const faceMats = (faceMat, base) => { const a = []; for (let k = 0; k < 6; k++) a.push(k === face ? faceMat : base); return a; };
+    const white = bm(0xeef2f3), dark = bm(0x232a31);
+    const gMat = new THREE.MeshLambertMaterial({ map: T0.garage(L / 12) }), uMat = new THREE.MeshLambertMaterial({ map: T0.glass(L / 12) }); disposeList.push(gMat, uMat);
+    const lo = new THREE.BoxGeometry(L, 4.4, 11), up = new THREE.BoxGeometry(L, 4.2, 11), roof = new THREE.BoxGeometry(L + 4, 0.5, 22), fas = new THREE.BoxGeometry(L + 4, 0.7, 0.6);
+    disposeList.push(lo, up, roof, fas);
+    const m1 = new THREE.Mesh(lo, faceMats(gMat, white)); m1.position.set(0, 2.2, 0); g.add(m1);
+    const m2 = new THREE.Mesh(up, faceMats(uMat, white)); m2.position.set(0, 6.5, 0); g.add(m2);
+    const m3 = new THREE.Mesh(roof, [white, white, white, dark, white, white]); m3.position.set(0, 9.0, -side * 5); m3.castShadow = true; g.add(m3);
+    const m4 = new THREE.Mesh(fas, bm(0x00a99d)); m4.position.set(0, 9.1, -side * 16); g.add(m4);
+    // control tower
+    const tg = mergeBoxes(THREE, [[95, 11, 0, 9, 22, 9], [95, 23.6, 0, 11, 3.4, 11], [95, 25.6, 0, 12, 0.6, 12]]), tm = new THREE.Mesh(tg, bm(0xeef3f5)); tm.castShadow = true; g.add(tm); disposeList.push(tg);
+    const ag = new THREE.CylinderGeometry(0.12, 0.2, 9, 5), am = new THREE.Mesh(ag, bm(0xb9c2c8)); am.position.set(95, 30, 0); g.add(am); disposeList.push(ag);
+
+    // PETRONAS boards continuously along the barrier in front of the pits
+    const boardMat = new THREE.MeshBasicMaterial({ map: T0.petronas(1), side: THREE.DoubleSide }); disposeList.push(boardMat);
+    const n = 64, i0 = ((idx - 32) % N + N) % N;
+    addSepangWallBoards(ctx, i0, n, side, 1.25, 2.85, boardMat, 12);
+
+    // pit lane (tapers in and out), yellow edge line, entry and exit signs
+    const w = k => 8.6 * sepSS(Math.min(k, n - k) / 7), A = k => WALL + 1.0;
+    const laneMat = new THREE.MeshLambertMaterial({ color: 0x575b63, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); disposeList.push(laneMat);
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf0c400, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); disposeList.push(lineMat);
+    added.push(addSepangStrip(ctx, i0, n, k => side * A(k), k => side * (A(k) + w(k)), 0.02, laneMat));
+    added.push(addSepangStrip(ctx, i0, n, k => side * (A(k) + w(k) - 0.5), k => side * (A(k) + w(k) - 0.2), 0.03, lineMat));
+    for (const [k, txt, bg] of [[9, 'PIT ENTRY', '#c9202a'], [n - 9, 'PIT EXIT', '#14933f']]) {
+      const i = (i0 + k) % N, p = at(i, side * (WALL + 11)), sg = new THREE.PlaneGeometry(6, 1.5);
+      const sm = new THREE.MeshBasicMaterial({ map: T0.board(bg, '#ffffff', txt, 'bold 44px Arial, Helvetica, sans-serif'), side: THREE.DoubleSide });
+      const s = new THREE.Mesh(sg, sm); s.position.set(p[0], Y[i] + 3.2, p[1]); s.rotation.y = -T[i]; scene.add(s); added.push(s);
+      const pg = new THREE.BoxGeometry(0.3, 3.2, 0.3), pm = new THREE.Mesh(pg, bm(0x3a3f47)); pm.position.set(p[0], Y[i] + 1.6, p[1]); scene.add(pm); added.push(pm);
+      disposeList.push(sg, sm, pg);
+    }
+    return g;
+  }
+
   // ---- Sepang builder ------------------------------------------------------
   function buildSepang(ctx) {
-    const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand } = ctx;
-    const { N, T, NR, WALL, Y, at, clearOf } = track;
+    const { THREE, scene, track, tex, speckle, instanced, lam, ribbon, disposeList, rand } = ctx;
+    const { N, T, WALL, HW, CURB, CURV, GRAVEL, Y, SEG, at } = track;
     const added = [];
+    const edge0 = i => Math.min(i, N - i);                                  // samples from the start line
 
-    addHillRing(ctx, added, [[860, 90, 0x5f8f78], [680, 45, 0x4c8a55]]);
+    // Hazy layered mountains (3 layers fading into the horizon colour)
+    addSepangRidges(ctx, added, [
+      { r: 1010, h: 125, col: 0x8fb0cc, haze: 0.5 },
+      { r: 940, h: 88, col: 0x74a0b6, haze: 0.38 },
+      { r: 870, h: 52, col: 0x5f9486, haze: 0.25 }
+    ]);
 
+    // Textures
+    const T0 = sepangTextures(ctx);
     const grassTex = tex(256, 256, speckle('#3f8a3a', 2600, 'rgba(180,230,110,.16)', 'rgba(0,40,0,.18)', 3), 220, 220);
     const tealTex = tex(128, 128, speckle('#17b3a6', 1500, 'rgba(255,255,255,.22)', 'rgba(0,60,55,.25)', 3), 1, 1);
+    const sandTex = tex(128, 128, speckle('#c9b27c', 1500, 'rgba(255,245,215,.3)', 'rgba(90,70,40,.3)', 3), 1, 1);
+
+    // Road surface, kerbs (teal/white), barrier, gantry. Ground plane sits below the terrain (it only shows past the terrain edge).
     buildCommonTrack(ctx, {
-      groundTex: grassTex,
-      runoffTex: tealTex,          // PETRONAS-teal painted run-off at the corners
-      shoulderA: '#4a9a42',
-      shoulderB: '#3f8a3a',
-      curbA: 0x00a99d,
-      curbB: 0xffffff,
+      groundTex: grassTex, groundY: -3,
+      shoulderA: '#4a9a42', shoulderB: '#3f8a3a',
+      curbA: 0x00a99d, curbB: 0xffffff,
       wallOpts: { colorA: '#00a99d', colorB: '#ffffff', base: '#e8eef0', emissive: 0x161c1e }
     });
 
-    addSponsorBoards(ctx, added, [
-      { text: 'PETRONAS', bg: '#ffffff', fg: '#00a19b' },
-      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
-      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }
-    ]);
-
-    // Main grandstand with a peaked canopy (south side of the main straight)
-    const c0 = svgIdx(ctx, 740, 500), a0 = T[c0];
-    const mk = (w, h, d, mat, x, y, z, g, rz) => {
-      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); disposeList.push(geo); return m;
+    // Terrain that follows the road; flat zones under the stands, pits and corner stands
+    const near = makeNearest(track), flatEx = new Float32Array(N);
+    const mark = (i0, half, ex, soft) => {
+      for (let k = -half - soft; k <= half + soft; k++) {
+        const i = ((i0 + k) % N + N) % N, e = ex * (1 - sepSS((Math.abs(k) - half) / soft));
+        if (e > flatEx[i]) flatEx[i] = e;
+      }
     };
+    const c0 = svgIdx(ctx, 740, 500);
+    mark(c0, 34, 44, 14);
+    const standSpots = [[svgIdx(ctx, 410, 468), -1], [svgIdx(ctx, 860, 200), 1], [svgIdx(ctx, 790, 790), -1], [svgIdx(ctx, 520, 770), 1]];
+    for (const [i] of standSpots) mark(i, 7, 14, 8);
+    const terr = addSepangTerrain(ctx, { near, flatEx, floorY: -3 });
+    added.push(terr.mesh);
+
+    // Tarmac wear patches, racing line (two darker tyre tracks) and braking-zone rubber
+    ribbon(-HW, HW, 0.022, { map: T0.wear, opacity: 1, layer: 4 });
     {
-      const side = -1, c = at(c0, side * (WALL + 16));
-      const g = new THREE.Group(); g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
-      const base = lam(0x9aa3ad), roof = lam(0xf2f4f6), post = lam(0xcfd6dc), seatCols = [0x1fa88a, 0xf2f2f2, 0x1fa88a];
-      const crowd = [], colors = [0xe33b3b, 0xffc83d, 0x3d7bff, 0xffffff, 0x2fc28a, 0xff8000, 0x20242c];
-      const L = 240, fx = Math.cos(a0), fz = Math.sin(a0), nx = NR[c0][0] * side, nz = NR[c0][1] * side;
-      for (let r = 0; r < 8; r++) {
-        const h = 0.9 + r * 0.95;
-        mk(L, h, 1.6, lam(seatCols[r % 3]), 0, h / 2, side * (-5.5 + r * 1.6), g);
-        for (let k = 0; k < 300; k++) {
-          if (rand() < 0.2) continue;
-          const u = -L / 2 + 1 + k * 0.78, v = -5.5 + r * 1.6;
-          if (u > L / 2 - 1) break;
-          crowd.push({ x: c[0] + fx * u + nx * v, y: Y[c0] + h + 0.38, z: c[1] + fz * u + nz * v, r: -a0, c: colors[Math.floor(rand() * colors.length)] });
+      const raw = new Float32Array(N), line = new Float32Array(N);
+      for (let i = 0; i < N; i++) raw[i] = Math.max(-5, Math.min(5, CURV[i] * 170));
+      for (let i = 0; i < N; i++) { let s = 0; for (let k = -7; k <= 7; k++) s += raw[(i + k + N) % N]; line[i] = s / 15 * 0.5; }
+      const rubber = new THREE.MeshLambertMaterial({ color: 0x000000, transparent: true, opacity: 0.13, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      const brake = new THREE.MeshLambertMaterial({ color: 0x000000, transparent: true, opacity: 0.11, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+      disposeList.push(rubber, brake);
+      const runs = (pred) => { const r = []; let s = -1; for (let i = 0; i <= N; i++) { const ok = i < N && pred(i); if (ok && s < 0) s = i; if (!ok && s >= 0) { if (i - s > 3) r.push([s, i - s]); s = -1; } } return r; };
+      for (const [s0, n] of runs(i => edge0(i) > 22)) for (const off of [-0.95, 0.95]) {
+        const m0 = Math.min(n, 400);
+        for (let a = 0; a < n; a += m0) {
+          const len = Math.min(m0, n - a);
+          added.push(addSepangStrip(ctx, s0 + a, len, k => line[(s0 + a + k) % N] + off - 0.4, k => line[(s0 + a + k) % N] + off + 0.4, 0.026, rubber));
         }
       }
-      mk(L + 2, 0.5, 22, roof, -L / 4, 13.2, side * 2.5, g, side * 0.07).scale.x = 0.5;
-      mk(L + 2, 0.5, 22, roof, L / 4, 13.2, side * 2.5, g, -side * 0.07).scale.x = 0.5;
-      for (const u of [-L / 2 + 2, -L / 4, 0, L / 4, L / 2 - 2]) mk(0.5, 12.5, 0.5, post, u, 6.2, side * 9.5, g);
-      added.push(instanced(new THREE.BoxGeometry(0.45, 0.75, 0.45), lam(0xffffff), crowd, false));
+      const ahead = i => { let m = 0; for (let k = 1; k <= 14; k++) m = Math.max(m, Math.abs(CURV[(i + k) % N])); return m; };
+      for (const [s0, n] of runs(i => edge0(i) > 22 && Math.abs(CURV[i]) < 1 / 150 && ahead(i) > 1 / 60)) for (const off of [-0.95, 0.95])
+        added.push(addSepangStrip(ctx, s0, n, k => line[(s0 + k) % N] + off - 0.5, k => line[(s0 + k) % N] + off + 0.5, 0.028, brake));
     }
 
-    // Pit building + control tower (north side of the main straight)
-    {
-      const side = 1, c = at(c0, side * (WALL + 20));
-      const g = new THREE.Group(); g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
-      mk(230, 7, 11, lam(0xdfe9ec), 0, 3.5, 0, g);
-      mk(230, 2.4, 11.4, lam(0x2c4e5a), 0, 5.2, 0, g);
-      mk(232, 0.6, 12, lam(0x00a99d), 0, 7.3, 0, g);
-      mk(9, 24, 9, lam(0xeef3f5), 95, 12, 0, g);
-      mk(11, 3.5, 11, lam(0x2c4e5a), 95, 25.5, 0, g);
+    // Corner run-off: teal paint, white line, sand/gravel strip against the barrier; mown stripes on straights
+    for (const s of [-1, 1]) {
+      ribbon(s * (HW + CURB), s * (WALL - 1.7), 0.004, { map: tealTex, when: i => GRAVEL[i] === s, layer: 2 });
+      ribbon(s * (WALL - 1.7), s * (WALL - 1.45), 0.012, { tint: 0xf2f2f2, when: i => GRAVEL[i] === s, layer: 3 });
+      ribbon(s * (WALL - 1.45), s * (WALL - 0.2), 0.004, { map: sandTex, when: i => GRAVEL[i] === s, layer: 2 });
+      ribbon(s * (HW + CURB), s * (HW + CURB + 0.25), 0.012, { tint: 0xf2f2f2, when: i => GRAVEL[i] !== s, layer: 3 });
+      for (let k = 0; k < 2; k++) {
+        const lo = k % 2 ? '#4f9d43' : '#62ad4f';
+        ribbon(s * (WALL + 8 * k), s * (WALL + 8 * k + 8), -0.03, { color: () => lo, when: i => Math.abs(CURV[i]) < 1 / 70 && edge0(i) > 40, layer: 1 });
+      }
     }
 
-    // Extra hill-stands at a few corners
-    addStands(ctx, added, [[svgIdx(ctx, 410, 468), -1], [svgIdx(ctx, 860, 200), 1], [svgIdx(ctx, 1100, 520), 1], [svgIdx(ctx, 790, 790), -1], [svgIdx(ctx, 520, 770), 1]], { roof: 0x00a99d, base: 0x9aa3ad, len: 18 });
+    // Sponsor boards: continuous PETRONAS runs at the pits and grandstand, discrete boards elsewhere (none inside the start zone)
+    addSponsorBoards(ctx, added, [
+      { text: 'PETRONAS', bg: '#00a19b', fg: '#ffffff' },
+      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'Fly Emirates', bg: '#d71921', fg: '#ffffff' },
+      { text: 'PETRONAS', bg: '#ffffff', fg: '#00a19b' },
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
+      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }
+    ], 7, i => edge0(i) < 36);
 
-    // Tropical palms
-    const pTrunks = [], pFronds = [];
+    // Landmarks
+    const T0b = T0;
+    addSepangMainStand(ctx, added, c0, -1, T0b);       // south side of the main straight
+    addSepangPits(ctx, added, c0, 1, T0b);             // north side: pit building, pit lane, control tower
+    addStands(ctx, added, standSpots, { roof: 0x00a99d, base: 0x9aa3ad, len: 18, rows: 4 });
+
+    // Floodlight pylons (tall, set well back) and light poles along the straights
+    const poles = [], heads = [], lamps = [], lampH = [];
+    for (let k = 0; k < 10; k++) {
+      const i = (Math.floor((k + 0.5) * N / 10) + 7) % N; if (edge0(i) < 46) continue;
+      let best = null;
+      for (const s of [-1, 1]) { const p = at(i, s * (WALL + 36)), nn = near(p[0], p[1]); if (nn.d >= WALL + 25 && (!best || nn.d > best.d)) best = { p, d: nn.d }; }
+      if (!best) continue;
+      const h = terr.surfaceAt(best.p[0], best.p[1]);
+      poles.push({ x: best.p[0], y: h + 15, z: best.p[1], sx: 1, sy: 30, sz: 1 });
+      heads.push({ x: best.p[0], y: h + 30.6, z: best.p[1], r: -T[i] });
+    }
+    for (let i = 14, n = 0; i < N; i += 11, n++) {
+      if (edge0(i) < 44 || Math.abs(CURV[i]) > 1 / 150) continue;
+      const s = n % 2 ? 1 : -1, p = at(i, s * (WALL + 5.5)), h = terr.surfaceAt(p[0], p[1]);
+      lamps.push({ x: p[0], y: h + 5.5, z: p[1], sx: 1, sy: 11, sz: 1 });
+      lampH.push({ x: p[0], y: h + 11.2, z: p[1], r: -T[i] });
+    }
+    const steel = lam(0xaab2ba), lampMat = lam(0xffffff, 0x555d62);
+    if (poles.length) added.push(instanced(new THREE.CylinderGeometry(0.3, 0.6, 1, 6), steel, poles, false), instanced(new THREE.BoxGeometry(6, 1.7, 1.4), lampMat, heads, false));
+    if (lamps.length) added.push(instanced(new THREE.CylinderGeometry(0.12, 0.2, 1, 5), steel, lamps, false), instanced(new THREE.BoxGeometry(2.2, 0.35, 0.8), lampMat, lampH, false));
+
+    // Tropical trees on the terrain: coconut palms plus rounded broadleaf trees
+    const palmT = [], palmF = [], treeT = [], treeC = [];
+    const palmCols = [0x2f9a45, 0x3aa84e, 0x26883c], treeCols = [0x2c7a34, 0x358a3a, 0x24672d, 0x4a9a3c];
     let tries = 0;
-    while (pTrunks.length < 220 && tries++ < 4000) {
-      const x = -520 + rand() * 1040, z = -470 + rand() * 900, d = clearOf(x, z);
-      if (d < WALL + 6 || (d > 150 && rand() < 0.6)) continue;
-      const s = 0.9 + rand() * 0.8, r = rand() * 6.28;
-      pTrunks.push({ x, y: 3.6 * s, z, s, r });
-      pFronds.push({ x, y: 7.2 * s, z, sx: s * 1.4, sy: s * 0.5, sz: s * 1.4, r });
+    while ((palmT.length < 130 || treeT.length < 90) && tries++ < 7000) {
+      const x = track.BX[0] - 200 + rand() * (track.BX[1] - track.BX[0] + 400), z = track.BZ[0] - 200 + rand() * (track.BZ[1] - track.BZ[0] + 400), nn = near(x, z);
+      if (nn.d < WALL + 9 || nn.d > 190 || ((nn.i < 46 || nn.i > N - 46) && nn.d < 90)) continue;
+      if (nn.d > 110 && rand() < 0.6) continue;
+      const h = terr.surfaceAt(x, z), s = 0.9 + rand() * 0.8, r = rand() * 6.28;
+      if (rand() < 0.58 && palmT.length < 130) {
+        palmT.push({ x, y: h + 3.6 * s, z, s, r });
+        palmF.push({ x, y: h + 7.2 * s, z, sx: s * 1.4, sy: s * 0.5, sz: s * 1.4, r, c: palmCols[Math.floor(rand() * 3)] });
+      } else if (treeT.length < 90) {
+        treeT.push({ x, y: h + 1.9 * s, z, s, r });
+        treeC.push({ x, y: h + 5.2 * s, z, sx: 3.6 * s, sy: 2.8 * s, sz: 3.6 * s, r, c: treeCols[Math.floor(rand() * 4)] });
+      }
     }
     added.push(
-      instanced(new THREE.CylinderGeometry(0.18, 0.32, 7.2, 6), lam(0x7c5a38), pTrunks, true),
-      instanced(new THREE.ConeGeometry(2.8, 1.4, 7), lam(0x2f9a45), pFronds, true)
+      instanced(new THREE.CylinderGeometry(0.18, 0.32, 7.2, 6), lam(0x7c5a38), palmT, true),
+      instanced(new THREE.ConeGeometry(2.8, 1.4, 7), lam(0xffffff), palmF, true),
+      instanced(new THREE.CylinderGeometry(0.25, 0.4, 3.8, 6), lam(0x6b4c30), treeT, true),
+      instanced(new THREE.IcosahedronGeometry(1, 0), lam(0xffffff), treeC, true)
     );
-    addTerrainHills(ctx, 0x4c8a4a, 26, 8, 20);
 
     // Boost pads on the main, back and lead-in straights
     for (const [sx, sy] of [[620, 500], [900, 665], [820, 585]]) {
