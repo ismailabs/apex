@@ -21,6 +21,16 @@ const APEX_MAPS = (() => {
 
   const CLASSIC_CP = [[900,300],[1500,260],[2200,300],[2700,520],[2800,1000],[2500,1300],[2000,1200],[1700,1500],[1900,1750],[1300,1800],[700,1650],[400,1200],[600,800],[1000,900],[1100,600]];
 
+  // ---- Real-circuit control points (traced from the track-map SVGs, simplified) ----
+  // Sepang International Circuit (GP layout, clockwise). SVG viewBox 1200x900.
+  const SEPANG_CP = [[1015,500],[760,500],[560,500],[470,500],[415,488],[405,445],[455,415],[525,420],[565,350],[610,275],[740,225],[860,188],[845,355],[915,425],[1020,365],[1112,490],[1070,640],[930,665],[820,660],[795,700],[790,810],[711,775],[628,745],[526,775],[459,704],[467,615],[720,585],[960,585],[1022,570],[1034,535],[1008,503]];
+  // Circuit de Monaco (clockwise). SVG viewBox 1120x850.
+  const MONACO_CP = [[260,585],[260,454],[325,344],[520,263],[669,277],[781,362],[818,420],[800,462],[745,472],[675,493],[462,516],[416,540],[395,580],[418,640],[490,700],[520,745],[470,785],[390,775],[310,735],[262,670]];
+  // Circuit de Spa-Francorchamps (GP layout, clockwise). SVG viewBox 1000x700. Start/finish on the La Source straight; Bus Stop reshaped to exit west.
+  const SPA_CP = [[270,592],[225,585],[205,555],[227,492],[297,438],[300,380],[288,325],[330,255],[373,224],[502,168],[632,112],[695,103],[739,130],[777,207],[759,275],[822,326],[802,394],[752,462],[799,520],[818,571],[739,586],[675,563],[603,595],[520,554],[470,466],[410,455],[375,490],[378,540],[360,583],[320,592]];
+  // Silverstone Circuit (GP layout, simplified). SVG viewBox 1000x680. The SVG outline overlaps itself near Club, so the return strand is routed around the south of the Hamilton straight.
+  const SILVERSTONE_CP = [[300,560],[480,560],[640,560],[765,558],[828,535],[852,485],[838,438],[795,402],[740,404],[702,370],[688,330],[650,295],[570,290],[470,300],[415,320],[392,365],[400,415],[350,448],[300,420],[285,360],[310,290],[350,225],[405,174],[511,150],[581,140],[641,152],[710,200],[810,228],[920,252],[968,320],[972,400],[968,500],[962,602],[925,648],[700,652],[450,652],[300,648],[225,630],[208,592],[240,562]];
+
   // ---- Map definitions ---------------------------------------------------
   const LIST = [
     { id: 'classic', name: 'Classic', desc: 'Countryside circuit, grandstands and pines.',
@@ -92,6 +102,41 @@ const APEX_MAPS = (() => {
              hemiSky: 0xd0eaff, hemiGround: 0xd8c690, hemiIntensity: 0.7, ambientIntensity: 0.3, fogNear: 220, fogFar: 1050, nightMode: false },
       ground: { base: 0xe3cf94, particle: [227, 207, 148], road: 0x34343a, curb: [0xffffff, 0x1aa6c8], barrier: 0xf2f2f2 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
+
+    { id: 'sepang', name: 'Sepang', desc: 'Hot tropical GP circuit: twin-peak grandstand, teal run-offs and palms.',
+      difficulty: 'Medium', weatherLabel: 'Sunny',
+      cp: SEPANG_CP, sc: 1.1, ox: 749, oy: 527, startAt: [740, 500],
+      elev: { amp: 7, harmonics: [[2, 0.4, 0.5], [3, 0.25, 1.7]] },
+      sky: { horizon: 0xdcebf1, top: 0x3f95e0, sunColor: 0xfff3d6, sunDir: [-0.2, 0.85, -0.3], sunIntensity: 1.45,
+             hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.7, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
+      ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x2f2f33, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
+      weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
+
+    { id: 'monaco', name: 'Monaco', desc: 'Tight street circuit: harbour yachts, Casino hill and a long tunnel.',
+      difficulty: 'Hard', weatherLabel: 'Sunny',
+      cp: MONACO_CP, sc: 1.25, ox: 499, oy: 541, startAt: [260, 560],
+      elev: { amp: 12, harmonics: [[1, 0.6, -0.4], [2, 0.2, 1.2]] },
+      sky: { horizon: 0xd2e7f5, top: 0x2f86d6, sunColor: 0xfff0cc, sunDir: [-0.3, 0.75, 0.4], sunIntensity: 1.1,
+             hemiSky: 0xd0e8ff, hemiGround: 0x7a7260, hemiIntensity: 0.55, ambientIntensity: 0.25, fogNear: 240, fogFar: 1100, nightMode: false },
+      ground: { base: 0x8a8372, particle: [138, 131, 114], road: 0x2b2b30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e6e6 },
+      weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
+
+    { id: 'spa', name: 'Spa-Francorchamps', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
+      difficulty: 'Hard', weatherLabel: 'Clear',
+      cp: SPA_CP, sc: 1.78, ox: 515, oy: 418, startAt: [270, 592],
+      elev: { amp: 10, harmonics: [[1, 0.5, 0.3], [2, 0.3, 1.5], [3, 0.15, 0.8]] },
+      sky: { horizon: 0xd3e3ec, top: 0x3d86cf, sunColor: 0xfff1d0, sunDir: [-0.3, 0.8, 0.3], sunIntensity: 1.15,
+             hemiSky: 0xcfe4f5, hemiGround: 0x3f6a38, hemiIntensity: 0.65, ambientIntensity: 0.3, fogNear: 200, fogFar: 950, nightMode: false },
+      ground: { base: 0x3a7a34, particle: [60, 115, 50], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
+      weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
+
+    { id: 'silverstone', name: 'Silverstone', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
+      difficulty: 'Medium', weatherLabel: 'Sunny',
+      cp: SILVERSTONE_CP, sc: 1.0, ox: 590, oy: 411, startAt: [520, 560], elev: null,
+      sky: { horizon: 0xd6e6f2, top: 0x3f8fdb, sunColor: 0xfff3d6, sunDir: [-0.25, 0.8, -0.3], sunIntensity: 1.15,
+             hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.65, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
+      ground: { base: 0x4a8a3c, particle: [74, 138, 60], road: 0x2f2f33, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e9ec },
+      weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } }
   ];
 
   // ---- Shared track surface & furniture helper ----------------------------
@@ -987,10 +1032,487 @@ const APEX_MAPS = (() => {
     return added;
   }
 
+
+  // ---- Shared helpers for the real-circuit maps (Sepang, Monaco) -----------
+  // Nearest track sample to a point given in the circuit's SVG coordinates.
+  function svgIdx(ctx, sx, sy) {
+    const { track, mapDef } = ctx;
+    const x = (sx - mapDef.ox) * mapDef.sc, z = (sy - mapDef.oy) * mapDef.sc;
+    let best = 0, bd = 1e18;
+    for (let i = 0; i < track.N; i++) {
+      const d = (track.P[i][0] - x) ** 2 + (track.P[i][1] - z) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  const svgWorld = (ctx, sx, sy) => [(sx - ctx.mapDef.ox) * ctx.mapDef.sc, (sy - ctx.mapDef.oy) * ctx.mapDef.sc];
+
+  // Ring of distant hills / mountains on the horizon.
+  function addHillRing(ctx, added, rings) {
+    const { THREE, scene, disposeList, rand, mapDef } = ctx;
+    for (const [r, h, col] of rings) {
+      const n = 96, pos = [], hs = [];
+      for (let i = 0; i < n; i++) hs.push(h * (0.35 + rand() * 0.65));
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, j = (i + 1) % n;
+        const A = [Math.cos(a) * r, -2, Math.sin(a) * r], B = [Math.cos(b) * r, -2, Math.sin(b) * r], C = [B[0], hs[j], B[2]], D = [A[0], hs[i], A[2]];
+        pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).lerp(new THREE.Color(mapDef.sky.horizon), 0.35), side: THREE.DoubleSide, fog: false });
+      const mesh = new THREE.Mesh(g, m); scene.add(mesh); added.push(mesh); disposeList.push(g, m);
+    }
+  }
+
+  // Real-brand sponsor boards standing on the barriers along the straights.
+  // brands: [{ text, bg, fg }]
+  function addSponsorBoards(ctx, added, brands, every = 7) {
+    const { THREE, scene, track, tex, disposeList } = ctx;
+    const { N, T, CURV, WALL, Y, at } = track;
+    const mats = brands.map(b => {
+      const t = tex(512, 64, (g, w, h) => {
+        g.fillStyle = b.bg; g.fillRect(0, 0, w, h);
+        g.fillStyle = b.fg; g.font = 'bold 40px Arial, Helvetica, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(b.text, w / 2, h / 2 + 2);
+      }, 1, 1);
+      const m = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide });
+      disposeList.push(m); return m;
+    });
+    const geo = new THREE.PlaneGeometry(12, 1.5); disposeList.push(geo);
+    for (let i = 3, k = 0; i < N; i += every, k++) {
+      if (Math.abs(CURV[i]) > 1 / 120) continue;
+      const side = k % 2 ? 1 : -1, p = at(i, side * (WALL + 0.15));
+      const m = new THREE.Mesh(geo, mats[k % mats.length]);
+      m.position.set(p[0], Y[i] + 2.0, p[1]);
+      m.rotation.y = -T[i] + (side > 0 ? Math.PI : 0);
+      scene.add(m); added.push(m);
+    }
+  }
+
+  // Tiered grandstands with instanced crowd. spots: [[trackIdx, side], ...]
+  function addStands(ctx, added, spots, o = {}) {
+    const { THREE, scene, track, instanced, lam, rand } = ctx;
+    const { N, T, NR, WALL, Y, at, clearOf } = track;
+    const len = o.len || 20, rows = o.rows || 5, step = o.step || 22;
+    const colors = [0xe33b3b, 0xffc83d, 0x3d7bff, 0xffffff, 0x2fc28a, 0xff8000, 0x9b6bff, 0x20242c];
+    const base = lam(o.base || 0x8c929c), roof = lam(o.roof || 0xd8262f), post = lam(0x3a3f47);
+    const crowd = [], placed = [];
+    const mk = (w, h, d, mat, x, y, z, g) => {
+      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); g.add(m); ctx.disposeList.push(geo); return m;
+    };
+    for (const [idx, side] of spots) {
+      const i = ((idx % N) + N) % N, c = at(i, side * (WALL + 8.5)), a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
+      let ok = true;
+      for (let u = -len; u <= len; u += 5) for (let v = -4.5; v <= 4.5; v += 4.5) if (clearOf(c[0] + fx * u * 0.5 + nx * v, c[1] + fz * u * 0.5 + nz * v) < WALL + 2.5) ok = false;
+      if (!ok || placed.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < step)) continue;
+      placed.push(c);
+      const g = new THREE.Group(); g.position.set(c[0], Y[i], c[1]); g.rotation.y = -a; scene.add(g); added.push(g);
+      for (let r = 0; r < rows; r++) {
+        const h = 0.8 + r * 0.9;
+        mk(len, h, 1.5, base, 0, h / 2, side * (-3.2 + r * 1.5), g);
+        for (let k = 0; k < len * 1.3; k++) {
+          if (rand() < 0.14) continue;
+          const u = -len / 2 + 0.4 + k * 0.77 + rand() * 0.2, v = -3.2 + r * 1.5;
+          if (u > len / 2) break;
+          crowd.push({ x: c[0] + fx * u + nx * v, y: Y[i] + h + 0.38, z: c[1] + fz * u + nz * v, r: -a, c: colors[Math.floor(rand() * colors.length)] });
+        }
+      }
+      for (const u of [-len / 2 + 0.4, 0, len / 2 - 0.4]) mk(0.25, 8, 0.25, post, u, 4, side * 4.4, g);
+      mk(len + 1, 0.3, 9, roof, 0, 8, side * 0.5, g);
+    }
+    if (crowd.length) added.push(instanced(new THREE.BoxGeometry(0.45, 0.75, 0.45), lam(0xffffff), crowd, false));
+  }
+
+  // ---- Sepang builder ------------------------------------------------------
+  function buildSepang(ctx) {
+    const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand } = ctx;
+    const { N, T, NR, WALL, Y, at, clearOf } = track;
+    const added = [];
+
+    addHillRing(ctx, added, [[860, 90, 0x5f8f78], [680, 45, 0x4c8a55]]);
+
+    const grassTex = tex(256, 256, speckle('#3f8a3a', 2600, 'rgba(180,230,110,.16)', 'rgba(0,40,0,.18)', 3), 220, 220);
+    const tealTex = tex(128, 128, speckle('#17b3a6', 1500, 'rgba(255,255,255,.22)', 'rgba(0,60,55,.25)', 3), 1, 1);
+    buildCommonTrack(ctx, {
+      groundTex: grassTex,
+      runoffTex: tealTex,          // PETRONAS-teal painted run-off at the corners
+      shoulderA: '#4a9a42',
+      shoulderB: '#3f8a3a',
+      curbA: 0x00a99d,
+      curbB: 0xffffff,
+      wallOpts: { colorA: '#00a99d', colorB: '#ffffff', base: '#e8eef0', emissive: 0x161c1e }
+    });
+
+    addSponsorBoards(ctx, added, [
+      { text: 'PETRONAS', bg: '#ffffff', fg: '#00a19b' },
+      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
+      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }
+    ]);
+
+    // Main grandstand with a peaked canopy (south side of the main straight)
+    const c0 = svgIdx(ctx, 740, 500), a0 = T[c0];
+    const mk = (w, h, d, mat, x, y, z, g, rz) => {
+      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); disposeList.push(geo); return m;
+    };
+    {
+      const side = -1, c = at(c0, side * (WALL + 16));
+      const g = new THREE.Group(); g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
+      const base = lam(0x9aa3ad), roof = lam(0xf2f4f6), post = lam(0xcfd6dc), seatCols = [0x1fa88a, 0xf2f2f2, 0x1fa88a];
+      const crowd = [], colors = [0xe33b3b, 0xffc83d, 0x3d7bff, 0xffffff, 0x2fc28a, 0xff8000, 0x20242c];
+      const L = 240, fx = Math.cos(a0), fz = Math.sin(a0), nx = NR[c0][0] * side, nz = NR[c0][1] * side;
+      for (let r = 0; r < 8; r++) {
+        const h = 0.9 + r * 0.95;
+        mk(L, h, 1.6, lam(seatCols[r % 3]), 0, h / 2, side * (-5.5 + r * 1.6), g);
+        for (let k = 0; k < 300; k++) {
+          if (rand() < 0.2) continue;
+          const u = -L / 2 + 1 + k * 0.78, v = -5.5 + r * 1.6;
+          if (u > L / 2 - 1) break;
+          crowd.push({ x: c[0] + fx * u + nx * v, y: Y[c0] + h + 0.38, z: c[1] + fz * u + nz * v, r: -a0, c: colors[Math.floor(rand() * colors.length)] });
+        }
+      }
+      mk(L + 2, 0.5, 22, roof, -L / 4, 13.2, side * 2.5, g, side * 0.07).scale.x = 0.5;
+      mk(L + 2, 0.5, 22, roof, L / 4, 13.2, side * 2.5, g, -side * 0.07).scale.x = 0.5;
+      for (const u of [-L / 2 + 2, -L / 4, 0, L / 4, L / 2 - 2]) mk(0.5, 12.5, 0.5, post, u, 6.2, side * 9.5, g);
+      added.push(instanced(new THREE.BoxGeometry(0.45, 0.75, 0.45), lam(0xffffff), crowd, false));
+    }
+
+    // Pit building + control tower (north side of the main straight)
+    {
+      const side = 1, c = at(c0, side * (WALL + 20));
+      const g = new THREE.Group(); g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
+      mk(230, 7, 11, lam(0xdfe9ec), 0, 3.5, 0, g);
+      mk(230, 2.4, 11.4, lam(0x2c4e5a), 0, 5.2, 0, g);
+      mk(232, 0.6, 12, lam(0x00a99d), 0, 7.3, 0, g);
+      mk(9, 24, 9, lam(0xeef3f5), 95, 12, 0, g);
+      mk(11, 3.5, 11, lam(0x2c4e5a), 95, 25.5, 0, g);
+    }
+
+    // Extra hill-stands at a few corners
+    addStands(ctx, added, [[svgIdx(ctx, 410, 468), -1], [svgIdx(ctx, 860, 200), 1], [svgIdx(ctx, 1100, 520), 1], [svgIdx(ctx, 790, 790), -1], [svgIdx(ctx, 520, 770), 1]], { roof: 0x00a99d, base: 0x9aa3ad, len: 18 });
+
+    // Tropical palms
+    const pTrunks = [], pFronds = [];
+    let tries = 0;
+    while (pTrunks.length < 220 && tries++ < 4000) {
+      const x = -520 + rand() * 1040, z = -470 + rand() * 900, d = clearOf(x, z);
+      if (d < WALL + 6 || (d > 150 && rand() < 0.6)) continue;
+      const s = 0.9 + rand() * 0.8, r = rand() * 6.28;
+      pTrunks.push({ x, y: 3.6 * s, z, s, r });
+      pFronds.push({ x, y: 7.2 * s, z, sx: s * 1.4, sy: s * 0.5, sz: s * 1.4, r });
+    }
+    added.push(
+      instanced(new THREE.CylinderGeometry(0.18, 0.32, 7.2, 6), lam(0x7c5a38), pTrunks, true),
+      instanced(new THREE.ConeGeometry(2.8, 1.4, 7), lam(0x2f9a45), pFronds, true)
+    );
+    addTerrainHills(ctx, 0x4c8a4a, 26, 8, 20);
+
+    // Boost pads on the main, back and lead-in straights
+    for (const [sx, sy] of [[620, 500], [900, 665], [820, 585]]) {
+      const i = svgIdx(ctx, sx, sy);
+      if (Math.abs(track.CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0x00a99d);
+    }
+    return added;
+  }
+
+  // ---- Monaco builder ------------------------------------------------------
+  function buildMonaco(ctx) {
+    const { THREE, scene, track, tex, instanced, lam, disposeList, rand, onTick } = ctx;
+    const { N, P, T, WALL, Y, CURV, clearOf } = track;
+    const added = [];
+
+    // Mountains behind the principality
+    addHillRing(ctx, added, [[900, 170, 0x8a8f86], [700, 70, 0x7c8a72]]);
+
+    buildCommonTrack(ctx, {
+      curbA: 0xd61f1f,
+      curbB: 0xf4f4f4,
+      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#dcdfe3', emissive: 0x15171a }
+    });
+
+    addSponsorBoards(ctx, added, [
+      { text: 'TAG HEUER', bg: '#111111', fg: '#ffffff' },
+      { text: 'UBS', bg: '#ffffff', fg: '#e60000' },
+      { text: 'MONACO GRAND PRIX', bg: '#d61f1f', fg: '#ffffff' },
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }
+    ], 6);
+
+    // Harbour (Port Hercule): water + yachts, clear of the track
+    const [wx0, wz0] = svgWorld(ctx, 600, 545), [wx1, wz1] = svgWorld(ctx, 1000, 800);
+    const wCx = (wx0 + wx1) / 2, wCz = (wz0 + wz1) / 2, wW = wx1 - wx0, wD = wz1 - wz0;
+    const waterTex = tex(256, 256, (g, w, h) => {
+      g.fillStyle = '#0f6aa8'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 140; i++) {
+        g.fillStyle = rand() < 0.5 ? 'rgba(170,225,255,.28)' : 'rgba(5,60,110,.3)';
+        g.fillRect(rand() * w, rand() * h, 8 + rand() * 22, 2 + rand() * 4);
+      }
+    }, 30, 20);
+    const waterGeo = new THREE.PlaneGeometry(wW, wD), waterMat = new THREE.MeshPhongMaterial({ map: waterTex, color: 0x2a86c4, specular: 0xffffff, shininess: 70 });
+    const water = new THREE.Mesh(waterGeo, waterMat);
+    water.rotation.x = -Math.PI / 2; water.position.set(wCx, -0.03, wCz);
+    scene.add(water); added.push(water); disposeList.push(waterGeo, waterMat);
+    onTick(dt => { waterTex.offset.x += dt * 0.03; waterTex.offset.y += dt * 0.02; });
+
+    const hulls = [], cabins = [];
+    for (let x = wx0 + 14; x < wx1 - 10; x += 18) for (let z = wz0 + 12; z < wz1 - 10; z += 11) {
+      if (rand() < 0.3) continue;
+      const jx = x + (rand() - 0.5) * 4, jz = z + (rand() - 0.5) * 3;
+      if (clearOf(jx, jz) < WALL + 8) continue;
+      const s = 0.8 + rand() * 0.7;
+      hulls.push({ x: jx, y: 0.5, z: jz, sx: 7 * s, sy: 1.6, sz: 2.4 * s, r: 0 });
+      cabins.push({ x: jx - s, y: 1.9, z: jz, sx: 3.6 * s, sy: 1.3, sz: 1.8 * s, r: 0 });
+    }
+    added.push(
+      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xf6f8fa), hulls, false),
+      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xc9d4de), cabins, false)
+    );
+
+    // Grandstands: harbour front, start straight, Sainte Devote, Casino
+    addStands(ctx, added, [
+      [svgIdx(ctx, 600, 497), -1], [svgIdx(ctx, 560, 505), -1], [svgIdx(ctx, 262, 520), 1], [svgIdx(ctx, 262, 560), 1],
+      [svgIdx(ctx, 300, 400), 1], [svgIdx(ctx, 420, 300), 1], [svgIdx(ctx, 740, 320), 1], [svgIdx(ctx, 440, 512), -1]
+    ], { roof: 0xf2f2f2, base: 0x8c929c, len: 22, rows: 6 });
+
+    // Belle Epoque buildings (cream / ochre / peach) with terracotta roofs
+    const blocks = [], roofs = [], tones = [0xefe2c4, 0xe6c88a, 0xf0b894, 0xe9d3b5, 0xf3ead8, 0xd9a981];
+    let tries = 0;
+    while (blocks.length < 80 && tries++ < 5000) {
+      const x = -430 + rand() * 940, z = -430 + rand() * 790;
+      if (x > wx0 - 20 && x < wx1 + 20 && z > wz0 - 20 && z < wz1 + 20) continue;
+      if (clearOf(x, z) < WALL + 14) continue;
+      const w = 14 + rand() * 18, d = 14 + rand() * 18, h = 12 + rand() * 34;
+      blocks.push({ x, y: h / 2, z, sx: w, sy: h, sz: d, r: 0, c: tones[Math.floor(rand() * tones.length)] });
+      roofs.push({ x, y: h + 0.5, z, sx: w + 1, sy: 1, sz: d + 1, r: 0 });
+    }
+    added.push(
+      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), blocks, false),
+      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xb5532f), roofs, false)
+    );
+
+    // Casino de Monte-Carlo and Fairmont hotel
+    const place = (sx, sy, fn) => { const [x, z] = svgWorld(ctx, sx, sy); if (clearOf(x, z) > WALL + 22) fn(x, z); };
+    place(600, 205, (x, z) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); added.push(g);
+      const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); disposeList.push(geo); };
+      add(new THREE.BoxGeometry(46, 16, 24), lam(0xf1e6c8), 0, 8, 0);
+      for (const sx of [-18, 18]) { add(new THREE.BoxGeometry(8, 28, 8), lam(0xf1e6c8), sx, 14, 0); add(new THREE.SphereGeometry(5, 10, 8), lam(0x4c9a86), sx, 30, 0); }
+      add(new THREE.BoxGeometry(48, 1.2, 26), lam(0x4c9a86), 0, 16.6, 0);
+    });
+    place(880, 385, (x, z) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); added.push(g);
+      const geo = new THREE.BoxGeometry(34, 30, 20), m = new THREE.Mesh(geo, lam(0xe8c9a4)); m.position.y = 15; g.add(m); disposeList.push(geo);
+      const rg = new THREE.BoxGeometry(35, 1.2, 21), rm = new THREE.Mesh(rg, lam(0xb5532f)); rm.position.y = 30.6; g.add(rm); disposeList.push(rg);
+    });
+
+    // Tunnel: chained half-cylinder arches from Portier to the Nouvelle Chicane
+    const iS = svgIdx(ctx, 640, 497), iE = svgIdx(ctx, 480, 514);
+    const archGeo = new THREE.CylinderGeometry(WALL + 1.5, WALL + 1.5, 24, 12, 1, true, 0, Math.PI);
+    const archMat = new THREE.MeshLambertMaterial({ color: 0x77716a, side: THREE.DoubleSide });
+    disposeList.push(archGeo, archMat);
+    const span = ((iE - iS) % N + N) % N;
+    for (let k = 0; k <= span; k += 6) {
+      const idx = (iS + k) % N;
+      if (Math.abs(CURV[idx]) > 1 / 45) continue;
+      if (idx < 60 || idx > N - 60) continue; // never over the start grid
+      const p = P[idx], m = new THREE.Mesh(archGeo, archMat);
+      m.position.set(p[0], Y[idx], p[1]);
+      m.rotation.order = 'YXZ';
+      m.rotation.y = -T[idx];          // tunnel axis runs ALONG the track
+      m.rotation.z = Math.PI / 2;
+      scene.add(m); added.push(m);
+    }
+
+    // Boost pads: Sainte Devote climb and inside the tunnel
+    for (const [sx, sy] of [[300, 390], [560, 508]]) {
+      const i = svgIdx(ctx, sx, sy);
+      if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
+    }
+    return added;
+  }
+
+  // ---- Spa-Francorchamps builder -------------------------------------------
+  function buildSpa(ctx) {
+    const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand } = ctx;
+    const { N, T, WALL, Y, CURV, at, clearOf } = track;
+    const added = [];
+    const mk = (w, h, d, mat, x, y, z, g) => {
+      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); g.add(m); disposeList.push(geo); return m;
+    };
+
+    // Ardennes hills on the horizon
+    addHillRing(ctx, added, [[900, 150, 0x41604c], [700, 60, 0x2f5a3a]]);
+
+    const grassTex = tex(256, 256, speckle('#3a7a34', 2600, 'rgba(170,220,110,.16)', 'rgba(0,35,0,.2)', 3), 220, 220);
+    // Painted red / yellow / grey asphalt run-off (Eau Rouge style)
+    const runTex = tex(128, 128, (g, w, h) => {
+      const cols = ['#b8312b', '#f2c230', '#9a9ea3', '#b8312b'];
+      for (let i = 0; i < 8; i++) { g.fillStyle = cols[i % 4]; g.fillRect(0, i * h / 8, w, h / 8); }
+      g.fillStyle = 'rgba(0,0,0,.12)';
+      for (let i = 0; i < 400; i++) g.fillRect(rand() * w, rand() * h, 2, 2);
+    }, 1, 1);
+    buildCommonTrack(ctx, {
+      groundTex: grassTex,
+      runoffTex: runTex,
+      shoulderA: '#3f8038',
+      shoulderB: '#377632',
+      curbA: 0xd61f1f,
+      curbB: 0xf4f4f4,
+      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#cfd3d6', emissive: 0x15171a }
+    });
+
+    addSponsorBoards(ctx, added, [
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
+      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' },
+      { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' },
+      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' },
+      { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' }
+    ]);
+
+    // Grandstands: big canopy at Eau Rouge, plus La Source, Les Combes, Bruxelles, Bus Stop
+    const eau = svgIdx(ctx, 297, 438);
+    addStands(ctx, added, [[eau - 10, -1], [eau + 14, -1], [eau - 10, 1]], { roof: 0xb8bec4, base: 0x9aa3ad, len: 34, rows: 7, step: 30 });
+    addStands(ctx, added, [
+      [svgIdx(ctx, 205, 555), -1], [svgIdx(ctx, 205, 555), 1], [svgIdx(ctx, 700, 103), 1], [svgIdx(ctx, 700, 103), -1],
+      [svgIdx(ctx, 759, 275), 1], [svgIdx(ctx, 378, 540), -1], [svgIdx(ctx, 440, 590), 1], [svgIdx(ctx, 330, 592), -1]
+    ], { roof: 0xd8262f, base: 0x8c929c, len: 20, rows: 5 });
+
+    // Pit building with red roof, south side of the start straight
+    {
+      const side = -1, c = at(0, side * (WALL + 20));
+      const g = new THREE.Group(); g.position.set(c[0], Y[0], c[1]); g.rotation.y = -T[0]; scene.add(g); added.push(g);
+      mk(120, 7, 11, lam(0xdfe3e6), 0, 3.5, 0, g);
+      mk(120, 2.4, 11.4, lam(0x35475a), 0, 5.2, 0, g);
+      mk(122, 0.8, 12.5, lam(0xc4262b), 0, 7.5, 0, g);
+      mk(8, 18, 8, lam(0xeef1f3), -50, 9, 0, g);
+    }
+
+    // Dense Ardennes pines
+    const trunks = [], coneA = [], coneB = [], greens = [0x1f4a2a, 0x2a5a30, 0x183d24, 0x34683a];
+    let tries = 0;
+    while (trunks.length < 700 && tries++ < 8000) {
+      const x = -720 + rand() * 1440, z = -720 + rand() * 1200, d = clearOf(x, z);
+      if (d < WALL + 6 || (d > 130 && rand() < 0.6)) continue;
+      const s = 0.9 + rand() * 1.0, c = greens[Math.floor(rand() * greens.length)], r = rand() * 6;
+      trunks.push({ x, y: 1.2 * s, z, s });
+      coneA.push({ x, y: 4.4 * s, z, s, r, c });
+      coneB.push({ x, y: 7.0 * s, z, s: s * 0.75, r, c });
+    }
+    const leafMat = lam(0xffffff);
+    added.push(
+      instanced(new THREE.CylinderGeometry(0.28, 0.4, 2.4, 5), lam(0x5a3e26), trunks, true),
+      instanced(new THREE.ConeGeometry(2.4, 5.4, 7), leafMat, coneA, true),
+      instanced(new THREE.ConeGeometry(1.7, 4.2, 7), leafMat, coneB, true)
+    );
+    addTerrainHills(ctx, 0x2d5a30, 26, 10, 26);
+
+    // Boost pads: Kemmel straight (x2) and the Blanchimont run
+    for (const [sx, sy] of [[502, 168], [440, 196], [610, 120]]) {
+      const i = svgIdx(ctx, sx, sy);
+      if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
+    }
+    return added;
+  }
+
+  // ---- Silverstone builder -------------------------------------------------
+  function buildSilverstone(ctx) {
+    const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand } = ctx;
+    const { N, T, WALL, Y, CURV, at, clearOf } = track;
+    const added = [];
+    const mk = (w, h, d, mat, x, y, z, g, rz) => {
+      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); disposeList.push(geo); return m;
+    };
+
+    // Low English countryside on the horizon
+    addHillRing(ctx, added, [[880, 55, 0x7aa07a], [700, 28, 0x5f9460]]);
+
+    const grassTex = tex(256, 256, speckle('#4a8a3c', 2600, 'rgba(190,230,120,.16)', 'rgba(0,40,0,.18)', 3), 220, 220);
+    const sandTex = tex(128, 128, speckle('#c9b184', 1500, 'rgba(255,245,210,.3)', 'rgba(90,70,40,.3)', 3), 1, 1);
+    buildCommonTrack(ctx, {
+      groundTex: grassTex,
+      runoffTex: sandTex,
+      shoulderA: '#4f9242',
+      shoulderB: '#468538',
+      curbA: 0xd61f1f,
+      curbB: 0xf4f4f4,
+      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#d9dde0', emissive: 0x15171a }
+    });
+
+    addSponsorBoards(ctx, added, [
+      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' },
+      { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' },
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
+      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' },
+      { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' }
+    ]);
+
+    // Rolex-green infield at Luffield
+    {
+      const [x, z] = svgWorld(ctx, 345, 398), r = Math.min(24, clearOf(x, z) - WALL - 3);
+      if (r >= 8) {
+        const logoTex = tex(256, 256, (g, w, h) => {
+          g.fillStyle = '#0a6b34'; g.fillRect(0, 0, w, h);
+          g.fillStyle = '#f3e3a3'; g.font = 'bold 54px Arial, Helvetica, sans-serif';
+          g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROLEX', w / 2, h / 2);
+        }, 1, 1);
+        const geo = new THREE.CircleGeometry(r, 24), mat = new THREE.MeshBasicMaterial({ map: logoTex });
+        const m = new THREE.Mesh(geo, mat);
+        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z);
+        scene.add(m); added.push(m); disposeList.push(geo, mat);
+      }
+    }
+
+    // Main grandstand (south side of the start straight) and the Wing pit building (north side)
+    const c0 = svgIdx(ctx, 520, 560), a0 = T[c0];
+    addStands(ctx, added, [[c0 - 20, 1], [c0 + 30, 1], [c0 + 80, 1]], { roof: 0xf2f4f6, base: 0x9aa3ad, len: 36, rows: 7, step: 40 });
+    {
+      const side = -1, c = at(c0, side * (WALL + 20));
+      const g = new THREE.Group(); g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
+      mk(200, 7, 11, lam(0xe4e9ec), 0, 3.5, 0, g);
+      mk(200, 2.4, 11.4, lam(0x2c3e50), 0, 5.2, 0, g);
+      mk(204, 0.7, 14, lam(0xf2f4f6), 0, 8.2, 0, g, side * 0.06);
+      mk(8, 22, 8, lam(0xeef3f5), 85, 11, 0, g);
+    }
+    // Corner stands: Abbey, Copse, Becketts, Stowe, Club
+    addStands(ctx, added, [
+      [svgIdx(ctx, 852, 485), 1], [svgIdx(ctx, 310, 290), -1], [svgIdx(ctx, 581, 140), 1], [svgIdx(ctx, 968, 380), 1], [svgIdx(ctx, 925, 648), -1], [svgIdx(ctx, 410, 320), 1]
+    ], { roof: 0xd8262f, base: 0x8c929c, len: 22, rows: 5 });
+
+    // English oaks & hedgerow trees
+    const trunks = [], crowns = [], decCols = [0x437a2e, 0x598f32, 0x3b6e28, 0x6a9a38];
+    let tries = 0;
+    while (trunks.length < 200 && tries++ < 4000) {
+      const x = -560 + rand() * 1120, z = -400 + rand() * 780, d = clearOf(x, z);
+      if (d < WALL + 8 || (d > 140 && rand() < 0.6)) continue;
+      const s = 0.9 + rand() * 0.8;
+      trunks.push({ x, y: 1.2 * s, z, s });
+      crowns.push({ x, y: 4.1 * s, z, sx: s * 1.3, sy: s * 1.0, sz: s * 1.3, r: rand() * 6.28, c: decCols[Math.floor(rand() * decCols.length)] });
+    }
+    added.push(
+      instanced(new THREE.CylinderGeometry(0.3, 0.46, 2.4, 5), lam(0x5c3e24), trunks, true),
+      instanced(new THREE.DodecahedronGeometry(2.1, 1), lam(0xffffff), crowns, true)
+    );
+    addTerrainHills(ctx, 0x4f8a45, 16, 5, 12);
+
+    // Boost pads: Hamilton straight, Wellington straight, Hangar straight
+    for (const [sx, sy] of [[620, 560], [520, 294], [810, 228]]) {
+      const i = svgIdx(ctx, sx, sy);
+      if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
+    }
+    return added;
+  }
+
   // ---- Env builder registry -----------------------------------------------
   const BUILDERS = {
     classic: buildClassic, city: buildCity, desert: buildDesert, glacier: buildGlacier,
-    volcano: buildVolcano, forest: buildForest, jungle: buildJungle, coastal: buildCoastal
+    volcano: buildVolcano, forest: buildForest, jungle: buildJungle, coastal: buildCoastal,
+    sepang: buildSepang, monaco: buildMonaco, spa: buildSpa, silverstone: buildSilverstone
   };
   for (const m of LIST) m.buildEnv = BUILDERS[m.id];
 
@@ -1097,6 +1619,14 @@ const APEX_MAPS = (() => {
     let shift = 0;
     if (mapDef.id === 'classic') {
       shift = 65;
+    } else if (mapDef.startAt) {
+      // Explicit start/finish point (in the map's own cp coordinates)
+      const sx = (mapDef.startAt[0] - OX) * SC, sy = (mapDef.startAt[1] - OY) * SC;
+      let bd = Infinity;
+      for (let i = 0; i < p.length; i++) {
+        const d = (p[i][0] - sx) ** 2 + (p[i][1] - sy) ** 2;
+        if (d < bd) { bd = d; shift = i; }
+      }
     } else {
       let bestScore = Infinity;
       for (let i = 0; i < p.length; i++) {
