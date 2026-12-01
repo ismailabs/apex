@@ -125,8 +125,10 @@ const APEX_MAPS = (() => {
     { id: 'spa', name: 'Spa, Belgium', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
       difficulty: 'Hard', weatherLabel: 'Clear',
       cp: SPA_CP, sc: 1.78, ox: 515, oy: 418, startAt: [270, 592],
-      elev: { amp: 10, harmonics: [[1, 0.5, 0.3], [2, 0.3, 1.5], [3, 0.15, 0.8]] },
-      sky: { horizon: 0xd3e3ec, top: 0x3d86cf, sunColor: 0xfff1d0, sunDir: [-0.3, 0.8, 0.3], sunIntensity: 1.15,
+      elev: { amp: 10, v2: true, maxGrade: 0.075, base: 'auto', knots: [[270, 592, 0], [205, 556, 1.5], [224, 497, -5], [273, 458, -12], [298, 370, 0.5], [303, 293, 8.5], [344, 240, 15.5], [456, 187, 19.5], [600, 124, 21.5], [695, 103, 21], [742, 134, 16], [777, 216, 10], [761, 279, 7], [816, 317, 8], [799, 399, 4], [755, 472, 2], [821, 561, 5], [741, 586, 3], [657, 569, -1], [555, 579, -2], [476, 474, -3], [381, 479, -1], [377, 544, 3.5], [337, 591, 3], [292, 593, 1.5]],
+              harmonics: [[1, 0.5, 0.3], [2, 0.3, 1.5], [3, 0.15, 0.8]] },
+      thumb: { img: 'assets/thumbs/spa.webp' },
+      sky: { horizon: 0xd3e3ec, top: 0x3d86cf, sunColor: 0xfff1d0, sunDir: [-0.3, 0.8, 0.3], sunIntensity: 1.1,
              hemiSky: 0xcfe4f5, hemiGround: 0x3f6a38, hemiIntensity: 0.65, ambientIntensity: 0.3, fogNear: 200, fogFar: 950, nightMode: false },
       ground: { base: 0x3a7a34, particle: [60, 115, 50], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
@@ -1591,81 +1593,346 @@ const APEX_MAPS = (() => {
   }
 
   // ---- Spa-Francorchamps builder -------------------------------------------
-  function buildSpa(ctx) {
-    const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand } = ctx;
-    const { N, T, WALL, Y, CURV, at, clearOf } = track;
-    const added = [];
-    const mk = (w, h, d, mat, x, y, z, g) => {
-      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z); g.add(m); disposeList.push(geo); return m;
+  // ---- Spa helpers (opt-in; only buildSpa uses them, other maps are untouched) ----------------
+  // Bucket grid over the track samples. near(x, z) -> { d, i, y }; near.avgY(x, z) = Gaussian-weighted road height
+  // (continuous, so the terrain never steps between two strands at different heights).
+  function makeNearest(track, cs = 48) {
+    const { N, P, Y, BX, BZ } = track, x0 = BX[0] - 10, z0 = BZ[0] - 10;
+    const gx = Math.ceil((BX[1] - BX[0] + 20) / cs) + 1, gz = Math.ceil((BZ[1] - BZ[0] + 20) / cs) + 1;
+    const grid = Array.from({ length: gx * gz }, () => []);
+    let ym = 0;
+    for (let i = 0; i < N; i++) { grid[Math.floor((P[i][1] - z0) / cs) * gx + Math.floor((P[i][0] - x0) / cs)].push(i); ym += Y[i] / N; }
+    const near = (x, z) => {
+      const cx = Math.floor((x - x0) / cs), cz = Math.floor((z - z0) / cs);
+      let b = 1e18, bi = 0;
+      for (let k = 0; k < 90; k++) {
+        for (let dz = -k; dz <= k; dz++) {
+          const Z = cz + dz; if (Z < 0 || Z >= gz) continue;
+          const step = Math.abs(dz) === k ? 1 : 2 * k;
+          for (let dx = -k; dx <= k; dx += step) {
+            const X = cx + dx; if (X < 0 || X >= gx) continue;
+            for (const i of grid[Z * gx + X]) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) { b = d; bi = i; } }
+          }
+        }
+        if (b < 1e18 && Math.sqrt(b) <= k * cs) break;
+      }
+      return { d: Math.sqrt(b), i: bi, y: Y[bi] };
     };
+    near.avgY = (x, z) => {   // compact-support weights (1 - d2/R2)^3: continuous, fades to the lap mean far from every strand
+      const cx = Math.floor((x - x0) / cs), cz = Math.floor((z - z0) / cs), R = 7, R2 = 320 * 320;
+      let sw = 0.02, sy = 0.02 * ym;
+      for (let Z = Math.max(0, cz - R); Z <= Math.min(gz - 1, cz + R); Z++) for (let X = Math.max(0, cx - R); X <= Math.min(gx - 1, cx + R); X++) for (const i of grid[Z * gx + X]) {
+        if (i & 1) continue;
+        const d2 = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d2 >= R2) continue;
+        const q = 1 - d2 / R2, w = q * q * q; sw += w; sy += w * Y[i];
+      }
+      return sy / sw;
+    };
+    return near;
+  }
 
-    // Ardennes hills on the horizon
-    addHillRing(ctx, added, [[900, 150, 0x41604c], [700, 60, 0x2f5a3a]]);
+  // Merge axis-aligned boxes [cx, cy, cz, sx, sy, sz, rotZ?] into one BufferGeometry (flat normals): one draw call.
+  function mergeBoxes(THREE, boxes) {
+    const F = [
+      [[1, 0, 0], [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]], [[-1, 0, 0], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]]],
+      [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]], [[0, -1, 0], [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]]],
+      [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]]
+    ];
+    const pos = [], nor = [];
+    for (const [cx, cy, cz, sx, sy, sz, rz = 0] of boxes) {
+      const co = Math.cos(rz), si = Math.sin(rz);
+      for (const [n, cs] of F) {
+        const nn = [n[0] * co - n[1] * si, n[0] * si + n[1] * co, n[2]];
+        for (const k of [0, 1, 2, 0, 2, 3]) {
+          const x = cs[k][0] * sx / 2, y = cs[k][1] * sy / 2, z = cs[k][2] * sz / 2;
+          pos.push(cx + x * co - y * si, cy + x * si + y * co, cz + z); nor.push(nn[0], nn[1], nn[2]);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    return g;
+  }
 
-    const grassTex = tex(256, 256, speckle('#3a7a34', 2600, 'rgba(170,220,110,.16)', 'rgba(0,35,0,.2)', 3), 220, 220);
-    // Painted red / yellow / grey asphalt run-off (Eau Rouge style)
-    const runTex = tex(128, 128, (g, w, h) => {
-      const cols = ['#b8312b', '#f2c230', '#9a9ea3', '#b8312b'];
-      for (let i = 0; i < 8; i++) { g.fillStyle = cols[i % 4]; g.fillRect(0, i * h / 8, w, h / 8); }
-      g.fillStyle = 'rgba(0,0,0,.12)';
-      for (let i = 0; i < 400; i++) g.fillRect(rand() * w, rand() * h, 2, 2);
-    }, 1, 1);
-    buildCommonTrack(ctx, {
-      groundTex: grassTex,
-      runoffTex: runTex,
-      shoulderA: '#3f8038',
-      shoulderB: '#377632',
-      curbA: 0xd61f1f,
-      curbB: 0xf4f4f4,
-      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#cfd3d6', emissive: 0x15171a }
+  // Height-field terrain that follows the road (E2) with Ardennes valley sides. One mesh, vertex colours, built once.
+  // o: { near, flatEx (Float32Array per sample: extra width kept level with the road), relief, cell, margin }
+  // Returns { mesh, heightAt, surfaceAt, near }.
+  function addArdennesTerrain(ctx, o = {}) {
+    const { THREE, scene, track, tex, speckle, disposeList } = ctx;
+    const { N, Y, slope, WALL, BX, BZ } = track;
+    const near = o.near || makeNearest(track), flatEx = o.flatEx || new Float32Array(N);
+    const cell = o.cell || 14, margin = o.margin || 400, relief = o.relief === undefined ? 32 : o.relief;
+    const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+    const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vnoise = (x, z) => {
+      const xi = Math.floor(x), zi = Math.floor(z), fx = ss(x - xi), fz = ss(z - zi);
+      const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+      return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+    };
+    const heightAt = (x, z, nn) => {
+      const n = nn || near(x, z), d = n.d, ex = flatEx[n.i];
+      const sm = Math.abs(slope[n.i]) * cell * 0.6 * (1 - ss((d - 12) / 8));       // keeps the triangulated surface under the road on slopes
+      const roadH = n.y - (0.2 + sm + 0.1 * ss((d - (WALL + 4)) / 16));
+      const w = ss((d - (WALL + 4 + ex)) / 22);
+      if (w <= 0) return roadH;
+      const rise = relief * (0.5 + 0.9 * vnoise(x / 210 + 3, z / 210 - 5)) * ss((d - (WALL + 10 + ex)) / 140)
+        + 4 * (vnoise(x / 48, z / 48) - 0.5) * ss((d - (WALL + 24 + ex)) / 40);
+      return roadH + (near.avgY(x, z) + rise - roadH) * w;
+    };
+    const C = { floor: [0.12, 0.25, 0.13], moss: [0.2, 0.36, 0.17], meadow: [0.3, 0.5, 0.22], mown: [0.33, 0.56, 0.26] };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const x0 = BX[0] - margin, z0 = BZ[0] - margin;
+    const nx = Math.ceil((BX[1] - BX[0] + 2 * margin) / cell), nz = Math.ceil((BZ[1] - BZ[0] + 2 * margin) / cell), W = nx + 1;
+    const pos = [], col = [], uv = [], idx = [], hv = new Float32Array(W * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * cell, z = z0 + j * cell, nn = near(x, z), h = heightAt(x, z, nn), d = nn.d;
+      pos.push(x, h, z); uv.push(i / nx, j / nz); hv[j * W + i] = h;
+      let c = mix(C.floor, C.moss, ss((vnoise(x / 60, z / 60) - 0.35) / 0.4));
+      c = mix(c, C.meadow, ss((vnoise(x / 140 + 9, z / 140 - 2) - 0.62) / 0.1) * (1 - ss((d - (WALL + 120)) / 60)) * 0.9);
+      c = mix(c, C.mown, 1 - ss((d - (WALL + 6)) / 22));
+      col.push(c[0], c[1], c[2]);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const detail = tex(256, 256, speckle('#e8e8e8', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
+    const mat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
+    scene.add(mesh); disposeList.push(geo, mat);
+    const surfaceAt = (x, z) => {           // height of the rendered (triangulated) surface, same split as the index buffer
+      const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
+      const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j));
+      const ha = hv[j * W + i], hb = hv[j * W + i + 1], hc = hv[(j + 1) * W + i], hd = hv[(j + 1) * W + i + 1];
+      return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+    };
+    return { mesh, heightAt, surfaceAt, near };
+  }
+
+  // The big Eau Rouge grandstand (photos a and b): two-storey glazed hospitality block with sponsor panels, stepped seating
+  // with crowd, long tilted steel canopy on tall pillars. 7 draw calls, follows the road slope. Returns the frame or null.
+  function addEauRougeStand(ctx, added, idx, side, o = {}) {
+    const { THREE, scene, track, tex, lam, rand, disposeList } = ctx;
+    const { N, T, NR, WALL, Y, slope, at, clearOf } = track;
+    const len = o.len || 58, rows = 12, rise = 0.95, run = 1.3, y0 = 8.6, v0 = 12, depth = 36;
+    const i = ((idx % N) + N) % N, a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
+    let B = null;
+    for (let off = 3.4; off <= 14 && !B; off += 1) {      // push the block back until the whole footprint clears every strand
+      const b = at(i, side * (WALL + off)); let ok = true;
+      for (let u = -len / 2 - 3; u <= len / 2 + 3 && ok; u += 6) for (const v of [0, 10, 22, depth + 2]) if (clearOf(b[0] + fx * u + nx * v, b[1] + fz * u + nz * v) < WALL + 2.4) { ok = false; break; }
+      if (ok) B = b;
+    }
+    if (!B) return null;
+    const g = new THREE.Group(); g.position.set(B[0], Y[i], B[1]);
+    g.rotation.order = 'YXZ'; g.rotation.y = -a + (side < 0 ? Math.PI : 0); g.rotation.z = (side < 0 ? -1 : 1) * Math.atan(slope[i]);
+    scene.add(g); added.push(g);
+    const put = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; g.add(m); disposeList.push(geo, mat); return m; };
+    const L = len / 2, yTop = y0 + 0.6 + (rows - 1) * rise;
+    // concrete: plinth sunk below the road, hospitality body, rear wall
+    put(mergeBoxes(THREE, [[0, -2, 2 + depth / 2, len, 4, depth], [0, y0 / 2, 7, len, y0, 10], [0, (yTop + 1.2 - 3) / 2, v0 + rows * run + 0.3, len, yTop + 4.2, 0.6]]), lam(0xc9ced3), 0, 0, 0);
+    // front facade: glazing bands, white fascia, sponsor panels along the base
+    const brands = [['ARAMCO', '#00a3e0', '#fff'], ['PIRELLI', '#ffd400', '#111'], ['HEINEKEN', '#00843d', '#fff'], ['QATAR AIRWAYS', '#5c0632', '#fff'], ['ROLEX', '#0a5c36', '#f3e3a3'], ['DHL', '#ffcc00', '#d40511'], ['PIRELLI', '#ffd400', '#111'], ['ARAMCO', '#00a3e0', '#fff']];
+    const fac = tex(1024, 160, (c, w, h) => {
+      c.fillStyle = '#d7dbde'; c.fillRect(0, 0, w, h);
+      for (const [p, q] of [[14, 60], [72, 114]]) {
+        const gr = c.createLinearGradient(0, p, 0, q); gr.addColorStop(0, '#47627b'); gr.addColorStop(1, '#1d2c3a');
+        c.fillStyle = gr; c.fillRect(0, p, w, q - p);
+        c.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 0; x < w; x += 70) c.fillRect(x + 18, p, 24, q - p);
+        c.fillStyle = '#eceff1'; for (let x = 0; x <= w; x += 32) c.fillRect(x - 1, p, 2, q - p);
+      }
+      c.fillStyle = '#f4f5f6'; c.fillRect(0, 0, w, 12); c.fillRect(0, 60, w, 12); c.fillRect(0, 114, w, 6);
+      c.font = 'bold 22px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      brands.forEach(([t, bg, fg], k) => { c.fillStyle = bg; c.fillRect(k * 128 + 2, 122, 124, 36); c.fillStyle = fg; c.fillText(t, k * 128 + 64, 141); });
     });
+    put(new THREE.PlaneGeometry(len, y0), new THREE.MeshBasicMaterial({ map: fac }), 0, y0 / 2, 1.97).rotation.y = Math.PI;
+    // stepped seating (treads + risers share the crowd texture) and the side plates
+    const crowd = tex(128, 64, (c, w, h) => {
+      c.fillStyle = '#3c4149'; c.fillRect(0, 0, w, h);
+      const cols = ['#e8631a', '#e8631a', '#f26b21', '#d8302f', '#f2c230', '#2f5fb0', '#f4f4f4', '#20242c', '#2fa66a', '#8a8f98'];
+      for (let r = 0; r < 2; r++) for (let k = 0; k < 17; k++) {
+        const x = k * 7.6 + rand() * 2 + 2, y = r * 32;
+        c.fillStyle = cols[Math.floor(rand() * cols.length)]; c.fillRect(x - 3, y + 14, 7, 16);
+        c.fillStyle = rand() < 0.5 ? '#e0b08a' : '#8a5a3a'; c.beginPath(); c.arc(x, y + 9, 3.2, 0, 6.3); c.fill();
+      }
+    }, 1, 1);
+    const sp = [], su = [], sn = [], ep = [], en = [];
+    const quad = (P, n, U, pa, ua, na) => { for (const k of [0, 1, 2, 0, 2, 3]) { pa.push(...P[k]); na.push(...n); if (ua) ua.push(...U[k]); } };
+    for (let r = 0; r < rows; r++) {
+      const h = y0 + 0.6 + r * rise, hl = r ? h - rise : y0, va = v0 + r * run, vb = va + run;
+      quad([[-L, h, va], [-L, h, vb], [L, h, vb], [L, h, va]], [0, 1, 0], [[0, 0], [0, 1], [len / 6, 1], [len / 6, 0]], sp, su, sn);
+      quad([[L, hl, va], [-L, hl, va], [-L, h, va], [L, h, va]], [0, 0, -1], [[len / 6, 0], [0, 0], [0, 1], [len / 6, 1]], sp, su, sn);
+      quad([[L, -2, va], [L, h, va], [L, h, vb], [L, -2, vb]], [1, 0, 0], null, ep, null, en);
+      quad([[-L, -2, vb], [-L, h, vb], [-L, h, va], [-L, -2, va]], [-1, 0, 0], null, ep, null, en);
+    }
+    const seatGeo = new THREE.BufferGeometry();
+    seatGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); seatGeo.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); seatGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3));
+    put(seatGeo, new THREE.MeshLambertMaterial({ map: crowd, side: THREE.DoubleSide }), 0, 0, 0);
+    const endGeo = new THREE.BufferGeometry();
+    endGeo.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3)); endGeo.setAttribute('normal', new THREE.Float32BufferAttribute(en, 3));
+    put(endGeo, new THREE.MeshLambertMaterial({ color: 0xb4babf, side: THREE.DoubleSide }), 0, 0, 0);
+    // canopy: tilted white roof over a darker truss deck, pillars front and back
+    const tilt = -Math.atan(4.5 / 28);
+    put(new THREE.BoxGeometry(len + 6, 0.8, 28), lam(0xeef0f1), 0, 24.75, 22, tilt);
+    put(new THREE.BoxGeometry(len + 4, 0.6, 26), lam(0x7b828a), 0, 24.0, 22, tilt);
+    const pil = [];
+    for (let k = 0; k < 6; k++) {
+      const u = -L + 3 + k * (len - 6) / 5;
+      pil.push([u, (y0 + 22.7) / 2, 9.5, 0.7, 22.7 - y0, 0.7], [u, (-3 + 25.9) / 2, 29, 0.9, 28.9, 0.9]);
+    }
+    put(mergeBoxes(THREE, pil), lam(0x9aa0a8), 0, 0, 0);
+    return { B, f: [fx, fz], n: [nx, nz], len, depth };
+  }
 
-    addSponsorBoards(ctx, added, [
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
-      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-      { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' },
-      { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' },
-      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' },
-      { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' }
-    ]);
+  function buildSpa(ctx) {
+    const { THREE, scene, track, tex, speckle, instanced, lam, ribbon, disposeList, rand } = ctx;
+    const { N, T, NR, SEG, WALL, HW, CURB, Y, CURV, GRAVEL, at, clearOf } = track;
+    const added = [];
+    const near = makeNearest(track);
 
-    // Grandstands: big canopy at Eau Rouge, plus La Source, Les Combes, Bruxelles, Bus Stop
-    const eau = svgIdx(ctx, 297, 438);
-    addStands(ctx, added, [[eau - 10, -1], [eau + 14, -1], [eau - 10, 1]], { roof: 0xb8bec4, base: 0x9aa3ad, len: 34, rows: 7, step: 30 });
-    addStands(ctx, added, [
-      [svgIdx(ctx, 205, 555), -1], [svgIdx(ctx, 205, 555), 1], [svgIdx(ctx, 700, 103), 1], [svgIdx(ctx, 700, 103), -1],
-      [svgIdx(ctx, 759, 275), 1], [svgIdx(ctx, 378, 540), -1], [svgIdx(ctx, 440, 590), 1], [svgIdx(ctx, 330, 592), -1]
-    ], { roof: 0xd8262f, base: 0x8c929c, len: 20, rows: 5 });
+    // Zones along the lap (sample indices): painted run-off at La Source, Eau Rouge / Raidillon, Bus Stop
+    const LAS = [18, 64], EAU = [84, 152], BUS = [900, 950], standSide = -1;
+    const wrap = i => ((i % N) + N) % N;
+    const inZ = (i, z) => i >= z[0] && i <= z[1];
 
-    // Pit building with red roof, south side of the start straight
+    // Grandstand spots, resolved first so the terrain can stay level underneath them
+    const flatEx = new Float32Array(N), mark = (a, b, w) => { for (let i = a; i <= b; i++) flatEx[wrap(i)] = Math.max(flatEx[wrap(i)], w); };
+    mark(LAS[0], LAS[1], 22); mark(EAU[0], EAU[1], 22); mark(BUS[0], BUS[1], 22); mark(-60, 40, 72);
+    for (let i = 0; i < N; i++) if (GRAVEL[i]) mark(i, i, 14);
+    const smallStands = [[svgIdx(ctx, 205, 555), -1, true], [svgIdx(ctx, 205, 555), 1], [svgIdx(ctx, 700, 103), 1, true], [svgIdx(ctx, 700, 103), -1],
+      [svgIdx(ctx, 759, 275), 1, true], [svgIdx(ctx, 378, 540), -1], [svgIdx(ctx, 440, 590), 1]];
+    for (const s of smallStands) mark(s[0] - 14, s[0] + 14, 24);
+    mark(80, 156, 42);   // bench under the Eau Rouge grandstand
+    for (let p = 0; p < 2; p++) { const c = Float32Array.from(flatEx); for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += c[wrap(i + k)]; flatEx[i] = Math.max(c[i] * 0.5, s / 9); } }
+
+    // Ardennes horizon and soft cloud deck (one merged mesh)
+    addHillRing(ctx, added, [[950, 120, 0x4d6f5c], [780, 60, 0x34603c]]);
     {
-      const side = -1, c = at(0, side * (WALL + 20));
-      const g = new THREE.Group(); g.position.set(c[0], Y[0], c[1]); g.rotation.y = -T[0]; scene.add(g); added.push(g);
-      mk(120, 7, 11, lam(0xdfe3e6), 0, 3.5, 0, g);
-      mk(120, 2.4, 11.4, lam(0x35475a), 0, 5.2, 0, g);
-      mk(122, 0.8, 12.5, lam(0xc4262b), 0, 7.5, 0, g);
-      mk(8, 18, 8, lam(0xeef1f3), -50, 9, 0, g);
+      const ct = tex(256, 128, (c, w, h) => {
+        for (let k = 0; k < 26; k++) {
+          const x = 30 + rand() * (w - 60), y = 30 + rand() * (h - 60), r = 14 + rand() * 26, gr = c.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+        }
+      }, 1, 1);
+      const pos = [], uv = [];
+      for (let k = 0; k < 16; k++) {
+        const an = rand() * 6.283, rr = 250 + rand() * 650, cx = Math.cos(an) * rr, cz = Math.sin(an) * rr, cy = 240 + rand() * 80, sx = 170 + rand() * 160, sz = sx * 0.55, r = rand() * 3.14, co = Math.cos(r), si = Math.sin(r);
+        const V = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].map(([p, q, u, v]) => [cx + p * sx * co - q * sz * si, cy, cz + p * sx * si + q * sz * co, u, v]);
+        for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(V[j][0], V[j][1], V[j][2]); uv.push(V[j][3], V[j][4]); }
+      }
+      const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gc.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const mc = new THREE.MeshBasicMaterial({ map: ct, transparent: true, opacity: 0.85, depthWrite: false, fog: false, side: THREE.DoubleSide });
+      const cm = new THREE.Mesh(gc, mc); scene.add(cm); added.push(cm); disposeList.push(gc, mc);
     }
 
-    // Dense Ardennes pines
-    const trunks = [], coneA = [], coneB = [], greens = [0x1f4a2a, 0x2a5a30, 0x183d24, 0x34683a];
-    let tries = 0;
-    while (trunks.length < 700 && tries++ < 8000) {
-      const x = -720 + rand() * 1440, z = -720 + rand() * 1200, d = clearOf(x, z);
-      if (d < WALL + 6 || (d > 130 && rand() < 0.6)) continue;
-      const s = 0.9 + rand() * 1.0, c = greens[Math.floor(rand() * greens.length)], r = rand() * 6;
-      trunks.push({ x, y: 1.2 * s, z, s });
-      coneA.push({ x, y: 4.4 * s, z, s, r, c });
-      coneB.push({ x, y: 7.0 * s, z, s: s * 0.75, r, c });
+    // Track surface: pale sand run-off by default; the ground plane is only a far backstop under the terrain
+    const grassTex = tex(256, 256, speckle('#3a7a34', 2600, 'rgba(170,220,110,.16)', 'rgba(0,35,0,.2)', 3), 220, 220);
+    const sandTex = tex(128, 128, speckle('#cdb98c', 1500, 'rgba(255,245,215,.3)', 'rgba(90,70,40,.28)', 3), 1, 1);
+    buildCommonTrack(ctx, {
+      groundTex: grassTex, groundY: -60, runoffTex: sandTex,
+      shoulderA: '#3f8038', shoulderB: '#377632', curbA: 0xd61f1f, curbB: 0xf4f4f4,
+      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#cfd3d6', emissive: 0x15171a }
+    });
+    const terr = addArdennesTerrain(ctx, { near, flatEx, relief: 32 });
+    added.push(terr.mesh);
+    const gAt = terr.surfaceAt;
+
+    // Painted run-off (yellow / red / pink / green), kerb-side bands inside the wall, wide bands beyond it
+    const YEL = 0xf2c230, RED = 0xc4262b, GRN = 0x2f8f46, PNK = 0xd9467f, WHT = 0xf2f2f2;
+    const gap = WALL - (HW + CURB);
+    const paint = (z, both, inner, outer, outerSides) => {
+      for (const s of [-1, 1]) {
+        const ok = i => inZ(i, z) && (both || GRAVEL[i] === s) && (Math.sign(CURV[i]) !== s || Math.abs(CURV[i]) < 1 / 48);
+        let o = HW + CURB;
+        for (const [w, col] of inner) { ribbon(s * o, s * (o + w * gap), 0.004, { tint: col, when: ok, layer: 3 }); o += w * gap; }
+        if (!outerSides.includes(s)) continue;
+        o = WALL;
+        for (const [w, col] of outer) { ribbon(s * o, s * (o + w), 0.004, { tint: col, when: i => ok(i) && Math.abs(CURV[i]) < 1 / 40, layer: 3 }); o += w; }
+      }
+    };
+    paint(LAS, false, [[0.4, YEL], [0.6, RED]], [[3.2, RED], [3.2, YEL], [0.5, WHT], [6, GRN]], [-1, 1]);
+    paint(EAU, true, [[0.4, YEL], [0.6, RED]], [[3.2, RED], [3.2, YEL], [3, PNK], [6, GRN]], [1]);
+    paint(BUS, false, [[0.4, YEL], [0.6, RED]], [[3.2, RED], [3.2, YEL], [0.5, WHT], [5, GRN]], [-1, 1]);
+    for (const s of [-1, 1]) ribbon(s * WALL, s * (WALL + 9), 0.002, { tint: 0xc9b27c, when: i => GRAVEL[i] === s && !inZ(i, LAS) && !inZ(i, BUS), layer: 2 });
+
+    // Sponsor boards (instanced, one draw call per brand)
+    addSponsorBoardsInst(ctx, added, [
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }, { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' }, { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' },
+      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }, { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' }
+    ], { every: 7, maxCurv: 1 / 60, y0: 1.2, w: 10, h: 1.4, skip: i => i < 8 || i > N - 30 });
+
+    // Eau Rouge grandstand on the inside of the climb (preview camera at sample 0.12 N looks straight at it)
+    let frame = null;
+    for (const c of [118, 112, 124, 106, 130]) { frame = addEauRougeStand(ctx, added, c, standSide); if (frame) break; }
+    const steel = addSteelStands(ctx, added, smallStands, { len: 22, rows: 6 });
+
+    // La Source pits: pit lane + paddock apron, long pit building with garage doors, tower, banner
+    {
+      const side = -1;
+      const inPit = i => i >= N - 26 || i <= 24;
+      ribbon(side * (WALL + 0.5), side * (WALL + 14.2), 0.003, { tint: 0x3a3b40, when: inPit, layer: 2 });
+      ribbon(side * (WALL + 9.0), side * (WALL + 9.3), 0.006, { tint: 0xe8c000, when: inPit, layer: 4 });
+      ribbon(side * (WALL + 26), side * (WALL + 70), 0.003, { tint: 0x80858b, when: i => i >= N - 40 || i <= 30, layer: 2 });
+      const c = at(0, side * (WALL + 20)), g = new THREE.Group(); g.position.set(c[0], Y[0], c[1]); g.rotation.y = -T[0]; scene.add(g); added.push(g);
+      const put = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); disposeList.push(geo, mat); return m; };
+      put(mergeBoxes(THREE, [[0, 3.5, 0, 140, 7, 11], [-52, 12.5, 0, 8, 18, 8], [-52, 22.5, 0, 9, 4.5, 9]]), lam(0xdfe3e6), 0, 0, 0);
+      put(mergeBoxes(THREE, [[0, 5.2, 0, 140.4, 2.4, 11.4], [-52, 22.5, 0, 9.4, 2.6, 9.4]]), lam(0x2d4156), 0, 0, 0);
+      put(new THREE.BoxGeometry(142, 0.8, 15.5), lam(0xc4262b), 0, 7.6, 1.8);
+      const ban = tex(1024, 56, (cc, w, h) => { cc.fillStyle = '#f4f4f4'; cc.fillRect(0, 0, w, h); cc.fillStyle = '#c4262b'; cc.fillRect(0, h - 10, w, 10); cc.fillStyle = '#16181c'; cc.font = 'bold 34px Arial, Helvetica, sans-serif'; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('CIRCUIT DE SPA-FRANCORCHAMPS', w / 2, h / 2 - 3); });
+      put(new THREE.PlaneGeometry(64, 3.5), new THREE.MeshBasicMaterial({ map: ban }), 0, 9.6, 9.62);
+      const teams = [0xe8002d, 0xb7bcc2, 0x1e41ff, 0xff8000, 0x00a19b, 0x006f62, 0xffffff, 0x0a1f44, 0x2b2b2b, 0xff87bc], doors = [];
+      for (let k = 0; k < 14; k++) {
+        const u = -65 + k * 10, ii = wrap(Math.round(u / SEG)), p = at(ii, side * (WALL + 14.55));
+        doors.push({ x: p[0], y: Y[ii] + 2.0, z: p[1], r: -T[ii], sx: 7.4, sy: 3.8, sz: 0.3, c: teams[k % teams.length] });
+      }
+      added.push(instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), doors, false));
+      // Ferris wheel in the paddock (photo d)
+      const wp = at(wrap(14), side * (WALL + 78)), W = new THREE.Group(); W.position.set(wp[0], gAt(wp[0], wp[1]), wp[1]); W.rotation.y = -T[14]; scene.add(W); added.push(W);
+      const R = 22, hub = R + 4, bx = [[0, 1.2, 0, 22, 2.4, 9]];
+      for (const zz of [-3.5, 3.5]) bx.push([4.5, hub / 2, zz, 1.0, 27.5, 1.0, 0.333], [-4.5, hub / 2, zz, 1.0, 27.5, 1.0, -0.333]);
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 8; for (const zz of [-1.6, 1.6]) bx.push([0, hub, zz, 2 * R, 0.25, 0.25, an]); }
+      for (let k = 0; k < 16; k++) { const an = k * Math.PI / 8; bx.push([Math.cos(an) * R, hub + Math.sin(an) * R - 1.6, 0, 2.6, 2.4, 2.4]); }
+      const rm = lam(0xe9ecef), wm = new THREE.Mesh(mergeBoxes(THREE, bx), rm); W.add(wm); disposeList.push(wm.geometry);
+      for (const zz of [-1.6, 1.6]) { const tg = new THREE.TorusGeometry(R, 0.4, 5, 36), tm = new THREE.Mesh(tg, rm); tm.position.set(0, hub, zz); W.add(tm); disposeList.push(tg); }
+      // Campsite tents south of the paddock
+      const tents = [], tc = [0xe8631a, 0xf2c230, 0x2f5fb0, 0xd8302f, 0x2fa66a, 0xf4f4f4, 0x7b4fb0];
+      for (let k = 0, tries = 0; k < 80 && tries++ < 800;) {
+        const ii = wrap(N - 70 + Math.floor(rand() * 110)), p = at(ii, side * (WALL + 90 + rand() * 70));
+        if (clearOf(p[0], p[1]) < WALL + 60 || Math.hypot(p[0] - wp[0], p[1] - wp[1]) < 40) continue;
+        tents.push({ x: p[0], y: gAt(p[0], p[1]) + 1.0, z: p[1], r: rand() * 3, s: 0.8 + rand() * 0.5, c: tc[Math.floor(rand() * tc.length)] }); k++;
+      }
+      added.push(instanced(new THREE.ConeGeometry(2.4, 2.0, 4), lam(0xffffff), tents, false));
+    }
+
+    // Taller Ardennes conifers, dense near the track and thinning out; a few autumn deciduous trees
+    const camp = (x, z) => { const n = near(x, z), i = n.i; if (!(i >= N - 100 || i <= 60) || n.d > WALL + 170) return false; return ((x - track.P[i][0]) * NR[i][0] + (z - track.P[i][1]) * NR[i][1]) < 0; };
+    const inStand = (x, z) => { if (!frame) return false; const dx = x - frame.B[0], dz = z - frame.B[1], u = dx * frame.f[0] + dz * frame.f[1], v = dx * frame.n[0] + dz * frame.n[1]; return Math.abs(u) < frame.len / 2 + 8 && v > -3 && v < frame.depth + 9; };
+    const trunks = [], coneA = [], coneB = [], greens = [0x1b4527, 0x24572f, 0x163a22, 0x2c6234];
+    for (let tries = 0; trunks.length < 710 && tries++ < 14000;) {
+      const x = track.BX[0] - 330 + rand() * (track.BX[1] - track.BX[0] + 660), z = track.BZ[0] - 330 + rand() * (track.BZ[1] - track.BZ[0] + 660), nn = near(x, z), d = nn.d;
+      if (d < WALL + 7 || rand() > (d < WALL + 60 ? 1 : d < 180 ? 0.5 : 0.14) || camp(x, z) || inStand(x, z)) continue;
+      const s = 1.7 + rand() * 0.8, gy = gAt(x, z) - 0.3 * s, c = greens[Math.floor(rand() * greens.length)], r = rand() * 6;
+      trunks.push({ x, y: gy + 1.5 * s, z, s });
+      coneA.push({ x, y: gy + 6 * s, z, s, r, c });
+      coneB.push({ x, y: gy + 9 * s, z, s, r, c });
     }
     const leafMat = lam(0xffffff);
     added.push(
-      instanced(new THREE.CylinderGeometry(0.28, 0.4, 2.4, 5), lam(0x5a3e26), trunks, true),
-      instanced(new THREE.ConeGeometry(2.4, 5.4, 7), leafMat, coneA, true),
-      instanced(new THREE.ConeGeometry(1.7, 4.2, 7), leafMat, coneB, true)
+      instanced(new THREE.CylinderGeometry(0.3, 0.45, 3, 5), lam(0x5a3e26), trunks, false),
+      instanced(new THREE.ConeGeometry(2.7, 7.5, 7), leafMat, coneA, false),
+      instanced(new THREE.ConeGeometry(1.9, 6, 7), leafMat, coneB, false)
     );
-    addTerrainHills(ctx, 0x2d5a30, 26, 10, 26);
+    const aT = [], aB = [], autumn = [0xd9a21b, 0xc7691f, 0x9aa83a, 0x6b8f3a, 0xb8482a];
+    for (let tries = 0; aT.length < 130 && tries++ < 4000;) {
+      const x = track.BX[0] - 100 + rand() * (track.BX[1] - track.BX[0] + 200), z = track.BZ[0] - 100 + rand() * (track.BZ[1] - track.BZ[0] + 200), d = near(x, z).d;
+      if (d < WALL + 8 || d > WALL + 80 || camp(x, z) || inStand(x, z)) continue;
+      const s = 1.3 + rand() * 0.7, gy = gAt(x, z);
+      aT.push({ x, y: gy + 2 * s, z, s }); aB.push({ x, y: gy + 6.2 * s, z, s, c: autumn[Math.floor(rand() * autumn.length)] });
+    }
+    added.push(instanced(new THREE.CylinderGeometry(0.35, 0.5, 4, 5), lam(0x5a4632), aT, false), instanced(new THREE.SphereGeometry(3.4, 6, 5), lam(0xffffff), aB, false));
 
     // Boost pads: Kemmel straight (x2) and the Blanchimont run
     for (const [sx, sy] of [[502, 168], [440, 196], [610, 120]]) {
@@ -1674,6 +1941,7 @@ const APEX_MAPS = (() => {
     }
     return added;
   }
+
 
     // ---- Terrain that follows the road (E2). Opt-in helper, used by Silverstone. ----
   // Returns { mesh, heightAt(x, z[, nn]), nearest(x, z) }. One mesh, vertex colours, built once.
@@ -2137,7 +2405,9 @@ const APEX_MAPS = (() => {
         // keep the grid exactly level
         for (let i = 0; i < N; i++) { const dS = Math.min(i, N - i); if (dS < 18) smY[i] = smY[i] * (dS / 18) ** 2; }
       } else smY = smooth(smY, 4);
-      for (let i = 0; i < N; i++) Y[i] = smY[i];
+      // opt-in: elev.base lifts the whole profile (number, or 'auto' = lowest point sits at 0.4) so dips never go below 0
+      const base = !smooth2 ? 0 : mapDef.elev.base === 'auto' ? 0.4 - Math.min(...smY) : (mapDef.elev.base || 0);
+      for (let i = 0; i < N; i++) Y[i] = smY[i] + base;
     }
     let slope;
     if (smooth2) {
