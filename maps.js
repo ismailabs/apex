@@ -103,7 +103,7 @@ const APEX_MAPS = (() => {
       ground: { base: 0xe3cf94, particle: [227, 207, 148], road: 0x34343a, curb: [0xffffff, 0x1aa6c8], barrier: 0xf2f2f2 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'sepang', name: 'Sepang', desc: 'Hot tropical GP circuit: twin-peak grandstand, teal run-offs and palms.',
+    { id: 'sepang', name: 'Sepang, Malaysia', desc: 'Hot tropical GP circuit: twin-peak grandstand, teal run-offs and palms.',
       difficulty: 'Medium', weatherLabel: 'Sunny',
       cp: SEPANG_CP, sc: 1.1, ox: 749, oy: 527, startAt: [740, 500],
       elev: { amp: 7, harmonics: [[2, 0.4, 0.5], [3, 0.25, 1.7]] },
@@ -112,7 +112,7 @@ const APEX_MAPS = (() => {
       ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x2f2f33, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'monaco', name: 'Monaco', desc: 'Tight street circuit: harbour yachts, Casino hill and a long tunnel.',
+    { id: 'monaco', name: 'Monaco, France', desc: 'Tight street circuit: harbour yachts, Casino hill and a long tunnel.',
       difficulty: 'Hard', weatherLabel: 'Sunny',
       cp: MONACO_CP, sc: 1.25, ox: 499, oy: 541, startAt: [260, 560],
       elev: { amp: 12, harmonics: [[1, 0.6, -0.4], [2, 0.2, 1.2]] },
@@ -121,7 +121,7 @@ const APEX_MAPS = (() => {
       ground: { base: 0x8a8372, particle: [138, 131, 114], road: 0x2b2b30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e6e6 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'spa', name: 'Spa-Francorchamps', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
+    { id: 'spa', name: 'Spa, Belgium', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
       difficulty: 'Hard', weatherLabel: 'Clear',
       cp: SPA_CP, sc: 1.78, ox: 515, oy: 418, startAt: [270, 592],
       elev: { amp: 10, harmonics: [[1, 0.5, 0.3], [2, 0.3, 1.5], [3, 0.15, 0.8]] },
@@ -130,7 +130,7 @@ const APEX_MAPS = (() => {
       ground: { base: 0x3a7a34, particle: [60, 115, 50], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'silverstone', name: 'Silverstone', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
+    { id: 'silverstone', name: 'Silverstone, UK', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
       difficulty: 'Medium', weatherLabel: 'Sunny',
       cp: SILVERSTONE_CP, sc: 1.0, ox: 590, oy: 411, startAt: [520, 560], elev: null,
       sky: { horizon: 0xd6e6f2, top: 0x3f8fdb, sunColor: 0xfff3d6, sunDir: [-0.25, 0.8, -0.3], sunIntensity: 1.15,
