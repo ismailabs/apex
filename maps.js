@@ -25,11 +25,11 @@ const APEX_MAPS = (() => {
   // Sepang International Circuit (GP layout, clockwise). SVG viewBox 1200x900.
   const SEPANG_CP = [[1015,500],[760,500],[560,500],[470,500],[415,488],[405,445],[455,415],[525,420],[565,350],[610,275],[740,225],[860,188],[845,355],[915,425],[1020,365],[1112,490],[1070,640],[930,665],[820,660],[795,700],[790,810],[711,775],[628,745],[526,775],[459,704],[467,615],[720,585],[960,585],[1022,570],[1034,535],[1008,503]];
   // Circuit de Monaco (clockwise). SVG viewBox 1120x850.
-  const MONACO_CP = [[260,585],[260,454],[325,344],[520,263],[669,277],[781,362],[818,420],[800,462],[745,472],[675,493],[462,516],[416,540],[395,580],[418,640],[490,700],[520,745],[470,785],[390,775],[310,735],[262,670]];
+  const MONACO_CP = [[260,660],[260,585],[260,454],[325,344],[520,263],[669,277],[781,362],[818,420],[800,462],[745,472],[675,493],[462,516],[416,540],[395,580],[418,640],[490,700],[520,745],[462,792],[380,795],[290,775],[260,730]];
   // Circuit de Spa-Francorchamps (GP layout, clockwise). SVG viewBox 1000x700. Start/finish on the La Source straight; Bus Stop reshaped to exit west.
   const SPA_CP = [[270,592],[225,585],[205,555],[227,492],[297,438],[300,380],[288,325],[330,255],[373,224],[502,168],[632,112],[695,103],[739,130],[777,207],[759,275],[822,326],[802,394],[752,462],[799,520],[818,571],[739,586],[675,563],[603,595],[520,554],[470,466],[410,455],[375,490],[378,540],[360,583],[320,592]];
   // Silverstone Circuit (GP layout, simplified). SVG viewBox 1000x680. The SVG outline overlaps itself near Club, so the return strand is routed around the south of the Hamilton straight.
-  const SILVERSTONE_CP = [[300,560],[480,560],[640,560],[765,558],[828,535],[852,485],[838,438],[795,402],[740,404],[702,370],[688,330],[650,295],[570,290],[470,300],[415,320],[392,365],[400,415],[350,448],[300,420],[285,360],[310,290],[350,225],[405,174],[511,150],[581,140],[641,152],[710,200],[810,228],[920,252],[968,320],[972,400],[968,500],[962,602],[925,648],[700,652],[450,652],[300,648],[225,630],[208,592],[240,562]];
+  const SILVERSTONE_CP = [[419,170],[533,170],[647,170],[761,170],[876,170],[918,170],[947,170],[982,174],[1014,187],[1043,202],[1072,216],[1105,224],[1133,227],[1161,230],[1189,233],[1218,251],[1224,285],[1214,317],[1222,350],[1249,366],[1276,376],[1304,397],[1315,430],[1306,463],[1292,487],[1233,585],[1175,682],[1131,755],[1116,779],[1111,814],[1132,842],[1159,858],[1180,885],[1180,919],[1160,946],[1139,970],[1111,994],[1078,1008],[1050,1015],[942,1042],[860,1062],[833,1069],[799,1069],[769,1054],[749,1027],[742,996],[737,966],[732,936],[719,907],[699,883],[676,862],[662,835],[644,803],[612,784],[583,771],[560,752],[475,678],[389,603],[314,538],[293,520],[272,494],[261,462],[262,429],[274,398],[292,374],[337,323],[354,303],[367,278],[367,252],[365,228],[374,194],[401,173]];
 
   // ---- Map definitions ---------------------------------------------------
   const LIST = [
@@ -115,7 +115,8 @@ const APEX_MAPS = (() => {
     { id: 'monaco', name: 'Monaco, France', desc: 'Tight street circuit: harbour yachts, Casino hill and a long tunnel.',
       difficulty: 'Hard', weatherLabel: 'Sunny',
       cp: MONACO_CP, sc: 1.25, ox: 499, oy: 541, startAt: [260, 560],
-      elev: { amp: 12, harmonics: [[1, 0.6, -0.4], [2, 0.2, 1.2]] },
+      elev: { amp: 1, v2: true, maxGrade: 0.07, harmonics: [[1, 0, 0]],
+              knots: [[260,560,0],[260,500,0.6],[260,454,1.5],[300,380,9.5],[325,344,11.5],[420,290,14],[520,263,15],[669,277,14],[740,330,11],[781,362,8],[818,420,4],[745,472,2],[640,497,1],[462,516,0.4],[395,580,0.4],[520,745,0.4],[390,775,0.8],[262,670,0.3]] },
       sky: { horizon: 0xd2e7f5, top: 0x2f86d6, sunColor: 0xfff0cc, sunDir: [-0.3, 0.75, 0.4], sunIntensity: 1.1,
              hemiSky: 0xd0e8ff, hemiGround: 0x7a7260, hemiIntensity: 0.55, ambientIntensity: 0.25, fogNear: 240, fogFar: 1100, nightMode: false },
       ground: { base: 0x8a8372, particle: [138, 131, 114], road: 0x2b2b30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e6e6 },
@@ -130,11 +131,13 @@ const APEX_MAPS = (() => {
       ground: { base: 0x3a7a34, particle: [60, 115, 50], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'silverstone', name: 'Silverstone, UK', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
-      difficulty: 'Medium', weatherLabel: 'Sunny',
-      cp: SILVERSTONE_CP, sc: 1.0, ox: 590, oy: 411, startAt: [520, 560], elev: null,
-      sky: { horizon: 0xd6e6f2, top: 0x3f8fdb, sunColor: 0xfff3d6, sunDir: [-0.25, 0.8, -0.3], sunIntensity: 1.15,
-             hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.65, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
+        { id: 'silverstone', name: 'Silverstone, UK', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
+      difficulty: 'Medium', weatherLabel: 'Cloudy',
+      cp: SILVERSTONE_CP, sc: 1.0, ox: 835, oy: 566, startAt: [629, 170],
+      elev: { amp: 2.2, v2: true, maxGrade: 0.04, harmonics: [[1, 0.5, 0.6], [2, 0.3, 2.1], [3, 0.12, 0.4]] },
+      thumb: { img: 'assets/thumbs/silverstone.webp' },
+      sky: { horizon: 0xdde7ef, top: 0x4f8fd6, sunColor: 0xfff3d6, sunDir: [-0.25, 0.8, -0.3], sunIntensity: 1.05,
+             hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.68, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
       ground: { base: 0x4a8a3c, particle: [74, 138, 60], road: 0x2f2f33, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e9ec },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } }
   ];
@@ -154,7 +157,7 @@ const APEX_MAPS = (() => {
     const gMat = opts.groundMat || new THREE.MeshLambertMaterial({ map: groundTex });
     const gGeo = new THREE.PlaneGeometry(2400, 2400);
     const ground = new THREE.Mesh(gGeo, gMat);
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; ground.receiveShadow = true;
+    ground.rotation.x = -Math.PI / 2; ground.position.y = opts.groundY !== undefined ? opts.groundY : -0.06; ground.receiveShadow = true;
     scene.add(ground);
     disposeList.push(gGeo, gMat);
 
@@ -1219,110 +1222,364 @@ const APEX_MAPS = (() => {
   }
 
   // ---- Monaco builder ------------------------------------------------------
+  // ---- Monaco helpers (new; used by buildMonaco only) ------------------------
+  // Height-field hillside that follows the road: terrain = road height near the track, climbing
+  // inland, sunk under the harbour and the open sea. One mesh, vertex colours, built once.
+  // o: { hub:[x,z] (point the land rises away from), relief, water:{x0,x1,z0,z1}, sea:{x,z}, lift(nn,x,z), cell, margin }
+  function addHillsideTerrain(ctx, o = {}) {
+    const { THREE, scene, track, disposeList } = ctx;
+    const { N, P, Y, WALL, BX, BZ } = track;
+    const cell = o.cell || 16, margin = o.margin || 520, hub = o.hub || [0, 0];
+    const relief = o.relief === undefined ? 75 : o.relief, water = o.water || null, sea = o.sea || null;
+    const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+    const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vnoise = (x, z) => {
+      const xi = Math.floor(x), zi = Math.floor(z), fx = ss(x - xi), fz = ss(z - zi);
+      const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+      return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+    };
+    const nearest = (x, z) => {
+      let b = 1e18, bi = 0;
+      for (let i = 0; i < N; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) { b = d; bi = i; } }
+      return { d: Math.sqrt(b), i: bi, y: Y[bi] };
+    };
+    const rectDist = (x, z) => water ? Math.hypot(Math.max(water.x0 - x, 0, x - water.x1), Math.max(water.z0 - z, 0, z - water.z1)) : 1e9;
+    const inWater = (x, z, pad = 0) => !!water && x > water.x0 - pad && x < water.x1 + pad && z > water.z0 - pad && z < water.z1 + pad;
+    const inSea = (x, z, pad = 0) => !!sea && (z > sea.z - pad || x > sea.x - pad);
+    const heightAt = (x, z, nn) => {
+      const n = nn || nearest(x, z), d = n.d;
+      const hd = Math.hypot(x - hub[0], z - hub[1]);
+      let rise = relief * ss((hd - 150) / 520) * (0.65 + 0.7 * vnoise(x / 170 + 3, z / 170 - 5)) + 7 * (vnoise(x / 60, z / 60) - 0.5);
+      if (rise > 14) rise = rise * 0.7 + Math.round(rise / 9) * 9 * 0.3;           // stepped terraces
+      const sm = (track.slope ? Math.abs(track.slope[n.i]) : 0) * cell * 0.6 * (1 - ss((d - 12) / 8));   // keeps the triangulated surface under the road on slopes
+      let h = n.y - (0.2 + sm + 0.6 * ss((d - (WALL + 4)) / 18)) + Math.max(rise, 0) * ss((d - (WALL + 10)) / 130);
+      if (o.lift) h += o.lift(n, x, z);
+      if (water) { const sw = (1 - ss(rectDist(x, z) / 8)) * ss((d - (WALL + 5)) / 8); h = h * (1 - sw) - 2.8 * sw; }
+      if (sea) { const sw = Math.max(ss((z - sea.z) / 60), ss((x - sea.x) / 60)); h = h * (1 - sw) - 3.2 * sw; }
+      return h;
+    };
+    const S = { pave: [0.33, 0.33, 0.35], stone: [0.64, 0.60, 0.53], town: [0.66, 0.60, 0.50], scrub: [0.45, 0.49, 0.34], garden: [0.31, 0.45, 0.27], rock: [0.62, 0.58, 0.52], quay: [0.70, 0.66, 0.60] };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const x0 = BX[0] - margin, z0 = BZ[0] - margin;
+    const nx = Math.ceil((BX[1] - BX[0] + 2 * margin) / cell), nz = Math.ceil((BZ[1] - BZ[0] + 2 * margin) / cell);
+    const pos = [], col = [], idx = [], hv = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * cell, z = z0 + j * cell, nn = nearest(x, z), h = heightAt(x, z, nn), rel = h - nn.y;
+      pos.push(x, h, z); hv[j * (nx + 1) + i] = h;
+      let c = mix(S.scrub, S.rock, ss((rel - 14) / 40));
+      c = mix(c, S.garden, ss((vnoise(x / 38 + 9, z / 38) - 0.58) / 0.12) * 0.8 * (1 - ss((rel - 50) / 20)));
+      c = mix(c, S.town, (1 - ss((nn.d - (WALL + 30)) / 70)) * 0.75);
+      c = mix(S.pave, c, ss((nn.d - (WALL + 2)) / 6));
+      c = mix(c, S.stone, ss((nn.d - (WALL + 3)) / 3) * (1 - ss((nn.d - (WALL + 14)) / 6)) * 0.8);
+      if (water && h > -0.6) { const rd = rectDist(x, z); c = mix(S.quay, c, ss((rd - 4) / 8)); }
+      col.push(c[0], c[1], c[2]);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
+    scene.add(mesh); disposeList.push(geo, mat);
+    // height of the rendered (triangulated) surface, same split as the index buffer
+    const surfaceAt = (x, z) => {
+      const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
+      const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j)), W = nx + 1;
+      const ha = hv[j * W + i], hb = hv[j * W + i + 1], hc = hv[(j + 1) * W + i], hd = hv[(j + 1) * W + i + 1];
+      return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+    };
+    return { mesh, heightAt, surfaceAt, nearest, inWater, inSea, rectDist };
+  }
+
+  // Sponsor boards on both barriers, one InstancedMesh per brand (a handful of draw calls in total).
+  // brands: [{ text, bg, fg }]. o: { every, maxCurv, w, h, y0, skip(i) }. Old addSponsorBoards is unchanged.
+  function addSponsorBoardsInst(ctx, added, brands, o = {}) {
+    const { THREE, track, tex, instanced, disposeList } = ctx;
+    const { N, T, CURV, WALL, Y, at } = track;
+    const every = o.every || 4, maxCurv = o.maxCurv || 1 / 40, w = o.w || 9, h = o.h || 1.3, y0 = o.y0 || 1.2;
+    const lists = brands.map(() => []);
+    for (let i = 5, k = 0; i < N - 5; i += every, k++) {
+      if (Math.abs(CURV[i]) > maxCurv || (o.skip && o.skip(i))) continue;
+      for (const side of [-1, 1]) {
+        const b = (k * 3 + (side > 0 ? 1 : 0)) % brands.length, p = at(i, side * (WALL + 0.15));
+        lists[b].push({ x: p[0], y: Y[i] + y0 + h / 2, z: p[1], r: -T[i] + (side > 0 ? Math.PI : 0), sx: w, sy: h, sz: 1 });
+      }
+    }
+    brands.forEach((b, n) => {
+      if (!lists[n].length) return;
+      const t = tex(512, 64, (g, cw, ch) => {
+        g.fillStyle = b.bg; g.fillRect(0, 0, cw, ch);
+        if (b.stripe) { g.fillStyle = b.stripe; g.fillRect(0, ch - 8, cw, 8); }
+        g.fillStyle = b.fg; g.font = 'bold 40px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(b.text, cw / 2, ch / 2 + 1);
+      }, 1, 1);
+      const m = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide });
+      added.push(instanced(new THREE.PlaneGeometry(1, 1), m, lists[n], false));
+    });
+  }
+
+  // Temporary tubular-steel grandstands with blue/white seat blocks. 5 InstancedMeshes in total.
+  // spots: [[trackIdx, side], ...]. o: { len, rows, roofs, avoid(x,z) }
+  function addSteelStands(ctx, added, spots, o = {}) {
+    const { THREE, track, instanced, lam, rand } = ctx;
+    const { N, T, NR, SEG, WALL, Y, at, clearOf } = track;
+    const len = o.len || 22, rows = o.rows || 6, avoid = o.avoid || (() => false), depth = rows * 1.25 + 3;
+    const seats = [], decks = [], posts = [], crowd = [], roofs = [], placed = [], report = [];
+    const cc = [0xe33b3b, 0xf4f4f4, 0x2f5fb0, 0xffc83d, 0x20242c, 0x2fc28a, 0xff8000];
+    for (const [idx, side, withRoof] of spots) {
+      const i = ((idx % N) + N) % N;
+      if (i < 14 || i > N - 36) { report.push([idx, 'near start']); continue; }
+      const a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side, B = at(i, side * (WALL + 3.2));
+      const W = (u, v) => [B[0] + fx * u + nx * v, B[1] + fz * u + nz * v];
+      let ok = true;
+      for (let u = -len / 2; u <= len / 2; u += 4) for (const v of [0, depth / 2, depth]) {
+        const q = W(u, v); if (clearOf(q[0], q[1]) < WALL + 2.2 || avoid(q[0], q[1])) ok = false;
+      }
+      if (!ok || placed.some(q => Math.hypot(q[0] - B[0], q[1] - B[1]) < len)) { report.push([idx, ok ? 'overlap' : 'blocked']); continue; }
+      placed.push(B); report.push([idx, 'ok']);
+      const yl = u => Y[(i + Math.round(u / SEG) + N) % N];
+      const nSeg = Math.round(len / 4), sl = len / nSeg;
+      for (let r = 0; r < rows; r++) {
+        const v = 1.2 + r * 1.25, hg = 0.9 + r * 1.05;
+        for (let k = 0; k < nSeg; k++) {
+          const u = -len / 2 + sl * (k + 0.5), q = W(u, v), yb = yl(u);
+          seats.push({ x: q[0], y: yb + hg + 0.18, z: q[1], r: -a, sx: sl * 0.96, sy: 0.35, sz: 1.0, c: rand() < 0.68 ? 0x2457b8 : 0xf2f2f2 });
+          decks.push({ x: q[0], y: yb + hg - 0.12, z: q[1], r: -a, sx: sl, sy: 0.22, sz: 1.3, c: 0x7b8087 });
+          for (let m = 0; m < 4; m++) {
+            if (rand() > 0.58) continue;
+            const uu = u - sl / 2 + (m + 0.5) * sl / 4, p = W(uu, v);
+            crowd.push({ x: p[0], y: yb + hg + 0.36 + 0.38, z: p[1], r: -a, sx: 0.45, sy: 0.75, sz: 0.45, c: cc[Math.floor(rand() * cc.length)] });
+          }
+          if (r % 2 === 0 && k % 2 === 0) { const pp = W(u - sl / 2, v - 0.55); posts.push({ x: pp[0], y: yb + (hg - 0.2) / 2 - 0.1, z: pp[1], sx: 0.18, sy: hg + 0.1, sz: 0.18 }); }
+        }
+      }
+      const top = 0.9 + (rows - 1) * 1.05;
+      for (const u of [-len / 2, 0, len / 2]) { const pp = W(u, depth - 0.4); posts.push({ x: pp[0], y: yl(u) + (top + 3.4) / 2, z: pp[1], sx: 0.22, sy: top + 3.4, sz: 0.22 }); }
+      if (withRoof) { const q = W(0, depth * 0.62); roofs.push({ x: q[0], y: yl(0) + top + 3.5, z: q[1], r: -a, sx: len + 1.5, sy: 0.3, sz: depth * 0.85 }); }
+    }
+    const unit = () => new THREE.BoxGeometry(1, 1, 1);
+    if (seats.length) added.push(instanced(unit(), lam(0xffffff), seats, false), instanced(unit(), lam(0xffffff), decks, false), instanced(unit(), lam(0x9aa0a8), posts, false));
+    if (crowd.length) added.push(instanced(unit(), lam(0xffffff), crowd, false));
+    if (roofs.length) added.push(instanced(unit(), lam(0xf4f4f2), roofs, false));
+    return report;
+  }
+
+  // ---- Monaco ---------------------------------------------------------------------
   function buildMonaco(ctx) {
     const { THREE, scene, track, tex, instanced, lam, disposeList, rand, onTick } = ctx;
-    const { N, P, T, WALL, Y, CURV, clearOf } = track;
+    const { N, P, T, HW, WALL, Y, CURV, at, clearOf } = track;
     const added = [];
+    const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+    const unit = () => new THREE.BoxGeometry(1, 1, 1);
 
-    // Mountains behind the principality
-    addHillRing(ctx, added, [[900, 170, 0x8a8f86], [700, 70, 0x7c8a72]]);
+    // Pale limestone ridge line far behind the town (lighter than the old dark ring)
+    addHillRing(ctx, added, [[900, 150, 0xb7b09f], [740, 80, 0xa3ad92]]);
 
     buildCommonTrack(ctx, {
-      curbA: 0xd61f1f,
-      curbB: 0xf4f4f4,
-      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#dcdfe3', emissive: 0x15171a }
+      groundTex: tex(256, 256, (g, w, h) => { g.fillStyle = '#8a8372'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.14)'; g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3); } }, 220, 220),
+      groundY: -4.5,
+      curbA: 0xd61f1f, curbB: 0xf4f4f4,
+      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#e4e6e9', emissive: 0x15171a }
     });
 
-    addSponsorBoards(ctx, added, [
-      { text: 'TAG HEUER', bg: '#111111', fg: '#ffffff' },
-      { text: 'UBS', bg: '#ffffff', fg: '#e60000' },
-      { text: 'MONACO GRAND PRIX', bg: '#d61f1f', fg: '#ffffff' },
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }
-    ], 6);
-
-    // Harbour (Port Hercule): water + yachts, clear of the track
+    // Harbour rectangle (Port Hercule) and tunnel span, both in cp coordinates
     const [wx0, wz0] = svgWorld(ctx, 600, 545), [wx1, wz1] = svgWorld(ctx, 1000, 800);
-    const wCx = (wx0 + wx1) / 2, wCz = (wz0 + wz1) / 2, wW = wx1 - wx0, wD = wz1 - wz0;
-    const waterTex = tex(256, 256, (g, w, h) => {
-      g.fillStyle = '#0f6aa8'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 140; i++) {
-        g.fillStyle = rand() < 0.5 ? 'rgba(170,225,255,.28)' : 'rgba(5,60,110,.3)';
-        g.fillRect(rand() * w, rand() * h, 8 + rand() * 22, 2 + rand() * 4);
-      }
-    }, 30, 20);
-    const waterGeo = new THREE.PlaneGeometry(wW, wD), waterMat = new THREE.MeshPhongMaterial({ map: waterTex, color: 0x2a86c4, specular: 0xffffff, shininess: 70 });
-    const water = new THREE.Mesh(waterGeo, waterMat);
-    water.rotation.x = -Math.PI / 2; water.position.set(wCx, -0.03, wCz);
-    scene.add(water); added.push(water); disposeList.push(waterGeo, waterMat);
-    onTick(dt => { waterTex.offset.x += dt * 0.03; waterTex.offset.y += dt * 0.02; });
-
-    const hulls = [], cabins = [];
-    for (let x = wx0 + 14; x < wx1 - 10; x += 18) for (let z = wz0 + 12; z < wz1 - 10; z += 11) {
-      if (rand() < 0.3) continue;
-      const jx = x + (rand() - 0.5) * 4, jz = z + (rand() - 0.5) * 3;
-      if (clearOf(jx, jz) < WALL + 8) continue;
-      const s = 0.8 + rand() * 0.7;
-      hulls.push({ x: jx, y: 0.5, z: jz, sx: 7 * s, sy: 1.6, sz: 2.4 * s, r: 0 });
-      cabins.push({ x: jx - s, y: 1.9, z: jz, sx: 3.6 * s, sy: 1.3, sz: 1.8 * s, r: 0 });
-    }
-    added.push(
-      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xf6f8fa), hulls, false),
-      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xc9d4de), cabins, false)
-    );
-
-    // Grandstands: harbour front, start straight, Sainte Devote, Casino
-    addStands(ctx, added, [
-      [svgIdx(ctx, 600, 497), -1], [svgIdx(ctx, 560, 505), -1], [svgIdx(ctx, 262, 520), 1], [svgIdx(ctx, 262, 560), 1],
-      [svgIdx(ctx, 300, 400), 1], [svgIdx(ctx, 420, 300), 1], [svgIdx(ctx, 740, 320), 1], [svgIdx(ctx, 440, 512), -1]
-    ], { roof: 0xf2f2f2, base: 0x8c929c, len: 22, rows: 6 });
-
-    // Belle Epoque buildings (cream / ochre / peach) with terracotta roofs
-    const blocks = [], roofs = [], tones = [0xefe2c4, 0xe6c88a, 0xf0b894, 0xe9d3b5, 0xf3ead8, 0xd9a981];
-    let tries = 0;
-    while (blocks.length < 80 && tries++ < 5000) {
-      const x = -430 + rand() * 940, z = -430 + rand() * 790;
-      if (x > wx0 - 20 && x < wx1 + 20 && z > wz0 - 20 && z < wz1 + 20) continue;
-      if (clearOf(x, z) < WALL + 14) continue;
-      const w = 14 + rand() * 18, d = 14 + rand() * 18, h = 12 + rand() * 34;
-      blocks.push({ x, y: h / 2, z, sx: w, sy: h, sz: d, r: 0, c: tones[Math.floor(rand() * tones.length)] });
-      roofs.push({ x, y: h + 0.5, z, sx: w + 1, sy: 1, sz: d + 1, r: 0 });
-    }
-    added.push(
-      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), blocks, false),
-      instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xb5532f), roofs, false)
-    );
-
-    // Casino de Monte-Carlo and Fairmont hotel
-    const place = (sx, sy, fn) => { const [x, z] = svgWorld(ctx, sx, sy); if (clearOf(x, z) > WALL + 22) fn(x, z); };
-    place(600, 205, (x, z) => {
-      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); added.push(g);
-      const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); disposeList.push(geo); };
-      add(new THREE.BoxGeometry(46, 16, 24), lam(0xf1e6c8), 0, 8, 0);
-      for (const sx of [-18, 18]) { add(new THREE.BoxGeometry(8, 28, 8), lam(0xf1e6c8), sx, 14, 0); add(new THREE.SphereGeometry(5, 10, 8), lam(0x4c9a86), sx, 30, 0); }
-      add(new THREE.BoxGeometry(48, 1.2, 26), lam(0x4c9a86), 0, 16.6, 0);
-    });
-    place(880, 385, (x, z) => {
-      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); added.push(g);
-      const geo = new THREE.BoxGeometry(34, 30, 20), m = new THREE.Mesh(geo, lam(0xe8c9a4)); m.position.y = 15; g.add(m); disposeList.push(geo);
-      const rg = new THREE.BoxGeometry(35, 1.2, 21), rm = new THREE.Mesh(rg, lam(0xb5532f)); rm.position.y = 30.6; g.add(rm); disposeList.push(rg);
-    });
-
-    // Tunnel: chained half-cylinder arches from Portier to the Nouvelle Chicane
+    const water = { x0: wx0, x1: wx1, z0: wz0, z1: wz1 };
     const iS = svgIdx(ctx, 640, 497), iE = svgIdx(ctx, 480, 514);
-    const archGeo = new THREE.CylinderGeometry(WALL + 1.5, WALL + 1.5, 24, 12, 1, true, 0, Math.PI);
-    const archMat = new THREE.MeshLambertMaterial({ color: 0x77716a, side: THREE.DoubleSide });
-    disposeList.push(archGeo, archMat);
-    const span = ((iE - iS) % N + N) % N;
-    for (let k = 0; k <= span; k += 6) {
-      const idx = (iS + k) % N;
-      if (Math.abs(CURV[idx]) > 1 / 45) continue;
-      if (idx < 60 || idx > N - 60) continue; // never over the start grid
-      const p = P[idx], m = new THREE.Mesh(archGeo, archMat);
-      m.position.set(p[0], Y[idx], p[1]);
-      m.rotation.order = 'YXZ';
-      m.rotation.y = -T[idx];          // tunnel axis runs ALONG the track
-      m.rotation.z = Math.PI / 2;
-      scene.add(m); added.push(m);
+    const span = ((iE - iS) % N + N) % N, TR = WALL + 1.5;
+    const tunnelK = i => { const k = ((i - iS) % N + N) % N; return k <= span ? k : -1; };
+    const terr = addHillsideTerrain(ctx, { hub: [(wx0 + wx1) / 2, (wz0 + wz1) / 2], relief: 75, water, sea: { x: wx1 + 80, z: wz1 + 60 } });
+    added.push(terr.mesh);
+    const hAt = terr.heightAt;
+
+    // Open sea beyond the harbour (two planes so no blue shows through the land)
+    const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f78a8, specular: 0x88bbdd, shininess: 40 }); disposeList.push(seaMat);
+    for (const [cx, cz, w, d] of [[wx1 + 1200, 500, 2300, 2400], [(wx1 + 20) / 2 - 600, wz1 + 700, 2000, 1300]]) {
+      const g = new THREE.PlaneGeometry(w, d), m = new THREE.Mesh(g, seaMat);
+      m.rotation.x = -Math.PI / 2; m.position.set(cx, -0.7, cz); scene.add(m); added.push(m); disposeList.push(g);
+    }
+
+    // Calm, clear harbour water
+    const waterTex = tex(256, 256, (g, w, h) => {
+      g.fillStyle = '#2a9bc2'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 120; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(210,240,255,.22)' : 'rgba(10,80,130,.2)'; g.fillRect(rand() * w, rand() * h, 8 + rand() * 20, 1 + rand() * 3); }
+    }, 24, 16);
+    const waterGeo = new THREE.PlaneGeometry(wx1 - wx0, wz1 - wz0), waterMat = new THREE.MeshPhongMaterial({ map: waterTex, color: 0x9fd8ee, specular: 0xffffff, shininess: 55 });
+    const wm = new THREE.Mesh(waterGeo, waterMat); wm.rotation.x = -Math.PI / 2; wm.position.set((wx0 + wx1) / 2, -0.03, (wz0 + wz1) / 2);
+    scene.add(wm); added.push(wm); disposeList.push(waterGeo, waterMat);
+    onTick(dt => { waterTex.offset.x += dt * 0.02; waterTex.offset.y += dt * 0.012; });
+
+    // Quay wall around the basin (only the edges that are clear of the road) + railing posts
+    const quay = [];
+    for (const [ax, az, bx, bz] of [[wx0, wz0, wx1, wz0], [wx0, wz1, wx1, wz1], [wx0, wz0, wx0, wz1], [wx1, wz0, wx1, wz1]]) {
+      const L = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bz - az) < 1;
+      let clear = true; for (let s = 0; s <= L; s += 10) if (clearOf(ax + (bx - ax) * s / L, az + (bz - az) * s / L) < WALL + 4) clear = false;
+      if (!clear) continue;
+      quay.push({ x: (ax + bx) / 2, y: -1.2, z: (az + bz) / 2, sx: horiz ? L : 1.2, sy: 3.2, sz: horiz ? 1.2 : L });
+    }
+    if (quay.length) added.push(instanced(unit(), lam(0xcfc8b8), quay, false));
+
+    // Yachts: varied sizes, hull + cabin (+ flybridge, + masts on sailboats), clear of the road
+    const hulls = [], cabins = [], fly = [], masts = [];
+    for (let x = wx0 + 16; x < wx1 - 10; x += 22) for (let z = wz0 + 14; z < wz1 - 10; z += 14) {
+      if (rand() < 0.55) continue;
+      const jx = x + (rand() - 0.5) * 5, jz = z + (rand() - 0.5) * 3;
+      if (clearOf(jx, jz) < WALL + 10) continue;
+      const big = rand() < 0.22, s = big ? 1.5 + rand() * 0.8 : 0.7 + rand() * 0.6, sail = !big && rand() < 0.25;
+      hulls.push({ x: jx, y: 0.45, z: jz, sx: 7 * s, sy: 1.5, sz: 2.4 * s, r: 0 });
+      if (sail) { masts.push({ x: jx, y: 8, z: jz, sx: 0.18, sy: 16 * s * 0.8, sz: 0.18 }); continue; }
+      cabins.push({ x: jx - s, y: 1.8, z: jz, sx: 3.6 * s, sy: 1.3, sz: 1.8 * s, r: 0 });
+      if (big) fly.push({ x: jx - s * 1.2, y: 3.1, z: jz, sx: 2.4 * s, sy: 1.1, sz: 1.5 * s, r: 0 });
+    }
+    added.push(instanced(unit(), lam(0xf6f8fa), hulls, false), instanced(unit(), lam(0xc9d4de), cabins, false));
+    if (fly.length) added.push(instanced(unit(), lam(0xe9eef2), fly, false));
+    if (masts.length) added.push(instanced(new THREE.CylinderGeometry(1, 1, 1, 6), lam(0xdadfe4), masts, false));
+
+    // Barrier sponsor boards, both sides (UBS, TAG Heuer, AWS, Pirelli, Monaco GP Historique, Emirates, Rolex)
+    addSponsorBoardsInst(ctx, added, [
+      { text: 'TAG HEUER', bg: '#0e0e10', fg: '#ffffff', stripe: '#d61f1f' },
+      { text: 'UBS', bg: '#ffffff', fg: '#e60000' },
+      { text: 'aws', bg: '#232f3e', fg: '#ffffff', stripe: '#ff9900' },
+      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'MONACO GRAND PRIX HISTORIQUE', bg: '#ffffff', fg: '#b01c24' },
+      { text: 'FLY EMIRATES', bg: '#d71921', fg: '#ffffff' },
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }
+    ], { every: 4, maxCurv: 1 / 40, w: 9, h: 1.3, y0: 1.2, skip: i => { const k = tunnelK(i); return k >= 0 || i < 12 || i > N - 12; } });
+
+    // Temporary tubular-steel grandstands: harbour front, start straight, Sainte Devote, Casino, Mirabeau
+    const standSpots = [
+      [svgIdx(ctx, 600, 497), -1, true], [svgIdx(ctx, 560, 505), -1], [svgIdx(ctx, 262, 520), 1, true], [svgIdx(ctx, 262, 480), 1],
+      [svgIdx(ctx, 300, 400), 1], [svgIdx(ctx, 420, 300), 1], [svgIdx(ctx, 740, 320), 1, true], [svgIdx(ctx, 440, 512), -1],
+      [svgIdx(ctx, 700, 295), 1], [svgIdx(ctx, 800, 450), 1], [svgIdx(ctx, 430, 640), 1]
+    ];
+    const standReport = addSteelStands(ctx, added, standSpots, { len: 22, rows: 6, avoid: (x, z) => { if (terr.inWater(x, z, 4) || terr.inSea(x, z, 20)) return true; const q = terr.nearest(x, z); return tunnelK(q.i) >= 0 && q.d < TR + 26; } });
+
+    // Hillside town: street-aligned apartment blocks that sit on the terrain, windows + balcony lines
+    const facade = tex(128, 256, (g, w, h) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+      const cols = 4, rows = 8, cw = w / cols, rh = h / rows;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const x = c * cw + cw * 0.2, y = r * rh + rh * 0.22;
+        g.fillStyle = 'rgba(38,52,72,.82)'; g.fillRect(x, y, cw * 0.6, rh * 0.5);
+        g.fillStyle = 'rgba(110,130,100,.55)'; g.fillRect(x - cw * 0.13, y, cw * 0.11, rh * 0.5); g.fillRect(x + cw * 0.62, y, cw * 0.11, rh * 0.5);
+        g.fillStyle = 'rgba(60,50,40,.35)'; g.fillRect(x - cw * 0.12, y + rh * 0.5, cw * 0.84, rh * 0.07);
+      }
+      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 10, w, 10);
+    });
+    const facadeMat = new THREE.MeshLambertMaterial({ map: facade });
+    const tones = [0xefe2c4, 0xe6c88a, 0xf0b894, 0xe9d3b5, 0xf3ead8, 0xd9a981, 0xe8c3a0, 0xd8cfc0];
+    const roofCols = [0xb5532f, 0xb5532f, 0xa84a2a, 0x9a9a98, 0x5d7d6a];
+    const blocks = [], roofs = [], taken = [];
+    const bx0 = track.BX[0] - 260, bx1 = track.BX[1] + 260, bz0 = track.BZ[0] - 300, bz1 = track.BZ[1] + 80;
+    let tries = 0;
+    while (blocks.length < 250 && tries++ < 16000) {
+      const x = bx0 + rand() * (bx1 - bx0), z = bz0 + rand() * (bz1 - bz0);
+      if (terr.inWater(x, z, 22) || terr.inSea(x, z, 40)) continue;
+      const w = 12 + rand() * 14, d = 12 + rand() * 12, rad = Math.hypot(w, d) / 2;
+      if (taken.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + rad + 1.5)) continue;
+      const nn = terr.nearest(x, z);
+      if (nn.d < WALL + 16 || nn.d > 260) continue;
+      if ((nn.i < 60 || nn.i > N - 60) && nn.d < 80) continue;
+      if (tunnelK(nn.i) >= 0 && nn.d < TR + 26 + rad) continue;   // keep clear of the tunnel mound
+      const r = -T[nn.i] + (rand() < 0.2 ? 0.35 : 0), cr = Math.cos(r), sr = Math.sin(r);
+      let lo = 1e9, hi = -1e9;
+      for (const [cx, cz] of [[0, 0], [w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) {
+        const h = terr.surfaceAt(x + cx * cr + cz * sr, z - cx * sr + cz * cr); lo = Math.min(lo, h); hi = Math.max(hi, h);
+      }
+      if (lo < -0.3) continue;
+      const hg = 9 + rand() * 18 + ss((hi - nn.y) / 60) * 10 + (rand() < 0.05 ? 24 : 0), base = lo - 0.8, top = hi + hg;
+      taken.push([x, z, rad]);
+      blocks.push({ x, y: (base + top) / 2, z, sx: w, sy: top - base, sz: d, r, c: tones[Math.floor(rand() * tones.length)] });
+      roofs.push({ x, y: top + 0.45, z, sx: w + 1.2, sy: 0.9, sz: d + 1.2, r, c: roofCols[Math.floor(rand() * roofCols.length)] });
+    }
+    added.push(instanced(unit(), facadeMat, blocks, false), instanced(unit(), lam(0xffffff), roofs, false));
+
+    // Landmarks, simplified: Casino de Monte-Carlo, Hotel de Paris, Fairmont, Rascasse
+    const place = (sx, sy, fn) => { const [x, z] = svgWorld(ctx, sx, sy); if (clearOf(x, z) > WALL + 22) fn(x, z, hAt(x, z)); };
+    const part = (g, geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); disposeList.push(geo); };
+    place(600, 205, (x, z, y) => {
+      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
+      part(g, new THREE.BoxGeometry(46, 17, 24), lam(0xf1e6c8), 0, 8.5, 0);
+      for (const sx of [-18, 18]) { part(g, new THREE.BoxGeometry(8, 28, 8), lam(0xf1e6c8), sx, 14, 0); part(g, new THREE.SphereGeometry(5, 10, 8), lam(0x4c9a86), sx, 30, 0); }
+      part(g, new THREE.BoxGeometry(48, 1.2, 26), lam(0x4c9a86), 0, 17.6, 0);
+    });
+    place(520, 215, (x, z, y) => {
+      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
+      part(g, new THREE.BoxGeometry(40, 26, 18), lam(0xeadfc6), 0, 13, 0); part(g, new THREE.BoxGeometry(42, 4, 20), lam(0x5f7d70), 0, 28, 0);
+    });
+    place(880, 385, (x, z, y) => {
+      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
+      part(g, new THREE.BoxGeometry(34, 31, 20), lam(0xe8c9a4), 0, 15.5, 0); part(g, new THREE.BoxGeometry(35, 1.2, 21), lam(0xb5532f), 0, 31.6, 0);
+      part(g, new THREE.BoxGeometry(40, 5, 26), lam(0xdcc9aa), 0, 2.5, 0);
+    });
+    place(470, 790, (x, z, y) => {
+      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
+      part(g, new THREE.BoxGeometry(18, 9, 12), lam(0xe9d3b5), 0, 4.5, 0); part(g, new THREE.BoxGeometry(19, 0.8, 4), lam(0xb5252a), 0, 6.5, 7);
+    });
+
+    // Rocky headland behind the harbour (Tete de Chien style), pale and faceted
+    {
+      const g = new THREE.ConeGeometry(170, 270, 9, 3), pa = g.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const k = 0.82 + rand() * 0.36; pa.setX(i, pa.getX(i) * k); pa.setZ(i, pa.getZ(i) * k); pa.setY(i, pa.getY(i) + (rand() - 0.5) * 18); }
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xb9b3a4, flatShading: true }));
+      m.position.set(wx1 - 120, 110, wz0 - 640); scene.add(m); added.push(m); disposeList.push(g, m.material);
+    }
+
+    // Tunnel: ONE continuous dark half-tube following the road (portals lighter), orange lights, buried under the hill
+    {
+      const segs = 12, pos = [], col = [], idx = [];
+      for (let k = 0; k <= span; k++) {
+        const i = (iS + k) % N, portal = k < 2 || k > span - 2;
+        for (let s = 0; s <= segs; s++) {
+          const phi = Math.PI * s / segs, p = at(i, TR * Math.cos(phi));
+          pos.push(p[0], Y[i] + TR * Math.sin(phi), p[1]);
+          const c = portal ? [0.62, 0.58, 0.52] : [0.24, 0.23, 0.22]; col.push(c[0], c[1], c[2]);
+        }
+      }
+      for (let k = 0; k < span; k++) for (let s = 0; s < segs; s++) { const a = k * (segs + 1) + s, b = a + 1, c = a + segs + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+      scene.add(m); added.push(m); disposeList.push(g, m.material);
+      const lights = [];
+      for (let k = 3; k < span - 2; k += 3) {
+        const i = (iS + k) % N;
+        for (const phi of [Math.PI * 0.3, Math.PI * 0.7]) { const p = at(i, TR * 0.93 * Math.cos(phi)); lights.push({ x: p[0], y: Y[i] + TR * 0.93 * Math.sin(phi) - 0.2, z: p[1], r: -T[i], sx: 1.8, sy: 0.22, sz: 0.5 }); }
+      }
+      if (lights.length) added.push(instanced(unit(), new THREE.MeshBasicMaterial({ color: 0xffa23a }), lights, false));
+      // Hill over the tunnel: its own half-ellipse shell (terrain stays untouched, so nothing can rise into the road).
+      // Stone caps close the shell at both portals; the opening stays clear.
+      const ea = TR + 20, eb = TR + 8, mp = [], mc = [], mi = [], row = segs + 1;
+      for (let k = 0; k <= span; k++) {
+        const i = (iS + k) % N;
+        for (let s2 = 0; s2 <= segs; s2++) {
+          const phi = Math.PI * s2 / segs, p = at(i, ea * Math.cos(phi));
+          mp.push(p[0], Y[i] + eb * Math.sin(phi) - 0.4 * (s2 === 0 || s2 === segs ? 1 : 0), p[1]);
+          const t = Math.sin(phi), c1 = [0.45, 0.49, 0.34], c2 = [0.62, 0.58, 0.52];
+          mc.push(c1[0] + (c2[0] - c1[0]) * (1 - t) * 0.5, c1[1] + (c2[1] - c1[1]) * (1 - t) * 0.5, c1[2] + (c2[2] - c1[2]) * (1 - t) * 0.5);
+        }
+      }
+      for (let k = 0; k < span; k++) for (let s2 = 0; s2 < segs; s2++) { const a = k * row + s2, b = a + 1, c = a + row, d = c + 1; mi.push(a, b, c, b, d, c); }
+      for (const [k, flip] of [[0, false], [span, true]]) {          // portal faces: ring between tube (TR) and mound (ea, eb)
+        const i = (iS + k) % N, base = mp.length / 3;
+        for (let s2 = 0; s2 <= segs; s2++) {
+          const phi = Math.PI * s2 / segs, po = at(i, ea * Math.cos(phi)), pi2 = at(i, TR * Math.cos(phi));
+          mp.push(po[0], Y[i] + eb * Math.sin(phi) - 0.4 * (s2 === 0 || s2 === segs ? 1 : 0), po[1], pi2[0], Y[i] + TR * Math.sin(phi), pi2[1]);
+          mc.push(0.64, 0.60, 0.53, 0.64, 0.60, 0.53);
+        }
+        for (let s2 = 0; s2 < segs; s2++) { const o0 = base + s2 * 2, i0 = o0 + 1, o1 = o0 + 2, i1 = o0 + 3; if (flip) mi.push(o0, i0, o1, o1, i0, i1); else mi.push(o0, o1, i0, o1, i1, i0); }
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
+      mg.setIndex(mi); mg.computeVertexNormals();
+      const mm = new THREE.Mesh(mg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+      scene.add(mm); added.push(mm); disposeList.push(mg, mm.material);
     }
 
     // Boost pads: Sainte Devote climb and inside the tunnel
@@ -1418,95 +1675,260 @@ const APEX_MAPS = (() => {
     return added;
   }
 
-  // ---- Silverstone builder -------------------------------------------------
-  function buildSilverstone(ctx) {
-    const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand } = ctx;
-    const { N, T, WALL, Y, CURV, at, clearOf } = track;
-    const added = [];
-    const mk = (w, h, d, mat, x, y, z, g, rz) => {
-      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); disposeList.push(geo); return m;
+    // ---- Terrain that follows the road (E2). Opt-in helper, used by Silverstone. ----
+  // Returns { mesh, heightAt(x, z[, nn]), nearest(x, z) }. One mesh, vertex colours, built once.
+  function addTerrain(ctx, o = {}) {
+    const { THREE, scene, track, disposeList } = ctx;
+    const { N, P, Y, WALL, BX, BZ } = track;
+    const cell = o.cell || 14, margin = o.margin || 260, rough = o.rough === undefined ? 3.0 : o.rough;
+    const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+    const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vnoise = (x, z) => {
+      const xi = Math.floor(x), zi = Math.floor(z), fx = ss(x - xi), fz = ss(z - zi);
+      const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+      return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
     };
+    const nearest = (x, z) => {
+      let b = 1e18, bi = 0;
+      for (let i = 0; i < N; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) { b = d; bi = i; } }
+      return { d: Math.sqrt(b), i: bi, y: Y[bi] };
+    };
+    // below the road edge near the track, rolling farmland further out; never above the road surface
+    const heightAt = (x, z, nn) => {
+      const n = nn || nearest(x, z), d = n.d;
+      const near = n.y - (0.20 - 0.14 * ss((d - (WALL + 6)) / 20));
+      const far = rough * vnoise(x / 230, z / 230) + 0.9 * vnoise(x / 75, z / 75);
+      return near + (far - near) * ss((d - (WALL + 28)) / 90);
+    };
+    const x0 = BX[0] - margin, z0 = BZ[0] - margin;
+    const nx = Math.ceil((BX[1] - BX[0] + 2 * margin) / cell), nz = Math.ceil((BZ[1] - BZ[0] + 2 * margin) / cell);
+    const W = nx * cell, H = nz * cell, pos = [], col = [], uv = [], idx = [];
+    const C = { base: [0.29, 0.54, 0.24], light: [0.40, 0.60, 0.27], dark: [0.22, 0.42, 0.20], wheat: [0.62, 0.61, 0.30], ploughed: [0.45, 0.36, 0.22] };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * cell, z = z0 + j * cell, nn = nearest(x, z);
+      pos.push(x, heightAt(x, z, nn), z); uv.push(i / nx, j / nz);
+      let c = mix(C.dark, C.light, vnoise(x / 45, z / 45));
+      if (nn.d > WALL + 70) {                       // patchwork of fields away from the circuit
+        const f = vnoise(x / 170 + 7, z / 170 - 3), k = ss((f - 0.55) / 0.12), p = ss((vnoise(x / 130 - 5, z / 130 + 9) - 0.72) / 0.1);
+        c = mix(mix(c, C.wheat, k * 0.75), C.ploughed, p * 0.7);
+      } else c = mix(c, C.base, 0.5);
+      col.push(c[0], c[1], c[2]);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ map: o.map || null, vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
+    scene.add(mesh); disposeList.push(geo, mat);
+    return { mesh, heightAt, nearest };
+  }
 
-    // Low English countryside on the horizon
-    addHillRing(ctx, added, [[880, 55, 0x7aa07a], [700, 28, 0x5f9460]]);
+    // ---- Silverstone ------------------------------------------------------------
+  // Layout: clockwise on screen. Abbey (R), Farm (L), Village (R), The Loop (L), Aintree (R),
+  // Wellington straight, Brooklands (L), Luffield (R), Woodcote (R), Copse (R), Maggotts-Becketts-Chapel,
+  // Hangar straight, Stowe (R), Vale (L), Club (R), back onto the Hamilton straight with the Wing.
+  function buildSilverstone(ctx) {
+    const { THREE, scene, track, tex, speckle, instanced, lam, ribbon, disposeList, rand } = ctx;
+    const { N, T, WALL, HW, CURB, Y, CURV, GRAVEL, BX, BZ, at, clearOf } = track;
+    const added = [];
+    const mk = (w, h, d, mat, x, y, z, g) => {
+      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); g.add(m); disposeList.push(geo); return m;
+    };
+    const c0 = svgIdx(ctx, 629, 170), a0 = T[c0];
+
+    // Low English horizon
+    addHillRing(ctx, added, [[900, 34, 0x86a686], [730, 18, 0x6c9967]]);
 
     const grassTex = tex(256, 256, speckle('#4a8a3c', 2600, 'rgba(190,230,120,.16)', 'rgba(0,40,0,.18)', 3), 220, 220);
-    const sandTex = tex(128, 128, speckle('#c9b184', 1500, 'rgba(255,245,210,.3)', 'rgba(90,70,40,.3)', 3), 1, 1);
+    const detailTex = tex(256, 256, speckle('#e6e6e6', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
+    const sandTex = tex(128, 128, speckle('#bf9e6c', 1500, 'rgba(255,240,200,.3)', 'rgba(80,55,30,.3)', 3), 1, 1);
     buildCommonTrack(ctx, {
-      groundTex: grassTex,
-      runoffTex: sandTex,
-      shoulderA: '#4f9242',
-      shoulderB: '#468538',
-      curbA: 0xd61f1f,
-      curbB: 0xf4f4f4,
+      groundTex: grassTex, groundY: -4.5, runoffTex: sandTex,
+      shoulderA: '#56a247', shoulderB: '#4b9140',
+      curbA: 0xd61f1f, curbB: 0xf4f4f4,
       wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#d9dde0', emissive: 0x15171a }
     });
+    const terr = addTerrain(ctx, { map: detailTex });
+    added.push(terr.mesh);
+    const hAt = terr.heightAt;
+
+    // Painted run-off at the corners (yellow then red), green painted edge on the straights
+    for (const s of [-1, 1]) {
+      ribbon(s * (HW + CURB), s * (HW + CURB + 3.4), 0.004, { tint: 0xf0c400, when: i => GRAVEL[i] === s, layer: 3 });
+      ribbon(s * (HW + CURB + 3.4), s * (HW + CURB + 6.8), 0.004, { tint: 0xc9202a, when: i => GRAVEL[i] === s, layer: 3 });
+      ribbon(s * (HW + CURB), s * (HW + CURB + 1.2), 0.004, { tint: 0x1f8f4e, when: i => GRAVEL[i] !== s, layer: 3 });
+      // mown stripes parallel to the track (straights and easy bends only, so nothing folds on the inside of a corner)
+      for (let k = 0; k < 3; k++) {
+        const lo = k % 2 ? '#4d9a40' : '#62ad4f';
+        ribbon(s * (WALL + 8 * k), s * (WALL + 8 * k + 8), -0.03, { color: () => lo, when: i => Math.abs(CURV[i]) < 1 / 70, layer: 1 });
+      }
+    }
 
     addSponsorBoards(ctx, added, [
       { text: 'DHL', bg: '#ffcc00', fg: '#d40511' },
+      { text: 'LENOVO', bg: '#e2231a', fg: '#ffffff' },
       { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' },
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
       { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
       { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' },
       { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' }
     ]);
 
-    // Rolex-green infield at Luffield
+    // White grid boxes (positions match gridIdx / gridLat in index.html)
     {
-      const [x, z] = svgWorld(ctx, 345, 398), r = Math.min(24, clearOf(x, z) - WALL - 3);
+      const g = [];
+      for (let s = 0; s < 8; s++) {
+        const i = N - 3 - s * 3, lat = s % 2 ? -3.6 : 3.6, p = at(i + 2, lat), y = Y[i] + 0.05, r = -T[i];
+        g.push({ x: p[0], y, z: p[1], r, sx: 0.2, sy: 0.03, sz: 2.6, c: 0xffffff });
+        for (const e of [-1.3, 1.3]) { const q = at(i + 1, lat + e); g.push({ x: q[0], y, z: q[1], r, sx: 1.4, sy: 0.03, sz: 0.16, c: 0xffffff }); }
+      }
+      added.push(instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), g, false));
+    }
+
+    // Luffield lawn with gold ROLEX logo and mown stripes (centre = middle of the Luffield turn)
+    let lawn = null;
+    {
+      const [x, z] = svgWorld(ctx, 1133, 901), r = Math.min(26, clearOf(x, z) - WALL - 3);
       if (r >= 8) {
-        const logoTex = tex(256, 256, (g, w, h) => {
-          g.fillStyle = '#0a6b34'; g.fillRect(0, 0, w, h);
-          g.fillStyle = '#f3e3a3'; g.font = 'bold 54px Arial, Helvetica, sans-serif';
+        lawn = { x, z, r };
+        const logoTex = tex(512, 512, (g, w, h) => {
+          for (let k = 0; k < 16; k++) { g.fillStyle = k % 2 ? '#0c6a36' : '#12803f'; g.fillRect(0, k * h / 16, w, h / 16 + 1); }
+          g.fillStyle = '#e2c46b'; g.font = 'bold 118px Arial, Helvetica, sans-serif';
           g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROLEX', w / 2, h / 2);
         }, 1, 1);
-        const geo = new THREE.CircleGeometry(r, 24), mat = new THREE.MeshBasicMaterial({ map: logoTex });
+        const geo = new THREE.CircleGeometry(r, 32), mat = new THREE.MeshBasicMaterial({ map: logoTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         const m = new THREE.Mesh(geo, mat);
-        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z);
+        m.rotation.x = -Math.PI / 2; m.position.set(x, hAt(x, z) + 0.08, z);
         scene.add(m); added.push(m); disposeList.push(geo, mat);
       }
     }
 
-    // Main grandstand (south side of the start straight) and the Wing pit building (north side)
-    const c0 = svgIdx(ctx, 520, 560), a0 = T[c0];
-    addStands(ctx, added, [[c0 - 20, 1], [c0 + 30, 1], [c0 + 80, 1]], { roof: 0xf2f4f6, base: 0x9aa3ad, len: 36, rows: 7, step: 40 });
+    // Grandstands on the outside of the Hamilton straight, very deep
+    addStands(ctx, added, [[c0 - 45, -1], [c0 + 35, -1]], { roof: 0xf2f4f6, base: 0x9aa3ad, len: 50, rows: 8, step: 60 });
+
+    // The Wing (inside of the start straight): glass front, angled solar-panel roof, timing tower, sign
     {
-      const side = -1, c = at(c0, side * (WALL + 20));
-      const g = new THREE.Group(); g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
-      mk(200, 7, 11, lam(0xe4e9ec), 0, 3.5, 0, g);
-      mk(200, 2.4, 11.4, lam(0x2c3e50), 0, 5.2, 0, g);
-      mk(204, 0.7, 14, lam(0xf2f4f6), 0, 8.2, 0, g, side * 0.06);
-      mk(8, 22, 8, lam(0xeef3f5), 85, 11, 0, g);
+      const c = at(c0, WALL + 26), g = new THREE.Group();
+      g.position.set(c[0], Y[c0], c[1]); g.rotation.y = -a0; scene.add(g); added.push(g);
+      const glass = lam(0x2b3a48), white = lam(0xe9eef1), silver = lam(0xc9d0d6);
+      const solarTex = tex(256, 64, (gg, w, h) => {
+        gg.fillStyle = '#1b2a49'; gg.fillRect(0, 0, w, h); gg.strokeStyle = '#a9bbdc'; gg.lineWidth = 1;
+        for (let x = 0; x <= w; x += 16) { gg.beginPath(); gg.moveTo(x, 0); gg.lineTo(x, h); gg.stroke(); }
+        for (let y = 0; y <= h; y += 16) { gg.beginPath(); gg.moveTo(0, y); gg.lineTo(w, y); gg.stroke(); }
+      }, 12, 2);
+      const solar = new THREE.MeshLambertMaterial({ map: solarTex, emissive: 0x0b1226 }); disposeList.push(solar);
+      mk(180, 4.2, 13, glass, 0, 2.1, 0, g);
+      mk(180, 1.4, 12.4, white, 0, 4.9, 0, g);
+      mk(180, 3.2, 12.4, glass, 0, 7.2, 0, g);
+      const roof = mk(190, 0.5, 26, solar, 0, 10.6, -1, g); roof.rotation.x = -0.12;
+      mk(190, 0.3, 0.5, silver, 0, 9.5, -13.6, g);
+      mk(10, 30, 10, white, 78, 15, 0, g);
+      mk(12, 5, 12, glass, 78, 31.5, 0, g);
+      mk(14, 0.6, 14, silver, 78, 34.3, 0, g);
+      mk(0.5, 10, 0.5, silver, 78, 39.5, 0, g);
+      const signTex = tex(512, 64, (gg, w, h) => {
+        gg.fillStyle = '#0f2a5e'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#e10600'; gg.fillRect(0, h - 8, w, 8);
+        gg.fillStyle = '#ffffff'; gg.font = 'italic bold 44px Arial, Helvetica, sans-serif'; gg.textAlign = 'center'; gg.textBaseline = 'middle';
+        gg.fillText('Silverstone', w / 2, h / 2 - 3);
+      }, 1, 1);
+      const sGeo = new THREE.PlaneGeometry(70, 6), sMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
+      const sign = new THREE.Mesh(sGeo, sMat); sign.position.set(-35, 9.3, -6.4); sign.rotation.y = Math.PI;
+      g.add(sign); disposeList.push(sGeo, sMat);
     }
-    // Corner stands: Abbey, Copse, Becketts, Stowe, Club
+
+    // Corner stands: Abbey, Aintree, Copse, Becketts, Stowe, Club
     addStands(ctx, added, [
-      [svgIdx(ctx, 852, 485), 1], [svgIdx(ctx, 310, 290), -1], [svgIdx(ctx, 581, 140), 1], [svgIdx(ctx, 968, 380), 1], [svgIdx(ctx, 925, 648), -1], [svgIdx(ctx, 410, 320), 1]
+      [svgIdx(ctx, 1014, 187), 1], [svgIdx(ctx, 1304, 397), -1], [svgIdx(ctx, 749, 1027), 1],
+      [svgIdx(ctx, 699, 883), -1], [svgIdx(ctx, 272, 494), 1], [svgIdx(ctx, 374, 194), -1]
     ], { roof: 0xd8262f, base: 0x8c929c, len: 22, rows: 5 });
 
-    // English oaks & hedgerow trees
-    const trunks = [], crowns = [], decCols = [0x437a2e, 0x598f32, 0x3b6e28, 0x6a9a38];
-    let tries = 0;
-    while (trunks.length < 200 && tries++ < 4000) {
-      const x = -560 + rand() * 1120, z = -400 + rand() * 780, d = clearOf(x, z);
-      if (d < WALL + 8 || (d > 140 && rand() < 0.6)) continue;
-      const s = 0.9 + rand() * 0.8;
-      trunks.push({ x, y: 1.2 * s, z, s });
-      crowns.push({ x, y: 4.1 * s, z, sx: s * 1.3, sy: s * 1.0, sz: s * 1.3, r: rand() * 6.28, c: decCols[Math.floor(rand() * decCols.length)] });
+    // English oaks (on the terrain), kept clear of the grid area and the lawn
+    {
+      const trunks = [], crowns = [], decCols = [0x437a2e, 0x598f32, 0x3b6e28, 0x6a9a38];
+      let tries = 0;
+      while (trunks.length < 130 && tries++ < 6000) {
+        const x = BX[0] - 140 + rand() * (BX[1] - BX[0] + 280), z = BZ[0] - 140 + rand() * (BZ[1] - BZ[0] + 280), nn = terr.nearest(x, z), d = nn.d;
+        const di = Math.abs(nn.i - c0), nearStart = Math.min(di, N - di) < 110;
+        if (d < WALL + 10 || (nearStart && d < WALL + 60) || (d > 160 && rand() < 0.5)) continue;
+        if (lawn && Math.hypot(x - lawn.x, z - lawn.z) < lawn.r + 4) continue;
+        const s = 0.9 + rand() * 0.8, y = hAt(x, z, nn);
+        trunks.push({ x, y: y + 1.2 * s, z, s });
+        crowns.push({ x, y: y + 4.1 * s, z, sx: s * 1.3, sy: s, sz: s * 1.3, r: rand() * 6.28, c: decCols[Math.floor(rand() * decCols.length)] });
+      }
+      added.push(
+        instanced(new THREE.CylinderGeometry(0.3, 0.46, 2.4, 5), lam(0x5c3e24), trunks, true),
+        instanced(new THREE.DodecahedronGeometry(2.1, 1), lam(0xffffff), crowns, true)
+      );
     }
-    added.push(
-      instanced(new THREE.CylinderGeometry(0.3, 0.46, 2.4, 5), lam(0x5c3e24), trunks, true),
-      instanced(new THREE.DodecahedronGeometry(2.1, 1), lam(0xffffff), crowns, true)
-    );
-    addTerrainHills(ctx, 0x4f8a45, 16, 5, 12);
+
+    // Hedgerows: straight dark-green chains marking the fields
+    {
+      const hedges = [];
+      for (let k = 0, tries = 0; k < 12 && tries < 500; tries++) {
+        const x = BX[0] - 120 + rand() * (BX[1] - BX[0] + 240), z = BZ[0] - 120 + rand() * (BZ[1] - BZ[0] + 240);
+        const ang = (rand() < 0.5 ? 0 : Math.PI / 2) + (rand() - 0.5) * 0.3, seg = []; let ok = true;
+        for (let u = 0; u < 8; u++) {
+          const px = x + Math.cos(ang) * u * 12, pz = z + Math.sin(ang) * u * 12, nn = terr.nearest(px, pz);
+          if (nn.d < WALL + 30) { ok = false; break; }
+          seg.push({ x: px, y: hAt(px, pz, nn) + 0.8, z: pz, r: -ang, sx: 12.4, sy: 1.6, sz: 1.8, c: 0x2f5f2a });
+        }
+        if (ok) { hedges.push(...seg); k++; }
+      }
+      if (hedges.length) added.push(instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), hedges, false));
+    }
+
+    // Broken cloud layer: 18 soft quads merged into one draw call
+    {
+      const pos = [], uv = [];
+      for (let k = 0; k < 18; k++) {
+        const cx = (rand() - 0.5) * 1800, cz = (rand() - 0.5) * 1800, cy = 190 + rand() * 70, w = 160 + rand() * 160, d = w * (0.5 + rand() * 0.4);
+        pos.push(cx - w / 2, cy, cz - d / 2, cx + w / 2, cy, cz - d / 2, cx + w / 2, cy, cz + d / 2, cx - w / 2, cy, cz - d / 2, cx + w / 2, cy, cz + d / 2, cx - w / 2, cy, cz + d / 2);
+        uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+      }
+      const cloudTex = tex(128, 128, (g, w, h) => {
+        const gr = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+        gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      }, 1, 1);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const mat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const m = new THREE.Mesh(geo, mat); m.frustumCulled = false;
+      scene.add(m); added.push(m); disposeList.push(geo, mat);
+    }
 
     // Boost pads: Hamilton straight, Wellington straight, Hangar straight
-    for (const [sx, sy] of [[620, 560], [520, 294], [810, 228]]) {
+    for (const [sx, sy] of [[790, 170], [1233, 585], [475, 678]]) {
       const i = svgIdx(ctx, sx, sy);
       if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
     }
     return added;
   }
+
+    // Small track outline for map cards (E4). Returns an SVG path string in a w x h box, start/finish marker included.
+  function outlinePath(def, w, h, pad = 6) {
+    const { P, N } = buildTrackData(def);
+    let x0 = 1e18, x1 = -1e18, z0 = 1e18, z1 = -1e18;
+    for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    const k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (z1 - z0));
+    const ox = (w - (x1 - x0) * k) / 2 - x0 * k, oz = (h - (z1 - z0) * k) / 2 - z0 * k;
+    const f = v => Math.round(v * 10) / 10;
+    let d = '';
+    for (let i = 0; i < N; i += 3) d += (i ? 'L' : 'M') + f(P[i][0] * k + ox) + ' ' + f(P[i][1] * k + oz);
+    d += 'Z';
+    const sx = f(P[0][0] * k + ox), sz = f(P[0][1] * k + oz);
+    return d + 'M' + (sx - 2.5) + ' ' + sz + 'a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z';
+  }
+  
 
   // ---- Env builder registry -----------------------------------------------
   const BUILDERS = {
@@ -1666,10 +2088,25 @@ const APEX_MAPS = (() => {
       for (let i = 0; i < N; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) b = d; }
       return Math.sqrt(b);
     };
-    const Y = new Array(N).fill(0);
+        const Y = new Array(N).fill(0);
+    const smooth2 = mapDef.elev && mapDef.elev.v2;   // opt-in: smooth height profile (E1)
     if (mapDef.elev) {
       const { amp, harmonics } = mapDef.elev;
       const rawY = new Array(N).fill(0);
+      // opt-in: elev.knots = [[svgX, svgY, height], ...] in lap order; linear between knots (smoothed below)
+      let knotY = null;
+      if (smooth2 && mapDef.elev.knots) {
+        const ks = mapDef.elev.knots.map(([kx, ky, kh]) => {
+          const wx = (kx - OX) * SC, wz = (ky - OY) * SC; let bi = 0, bd = Infinity;
+          for (let i = 0; i < N; i++) { const d = (P[i][0] - wx) ** 2 + (P[i][1] - wz) ** 2; if (d < bd) { bd = d; bi = i; } }
+          return [bi, kh];
+        }).sort((u, v) => u[0] - v[0]);
+        knotY = new Array(N).fill(0);
+        for (let q = 0; q < ks.length; q++) {
+          const [i0, h0] = ks[q], [i1r, h1] = ks[(q + 1) % ks.length], i1 = q + 1 < ks.length ? i1r : i1r + N;
+          for (let i = i0; i < i1; i++) { const t = (i - i0) / Math.max(1, i1 - i0); knotY[i % N] = h0 + (h1 - h0) * t; }
+        }
+      }
       for (let i = 0; i < N; i++) {
         const th = (i / N) * Math.PI * 2;
         let v = 0;
@@ -1677,17 +2114,47 @@ const APEX_MAPS = (() => {
         // Flat envelope around start/finish grid (last 32 samples -> first 14 samples)
         const dStart = Math.min(i, N - i);
         const flatEnv = dStart < 18 ? 0 : dStart < 48 ? ((dStart - 18) / 30) ** 2 * (3 - 2 * ((dStart - 18) / 30)) : 1;
-        rawY[i] = Math.max(0, (v + 0.55) * amp * flatEnv);
+        if (smooth2 && knotY) { rawY[i] = knotY[i] * flatEnv; continue; }   // opt-in: explicit height knots
+        if (smooth2) {
+          // softplus floor instead of max(0, x): no kink where the raw sum crosses zero
+          const x = (v + 0.55) * amp, kf = 0.18 * amp;
+          rawY[i] = kf * Math.log(1 + Math.exp(x / kf)) * flatEnv;
+        } else rawY[i] = Math.max(0, (v + 0.55) * amp * flatEnv);
       }
-      const smY = smooth(rawY, 4);
+      let smY = rawY;
+      if (smooth2) {
+        for (let pass = 0; pass < 4; pass++) smY = smooth(smY, 6);          // roughly Gaussian, sigma about 12 samples
+        const cap = (mapDef.elev.maxGrade || 0.07) * SEG;                    // slope cap per sample
+        for (let it = 0; it < 40; it++) {                                    // relax any step above the cap
+          let hit = false;
+          for (let i = 0; i < N; i++) {
+            const j = (i + 1) % N, d = smY[j] - smY[i];
+            if (Math.abs(d) > cap) { const e = (Math.abs(d) - cap) / 2 * Math.sign(d); smY[i] += e; smY[j] -= e; hit = true; }
+          }
+          if (!hit) break;
+        }
+        smY = smooth(smooth(smY, 4), 4);                                     // soften the cap corners
+        // keep the grid exactly level
+        for (let i = 0; i < N; i++) { const dS = Math.min(i, N - i); if (dS < 18) smY[i] = smY[i] * (dS / 18) ** 2; }
+      } else smY = smooth(smY, 4);
       for (let i = 0; i < N; i++) Y[i] = smY[i];
     }
-    const slope = Y.map((_, i) => (Y[(i + 1) % N] - Y[i]) / SEG);
-    const yAt = (i, f = 0) => { i = ((i % N) + N) % N; return lerp(Y[i], Y[(i + 1) % N], f); };
+    let slope;
+    if (smooth2) {
+      // central difference, lightly smoothed: no step at every 4-unit sample
+      slope = smooth(Y.map((_, i) => (Y[(i + 1) % N] - Y[(i + N - 1) % N]) / (2 * SEG)), 2);
+    } else slope = Y.map((_, i) => (Y[(i + 1) % N] - Y[i]) / SEG);
+    const yAt = smooth2
+      ? (i, f = 0) => {   // cubic Hermite through Y with central-difference tangents
+          i = ((i % N) + N) % N; const j = (i + 1) % N, a = (i + N - 1) % N, b = (j + 1) % N;
+          const m0 = (Y[j] - Y[a]) / 2, m1 = (Y[b] - Y[i]) / 2, f2 = f * f, f3 = f2 * f;
+          return (2 * f3 - 3 * f2 + 1) * Y[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * Y[j] + (f3 - f2) * m1;
+        }
+      : (i, f = 0) => { i = ((i % N) + N) % N; return lerp(Y[i], Y[(i + 1) % N], f); };
     return { P, N, LEN, SEG, T, NR, CURV, VL, LINE, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
   }
 
-  const api = { LIST, loop, makeWeather, buildTrackData, MAX_WEATHER };
+  const api = { LIST, loop, makeWeather, buildTrackData, MAX_WEATHER, outlinePath };
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })();

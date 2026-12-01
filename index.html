@@ -341,7 +341,9 @@ let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; // fixed see
 const HW=8,CURB=1.5,WALL=14,LAPS=3;
 let P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt;
 function applyTrack(td){({P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt}=td)}
-function carY(c){const i=c.idx,j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],l2=dx*dx+dz*dz||1;const f=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/l2,0,1);return lerp(Y[i],Y[j],f)}
+function carY(c){const i=c.idx,j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],l2=dx*dx+dz*dz||1;const f=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/l2,0,1);return yAt(i,f)}
+function slopeAt(c){const i=c.idx,j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],l2=dx*dx+dz*dz||1;const f=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/l2,0,1);return lerp(slope[i]||0,slope[j]||0,f)}
+const SLOPE_G=7; // hill pull on speed (about 0.7 g)
 applyTrack(APEX_MAPS.buildTrackData(APEX_MAPS.LIST[0]));
 
 /* ================= RENDERER / SCENE ================= */
@@ -501,7 +503,7 @@ function loadMap(i){
  mapRand=()=>(ms=(ms*16807)%2147483647)/2147483647;
  activeMap.buildEnv({
   THREE,scene:mapGroup,mapDef:activeMap,
-  track:{P,N,LEN,SEG,T,NR,CURV,GRAVEL,HW,CURB,WALL,Y,slope,at,clearOf,yAt},
+  track:{P,N,LEN,SEG,T,NR,CURV,GRAVEL,HW,CURB,WALL,BX,BZ,Y,slope,at,clearOf,yAt},
   tex:canvasTex,speckle,instanced,box,lam,ribbon,flat,wall,gantry,brakingBoards,
   disposeList,rand:mapRand,onTick:fn=>mapTicks.push(fn),addObstacle
  });
@@ -1581,7 +1583,7 @@ function phys(c,dt,u){
   else if(!u.th)vf-=9*u.br*dt} // reverse
  let drag=.035*vf+(u.th?0:.09*vf+Math.sign(vf)*Math.min(1.5,Math.abs(vf)*3));
  if(!c.onTrack)drag+=vf*(c.surf==='gravel'?1.5:.85);
- vf-=(drag+9.81*(slope[c.idx]||0))*dt;
+vf-=(drag+SLOPE_G*slopeAt(c))*dt;
  if(vf<-13)vf=-13;
  if(u.hb){vf-=Math.sign(vf)*Math.min(Math.abs(vf),9*dt)}
  const gripT=u.hb?1.25:c.onTrack?8.5:4.2;
@@ -1671,7 +1673,8 @@ function syncModel(c,dt=0){
   const acc=clamp((c.vf-c.prevVf)/dt,-45,25);c.prevVf=c.vf;
   c.roll+=(clamp(c.st*c.spd*.0007,-.035,.035)-c.roll)*damp(8,dt);c.pitch+=(acc*.00045-c.pitch)*damp(8,dt);
   for(const w of m.wheels){const rear=w.userData.rear!==undefined?w.userData.rear:w.userData.r>.45;if(!(c.hb&&rear))w.rotation.z-=c.vf/w.userData.r*dt}}
- m.body.rotation.x=-c.roll;m.body.rotation.z=c.pitch+Math.atan(slope[c.idx]||0);
+ m.body.rotation.x=-c.roll;c.sl=c.sl===undefined||!dt?slopeAt(c):c.sl+(slopeAt(c)-c.sl)*damp(10,dt);m.body.rotation.z=c.pitch+Math.atan(c.sl);
+
  for(const p of m.pivots)p.rotation.y=-c.st*(.42-Math.min(c.spd,70)*.0032);
  m.rain.color.set(c.brk||c.hb?0xff2020:0x4a0000)}
 
@@ -1752,12 +1755,13 @@ function drawMap(){
   mapX.fill();mapX.stroke();mapX.restore()}}
 
 /* ================= CAMERA ================= */
-let camYaw=T[0],camSnap=true,shake=0,camFov=62;
+let camYaw=T[0],camSnap=true,shake=0,camFov=62,camY=0;
 const camPos=new V3(),camLook=new V3(),tmp=new V3();
 const CAMN=['Chase cam','T-cam'];
 function setCam(m){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m]}
 function updateCamera(dt){
  const c=pl,aspect=camera.aspect,sp=Math.min(1,c.spd/VMAX),gy=carY(c);
+ camY=camSnap?gy:camY+(gy-camY)*damp(7,dt);
  let fov;
  if(S==='menu'||S==='end'){
   // slow orbit around the player's car; offset so the car sits clear of the panel on wide screens
@@ -1769,9 +1773,9 @@ function updateCamera(dt){
   // follow a blend of the nose direction and the travel direction, so drifts read clearly
   let want=c.a;if(c.spd>8&&c.vf>0)want=c.a+dA(Math.atan2(c.vz,c.vx),c.a)*.55;
   if(camSnap)camYaw=want;else camYaw+=dA(want,camYaw)*damp(6.5,dt);
-  const dist=7.9+sp*1.1,h=gy+2.85-sp*.25;
+  const dist=7.9+sp*1.1,h=camY+2.85-sp*.25;
   camera.position.set(c.x-Math.cos(camYaw)*dist,h,c.z-Math.sin(camYaw)*dist);
-  camLook.set(c.x+Math.cos(camYaw)*5,gy+.85,c.z+Math.sin(camYaw)*5);
+  camLook.set(c.x+Math.cos(camYaw)*5,camY+.85,c.z+Math.sin(camYaw)*5);
   camera.lookAt(camLook);fov=60+sp*sp*24}
  else{
   const g=c.m.group;g.updateMatrixWorld(true);
@@ -2352,6 +2356,12 @@ APEX_MAPS.LIST.forEach((m,i)=>{
  b.onclick=()=>pickMap(i);
  mList.appendChild(b);
 });
+function mapInset(c,i){
+const m=APEX_MAPS.LIST[i],g=c.getContext('2d');
+const draw=()=>{try{const w=64,h=40;g.save();g.translate(c.width-w-8,8);g.fillStyle='rgba(8,10,14,.6)';g.fillRect(-3,-3,w+6,h+6);g.strokeStyle='#fff';g.lineWidth=2;g.lineJoin='round';g.stroke(new Path2D(APEX_MAPS.outlinePath(m,w,h)));g.restore()}catch(_){}};
+draw();
+if(m.thumb&&m.thumb.img){const im=new Image();im.onload=()=>{g.drawImage(im,0,0,c.width,c.height);draw()};im.src=m.thumb.img}}
+
 function drawMapPreviews(){
  const r=renderer,w=260,h=154,rt=new THREE.WebGLRenderTarget(w,h),buf=new Uint8Array(w*h*4);
  if(r.capabilities.isWebGL2)rt.samples=4;
@@ -2365,7 +2375,7 @@ function drawMapPreviews(){
   r.setRenderTarget(rt);r.clear();r.render(scene,pCam);r.readRenderTargetPixels(rt,0,0,w,h,buf);
   const g=c.getContext('2d'),im=g.createImageData(w,h);
   for(let y=0;y<h;y++)im.data.set(buf.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);
-  g.putImageData(im,0,0);
+  g.putImageData(im,0,0);mapInset(c,i);
  });
  r.setRenderTarget(null);rt.dispose();
  loadMap(selectedMap);
