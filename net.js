@@ -14,6 +14,9 @@ const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_K
 });
 
 const roomSubscriptions = new Set();
+const roomChannels = new Map();
+let activeCode = '';
+let activeUserId = '';
 
 export async function signInGoogle() {
   const { error } = await client.auth.signInWithOAuth({
@@ -81,6 +84,49 @@ export async function setMap(map) {
   if (error) throw error;
 }
 
+export async function setReady(ready) {
+  const { error } = await client.rpc('set_ready', { p_ready: !!ready });
+  if (error) throw error;
+}
+
+export async function recordFinish(finishMs) {
+  const perfBefore = performance.now();
+  const { data, error } = await client.rpc('record_finish', {
+    p_finish_ms: Math.max(0, Math.round(finishMs)),
+  });
+  const perfAfter = performance.now();
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  const serverNowMs = Date.parse(row?.server_now);
+  const deadlineMs = Date.parse(row?.finish_deadline);
+  const perfMidpoint = (perfBefore + perfAfter) / 2;
+  return {
+    allDone: Boolean(row?.all_done),
+    finishDeadlineMs: Number.isFinite(deadlineMs) ? deadlineMs : null,
+    finishDeadlinePerf: Number.isFinite(serverNowMs) && Number.isFinite(deadlineMs)
+      ? perfMidpoint + (deadlineMs - serverNowMs)
+      : null,
+  };
+}
+
+export async function reportPlayerDisconnected(targetUserId) {
+  if (!targetUserId) return;
+  const { error } = await client.rpc('report_player_disconnected', { p_target_user_id: targetUserId });
+  if (error) throw error;
+}
+
+export async function finalizeDnf(targetUserId = null) {
+  const { data, error } = await client.rpc('finalize_dnf', { p_target_user_id: targetUserId || null });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return { allDone: Boolean(row?.all_done) };
+}
+
+export async function returnToLobby() {
+  const { error } = await client.rpc('return_to_lobby');
+  if (error) throw error;
+}
+
 async function getRaceClockFromRpc(rpcName) {
   const perfBefore = performance.now();
   const localBefore = Date.now();
@@ -91,14 +137,17 @@ async function getRaceClockFromRpc(rpcName) {
   const row = Array.isArray(data) ? data[0] : data;
   const serverNowMs = Date.parse(row?.server_now);
   const startAtMs = Date.parse(row?.start_at);
+  const deadlineMs = row?.finish_deadline ? Date.parse(row.finish_deadline) : NaN;
   if (!Number.isFinite(serverNowMs) || !Number.isFinite(startAtMs)) throw new Error('The server did not return the shared race start time.');
   const perfMidpoint = (perfBefore + perfAfter) / 2;
   return {
     startAtPerf: perfMidpoint + (startAtMs - serverNowMs),
+    finishDeadlinePerf: Number.isFinite(deadlineMs) ? perfMidpoint + (deadlineMs - serverNowMs) : null,
     clockOffsetMs: serverNowMs - (localBefore + localAfter) / 2,
     roundTripMs: perfAfter - perfBefore,
     serverNowMs,
     startAtMs,
+    raceEpoch: Number.isFinite(row?.race_epoch) ? row.race_epoch : 0,
   };
 }
 
@@ -111,8 +160,24 @@ export async function getRaceClock() {
 }
 
 export async function endRace() {
-  const { error } = await client.rpc('end_race');
-  if (error) throw error;
+  return returnToLobby();
+}
+
+export function setActiveRoomContext(code, userId) {
+  activeCode = code || '';
+  activeUserId = userId || '';
+}
+
+export function broadcastRoomControl(payload, code = activeCode) {
+  if (!code || !payload) return;
+  const channel = roomChannels.get(code);
+  if (!channel) return;
+  const message = activeUserId && !payload.userId ? { ...payload, userId: activeUserId } : payload;
+  void channel.send({
+    type: 'broadcast',
+    event: 'ctrl',
+    payload: message,
+  }).catch(() => {});
 }
 
 const fastSend = (userId, buffer) => {
@@ -137,25 +202,24 @@ const fastSend = (userId, buffer) => {
 window.APEX_MULTIPLAYER_NET = {
   links: new Map(),
   endRace,
+  returnToLobby,
+  recordFinish,
+  reportPlayerDisconnected,
+  finalizeDnf,
+  broadcastControl: broadcastRoomControl,
   sendSnapshot(buffer) { for (const id of this.links.keys()) fastSend(id, buffer); },
   sendPaused(paused) {
-    const payload = { t: 'paused', paused: !!paused };
-    for (const entry of this.links.values()) if (entry.ctrl?.open) {
-      try { entry.ctrl.send(payload); } catch (_) {}
-    }
+    broadcastRoomControl({ t: 'paused', paused: !!paused });
   },
   sendFinish(time) {
-    const payload = { t: 'finish', time };
-    for (const entry of this.links.values()) if (entry.ctrl?.open) {
-      try { entry.ctrl.send(payload); } catch (_) {}
-    }
+    broadcastRoomControl({ t: 'finish', time });
   },
 };
 
 export async function fetchRoomState(code) {
   const [roomResult, playersResult] = await Promise.all([
     client.from('rooms').select('*').eq('code', code).maybeSingle(),
-    client.from('room_players').select('room_code,user_id,display_name,car_id,peer_id,joined_at')
+    client.from('room_players').select('room_code,user_id,display_name,car_id,peer_id,joined_at,ready,finish_time_ms,dnf,disconnected_at')
       .eq('room_code', code).order('joined_at', { ascending: true }).limit(8),
   ]);
   if (roomResult.error) throw roomResult.error;
@@ -163,7 +227,7 @@ export async function fetchRoomState(code) {
   return { room: roomResult.data, players: playersResult.data ?? [] };
 }
 
-export function subscribeRoom(code, cb) {
+export function subscribeRoom(code, cb, onBroadcast = null, onStatus = null) {
   let fetching = false;
   let fetchAgain = false;
   let channel = null;
@@ -191,19 +255,24 @@ export function subscribeRoom(code, cb) {
   const attach = () => {
     if (closed) return;
     const generation = ++channelGeneration;
-    const nextChannel = client.channel(`room:${code}`)
+    const nextChannel = client.channel(`room:${code}`, { config: { broadcast: { self: false } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, refetch)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${code}` }, refetch)
+      .on('broadcast', { event: 'ctrl' }, ({ payload }) => {
+        if (!closed && payload) onBroadcast?.(payload);
+      })
       .subscribe((status) => {
         console.info('[net] realtime', status);
         if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.realtime = status;
         if (closed || generation !== channelGeneration) return;
+        onStatus?.(status);
         if (status === 'SUBSCRIBED') refetch();
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           cb(null, new Error(`Realtime subscription ${status.toLowerCase()}.`));
         }
       });
     channel = nextChannel;
+    roomChannels.set(code, nextChannel);
   };
   const subscription = {
     resubscribe() {
@@ -211,6 +280,7 @@ export function subscribeRoom(code, cb) {
       const generation = ++channelGeneration;
       const previous = channel;
       channel = null;
+      if (roomChannels.get(code) === previous) roomChannels.delete(code);
       const removed = previous ? client.removeChannel(previous) : Promise.resolve();
       void removed.finally(() => {
         if (!closed && generation === channelGeneration) attach();
@@ -224,6 +294,7 @@ export function subscribeRoom(code, cb) {
     closed = true;
     channelGeneration++;
     roomSubscriptions.delete(subscription);
+    if (roomChannels.get(code) === channel) roomChannels.delete(code);
     if (channel) void client.removeChannel(channel);
     channel = null;
   };

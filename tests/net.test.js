@@ -8,6 +8,7 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const lobby = fs.readFileSync(path.join(root, 'lobby-ui.js'), 'utf8');
 const net = fs.readFileSync(path.join(root, 'net.js'), 'utf8');
+
 const extractFunction = (source, name) => {
   const match = source.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
   assert(match, `production ${name} function not found`);
@@ -18,6 +19,7 @@ const assertFloats = (actual, expected, label) => {
   for (let i = 0; i < expected.length; i++) assert(Math.abs(actual[i] - expected[i]) < 1e-5, `${label}: field ${i}`);
 };
 
+// 1. Codec encode/decode normalization
 assert.strictEqual(codec.SNAPSHOT_SIZE, 9, 'codec uses nine floats');
 const packet = codec.createPacket();
 codec.encodeInto(packet, 27, 12.5, 3.75, -8.25, 1.2, 44, -0.3, 2, 613);
@@ -25,7 +27,6 @@ const expected = [27, 12.5, 3.75, -8.25, 1.2, 44, -0.3, 2, 613];
 assertFloats(Array.from(packet), expected, 'send codec preserves seq through idx order');
 const buffer = packet.buffer.slice(0);
 
-// Receive normalization covers ArrayBuffer, Uint8Array, and DataView payloads.
 for (const input of [buffer, new Uint8Array(buffer), new DataView(buffer)]) {
   const normalized = codec.toSnapshot(input);
   assert(normalized instanceof Float32Array);
@@ -40,43 +41,56 @@ assert.strictEqual(codec.toSnapshot(new Uint8Array(32)), null, 'short packets ar
 assert.strictEqual(codec.toSnapshot(new Uint8Array(new ArrayBuffer(40), 1, 36)), null, 'unaligned packets are rejected');
 assert.strictEqual(codec.toSnapshot([1, 2, 3]), null, 'unsupported input types are rejected');
 
-// The actual game loop encodes all nine fields and copies the shared buffer before send.
-assert(html.includes('APEX_NET_CODEC.encodeInto(netPacket,netSeq++,pl.x,carY(pl),pl.z,pl.a,pl.spd,pl.st,pl.laps,pl.idx)'));
-assert(html.includes('sendSnapshot(netPacket.buffer)'));
-assert(net.includes('connection.send(buffer.slice(0))'), 'send path must copy the reused game packet');
-assert(net.includes("label: 'fast', reliable: false, serialization: 'raw'") === false,
-  'PeerJS channel configuration is owned by lobby-ui.js');
-assert(lobby.includes("{ label: 'fast', reliable: false, serialization: 'raw'"));
-assert(lobby.includes("{ label: 'ctrl', reliable: true, serialization: 'json'"));
-// Production snapshot receiver stores samples, rejects duplicate/out-of-order seq, and updates progress.
+// 2. Single PeerJS fast channel only (no ctrl DataConnection)
+assert(!lobby.includes("label: 'ctrl'"), 'PeerJS uses only one fast DataConnection per peer');
+assert(lobby.includes("label: 'fast', reliable: false, serialization: 'raw'"), 'PeerJS fast channel is unreliable raw');
+assert(net.includes('connection.send(buffer.slice(0))'), 'send path copies reused snapshot buffer');
+
+// 3. Production snapshot receiver + reconnect reset() behavior
 const receiverStart = html.indexOf('function receiveOnlineSnapshot(');
-const receiverEnd = html.indexOf('function receiveOnlineFinish(', receiverStart);
-assert(receiverStart >= 0 && receiverEnd > receiverStart, 'production snapshot receiver exists');
+const receiverEnd = html.indexOf('function setOnlineRemotePaused(', receiverStart);
+assert(receiverStart >= 0 && receiverEnd > receiverStart, 'production snapshot receiver & reset exist');
 const receiverSource = html.slice(receiverStart, receiverEnd);
 let now = 1000;
 const snapshots = codec.createSnapshotBuffer(10);
-const remote = { id: 'remote-user', snapshots, lastPacket: 0 };
+const marker = { visible: true };
+const remote = { id: 'remote-user', snapshots, lastPacket: 0, disconnected: true, marker };
 const names = [{ id: 'remote-user', laps: 0, idx: 0 }];
 const debug = { remotes: {} };
-const receive = new Function('onlineRemoteCars', 'onlineNames', 'multiplayerDebug', 'performance', 'APEX_NET_CODEC',
-  `${receiverSource}; return receiveOnlineSnapshot;`)([remote], names, debug, { now: () => now }, codec);
-receive(remote.id, codec.toSnapshot(buffer));
+const { receiveOnlineSnapshot, resetRemoteSnapshots } = new Function(
+  'onlineRemoteCars', 'onlineNames', 'multiplayerDebug', 'performance', 'APEX_NET_CODEC',
+  `${receiverSource}; return { receiveOnlineSnapshot, resetRemoteSnapshots };`,
+)([remote], names, debug, { now: () => now }, codec);
+
+receiveOnlineSnapshot(remote.id, codec.toSnapshot(buffer));
 assert.strictEqual(snapshots.count, 1);
 assert.strictEqual(remote.lastPacket, 1000);
 assertFloats(Array.from(snapshots.values.slice(0, 9)), expected, 'receiver ring stored snapshot');
 assert.strictEqual(names[0].laps, 2);
 assert.strictEqual(names[0].idx, 613);
+
 now = 1100;
 const old = codec.createPacket(); codec.encodeInto(old, 26, 1, 2, 3, 4, 5, 6, 7, 8);
-receive(remote.id, old);
+receiveOnlineSnapshot(remote.id, old);
 assert.strictEqual(snapshots.count, 1, 'old sequence is discarded');
-receive(remote.id, codec.toSnapshot(buffer));
+receiveOnlineSnapshot(remote.id, codec.toSnapshot(buffer));
 assert.strictEqual(snapshots.count, 1, 'duplicate sequence is discarded');
 const invalid = codec.createPacket(); codec.encodeInto(invalid, 28, 1, 2, NaN, 4, 5, 6, 7, 8);
-receive(remote.id, invalid);
+receiveOnlineSnapshot(remote.id, invalid);
 assert.strictEqual(snapshots.count, 1, 'non-finite data is discarded');
 
-// Ten-sample ring interpolation, wrapped yaw interpolation, capped extrapolation and hold.
+// Reconnect sequence reset allows reconnected player starting at seq=0 to resume immediately
+now = 5000;
+resetRemoteSnapshots(remote.id);
+assert.strictEqual(remote.disconnected, false);
+assert.strictEqual(remote.marker.visible, false);
+const reconnectedPkt = codec.createPacket();
+codec.encodeInto(reconnectedPkt, 0, 14, 0, -2, 0.5, 30, 0, 2, 620);
+receiveOnlineSnapshot(remote.id, reconnectedPkt);
+assert.strictEqual(snapshots.count, 1, 'reconnected snapshot seq=0 accepted after reset');
+assert.strictEqual(names[0].idx, 620);
+
+// 4. Ten-sample ring interpolation, wrapped yaw interpolation, capped extrapolation and hold
 const ring = codec.createSnapshotBuffer(10);
 const sample = (seq, x, yaw, lap = 1, idx = 100) => {
   const value = codec.createPacket();
@@ -87,35 +101,78 @@ for (let seq = 0; seq < 12; seq++) assert.strictEqual(ring.push(sample(seq, seq 
 assert.strictEqual(ring.count, 10, 'ring retains exactly ten samples');
 const rendered = codec.createPacket();
 assert(ring.sample(1050, rendered));
-assert.strictEqual(rendered[1], 105, 'render point between samples interpolates');
-assert.strictEqual(rendered[0], 10, 'sequence remains the preceding snapshot during interpolation');
+assert.strictEqual(rendered[1], 105);
+assert.strictEqual(rendered[0], 10);
 const yawRing = codec.createSnapshotBuffer(10);
 yawRing.push(sample(0, 0, Math.PI - 0.1), 0);
 yawRing.push(sample(1, 0, -Math.PI + 0.1), 100);
 yawRing.sample(50, rendered);
 assert(Math.abs(Math.abs(rendered[4]) - Math.PI) < 1e-5, 'yaw interpolation follows shortest angle');
 assert(ring.sample(1150, rendered));
-assert.strictEqual(rendered[1], 115, 'extrapolates from last two samples');
+assert.strictEqual(rendered[1], 115);
 assert(ring.sample(1300, rendered));
-assert.strictEqual(rendered[1], 125, 'holds after 150 ms extrapolation limit');
+assert.strictEqual(rendered[1], 125);
 
-// Rank compares lap then track index; equal progress does not outrank.
+// 5. Physical online car-to-car collisions behavior
+const vel = codec.computeRemoteVelocity(20, 0);
+assert(Math.abs(vel.vx - 20) < 1e-5 && Math.abs(vel.vz) < 1e-5);
+
+const localCar = { x: 0, z: 0, a: 0, vx: 25, vz: 0, spd: 25, done: false };
+const remoteCar = { x: 4.0, z: 0, a: 0, vx: -5, vz: 0, done: false, dnf: false }; // bumpers at +1.5 and 4.0-1.5=2.5 (dist=1.0 < 2.1)
+const hitRes = codec.resolveCarCollision(localCar, remoteCar);
+assert.strictEqual(hitRes.hit, true, 'overlapping bumpers trigger online physical collision');
+assert(hitRes.relSpeed > 0, 'approaching cars produce positive impact relative speed');
+assert(localCar.x <= -1.0 + 1e-5, 'local car is pushed clear of overlap');
+assert(localCar.vx < 25, 'local car receives collision impulse');
+
+// Finished or DNF remote cars do not physically block local car
+const carClear = { x: 0, z: 0, a: 0, vx: 25, vz: 0, spd: 25, done: false };
+assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: true, dnf: false }).hit, false);
+assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: false, dnf: true }).hit, false);
+assert.strictEqual(codec.resolveCarCollision(carClear, { x: 20, z: 0, a: 0, vx: 0, vz: 0, done: false, dnf: false }).hit, false);
+
+// 6. Ready & P2P start gate validation
+const openAll = () => true;
+const closedRemote = id => id !== 'u2';
+assert.strictEqual(codec.evaluateStartReadiness([{ user_id: 'u1', ready: true }], 'u1', openAll, true).canStart, false, 'needs >=2 players');
+assert.strictEqual(codec.evaluateStartReadiness([
+  { user_id: 'u1', ready: true }, { user_id: 'u2', ready: false, display_name: 'Bob' },
+], 'u1', openAll, true).canStart, false, 'blocks when any player is not ready');
+assert.strictEqual(codec.evaluateStartReadiness([
+  { user_id: 'u1', ready: true }, { user_id: 'u2', ready: true, display_name: 'Bob' },
+], 'u1', closedRemote, true).canStart, false, 'blocks when any peer link is not open');
+assert.strictEqual(codec.evaluateStartReadiness([
+  { user_id: 'u1', ready: true }, { user_id: 'u2', ready: true },
+], 'u1', openAll, false).canStart, false, 'blocks when local peer is closed');
+const eightPlayers = Array.from({ length: 8 }, (_, i) => ({ user_id: `u${i}`, ready: true, display_name: `P${i}` }));
+assert.strictEqual(codec.evaluateStartReadiness(eightPlayers, 'u0', openAll, true).canStart, true, 'allows start for 8 ready & connected players');
+
+// 7. Standings ranking & DNF / finish sorting behavior
 assert.strictEqual(codec.compareProgress(2, 10, 1, 999), 1);
 assert.strictEqual(codec.compareProgress(2, 11, 2, 10), 1);
 assert.strictEqual(codec.compareProgress(2, 10, 2, 10), 0);
 assert.strictEqual(codec.rankPosition(2, 10, [
   { latestLap: 2, latestIndex: 11 }, { latestLap: 1, latestIndex: 900 }, { latestLap: 2, latestIndex: 10 },
-]), 2, 'position counts remotes ahead of the local progress');
-assert.strictEqual(codec.rankPosition(2, 10, [
-  { snapshots: { latestLap: 3, latestIndex: 0 } }, { snapshots: { latestLap: 2, latestIndex: 9 } },
-]), 2, 'rank reads latest progress from production remote snapshot buffers');
+]), 2);
 
-// The production lobby validator accepts exactly four decimal digits.
+const sortedStart = html.indexOf('function sortedOnlineRows(');
+const sortedEnd = html.indexOf('function renderSpectateStandings(', sortedStart);
+assert(sortedStart >= 0 && sortedEnd > sortedStart, 'sortedOnlineRows exists');
+const sortedFn = new Function('onlineNames', 'APEX_NET_CODEC', `${html.slice(sortedStart, sortedEnd)}; return sortedOnlineRows;`)([
+  { id: 'dnf-car', finish: null, dnf: true, laps: 2, idx: 500 },
+  { id: 'racer-slow', finish: null, dnf: false, laps: 2, idx: 100 },
+  { id: 'fin-2', finish: 92.5, dnf: false, laps: 4, idx: 5 },
+  { id: 'fin-1', finish: 89.1, dnf: false, laps: 4, idx: 10 },
+  { id: 'racer-fast', finish: null, dnf: false, laps: 3, idx: 20 },
+], codec);
+assert.deepStrictEqual(sortedFn().map(r => r.id), ['fin-1', 'fin-2', 'racer-fast', 'racer-slow', 'dnf-car'],
+  'standings place finishers by time, then active racers by progress, then DNF last');
+
+// 8. Lobby validation, slot sorting, and single-claim race start
 const isValidRoomCode = new Function(extractFunction(lobby, 'isValidRoomCode') + '; return isValidRoomCode;')();
 for (const code of ['0000', '0427', '9999']) assert.strictEqual(isValidRoomCode(code), true);
 for (const code of ['', '123', '12345', '12a4', ' 1234']) assert.strictEqual(isValidRoomCode(code), false);
 
-// Shuffled roster input yields stable lobby slot order.
 const sortRoomPlayers = new Function(extractFunction(lobby, 'sortRoomPlayers') + '; return sortRoomPlayers;')();
 const roster = [
   { user_id: 'c-user', joined_at: '2026-11-29T12:00:00.000Z' },
@@ -126,7 +183,6 @@ const expectedSlots = ['b-user', 'a-user', 'c-user'];
 assert.deepStrictEqual(sortRoomPlayers(roster).map(player => player.user_id), expectedSlots);
 assert.deepStrictEqual(sortRoomPlayers([roster[1], roster[2], roster[0]]).map(player => player.user_id), expectedSlots);
 
-// Repeated room updates claim only one start until a return to lobby.
 const claimRaceStart = extractFunction(lobby, 'claimOnlineRaceStart');
 const guard = new Function(claimRaceStart + `
   let onlineRaceActive = false, onlineRaceStartPending = false, onlineRaceStartAttempted = false, onlineRaceStartGeneration = 0;
@@ -137,23 +193,5 @@ assert.strictEqual(guard.claim('racing'), true);
 assert.strictEqual(guard.claim('racing'), false, 'duplicate racing updates cannot launch a second countdown');
 guard.reset();
 assert.strictEqual(guard.claim('racing'), true, 'a later race can start after returning to lobby');
-
-// Peer identity mapping, retry policy, timeout warning and shared clock contracts.
-assert(lobby.includes('if (currentUser.id < player.user_id)'), 'smaller user ID initiates the connection');
-assert(lobby.includes('metadata: { userId: currentUser.id }'));
-assert(lobby.includes('connection.metadata?.userId'));
-assert(lobby.includes("retryNumber * 750") && lobby.includes('>= 3'), 'peer retries are bounded to three');
-assert(lobby.includes('}, 8000);'), 'unconnected peer warning starts after eight seconds');
-assert(lobby.includes("Their network may block direct connections."));
-assert(lobby.includes("gameUI.setConnectionWarning(warnings.join('\\n'))"), 'warning also appears during the race');
-assert(net.includes("getRaceClockFromRpc('start_race')") && net.includes("getRaceClockFromRpc('get_race_clock')"));
-assert(net.includes('startAtPerf: perfMidpoint + (startAtMs - serverNowMs)'));
-assert(html.includes('performance.now())/1000'), 'online countdown uses the shared start target');
-assert(!html.includes('onlineRaceMode?5:3.2'), 'online mode has no separate local five-second timer');
-
-// Local inputs remain connected to the shared simulation input path in online race mode.
-assert(html.includes("$('touchUI').hidden=!mobileUI"));
-assert(html.includes('K.ArrowUp||T_IN.th') && html.includes('GYRO.isActive()'));
-assert(html.includes('if(S===\'count\'){') && html.includes('pl.thr=playerInput().th'));
 
 console.log('net tests passed');

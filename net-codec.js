@@ -71,6 +71,15 @@
       get lastSeq() { return lastSeq; },
       get latestLap() { return latestLap; },
       get latestIndex() { return latestIndex; },
+      reset(resetProgress = false) {
+        count = 0;
+        head = -1;
+        lastSeq = -1;
+        if (resetProgress) {
+          latestLap = 0;
+          latestIndex = 0;
+        }
+      },
       push(snapshot, arrivalTime) {
         if (!snapshot || snapshot.length < SNAPSHOT_SIZE || !Number.isFinite(snapshot[0]) || snapshot[0] <= lastSeq) return false;
         for (let field = 1; field < SNAPSHOT_SIZE; field++) if (!Number.isFinite(snapshot[field])) return false;
@@ -137,5 +146,89 @@
     return position;
   }
 
-  return { SNAPSHOT_SIZE, createPacket, encodeInto, toSnapshot, createSnapshotBuffer, compareProgress, rankPosition };
+  function computeRemoteVelocity(speed, yaw) {
+    const s = Number.isFinite(speed) ? speed : 0;
+    const a = Number.isFinite(yaw) ? yaw : 0;
+    return { vx: Math.cos(a) * s, vz: Math.sin(a) * s };
+  }
+
+  function resolveCarCollision(localCar, remoteCar) {
+    if (!localCar || !remoteCar || localCar.done || remoteCar.done || remoteCar.dnf) {
+      return { hit: false, relSpeed: 0 };
+    }
+    const dxCenter = localCar.x - remoteCar.x;
+    const dzCenter = localCar.z - remoteCar.z;
+    if (dxCenter * dxCenter + dzCenter * dzCenter > 49) {
+      return { hit: false, relSpeed: 0 };
+    }
+    let best = null;
+    const cosA = Math.cos(localCar.a);
+    const sinA = Math.sin(localCar.a);
+    const cosB = Math.cos(remoteCar.a);
+    const sinB = Math.sin(remoteCar.a);
+    const offsets = [-1.5, 0, 1.5];
+    for (let ui = 0; ui < 3; ui++) {
+      const u = offsets[ui];
+      const ax = localCar.x + cosA * u;
+      const az = localCar.z + sinA * u;
+      for (let wi = 0; wi < 3; wi++) {
+        const w = offsets[wi];
+        const dx = (remoteCar.x + cosB * w) - ax;
+        const dz = (remoteCar.z + sinB * w) - az;
+        const d = Math.hypot(dx, dz);
+        if (d < 2.1 && d > 0.05 && (!best || d < best.d)) {
+          best = { d, nx: dx / d, nz: dz / d };
+        }
+      }
+    }
+    if (!best) return { hit: false, relSpeed: 0 };
+
+    const push = 2.1 - best.d;
+    localCar.x -= best.nx * push;
+    localCar.z -= best.nz * push;
+
+    const rvx = Number.isFinite(remoteCar.vx) ? remoteCar.vx : 0;
+    const rvz = Number.isFinite(remoteCar.vz) ? remoteCar.vz : 0;
+    const rv = (rvx - localCar.vx) * best.nx + (rvz - localCar.vz) * best.nz;
+    if (rv < 0) {
+      const impulse = -rv * 0.62;
+      localCar.vx -= impulse * best.nx;
+      localCar.vz -= impulse * best.nz;
+      localCar.spd = Math.hypot(localCar.vx, localCar.vz);
+      return { hit: true, relSpeed: -rv };
+    }
+    return { hit: true, relSpeed: 0 };
+  }
+
+  function evaluateStartReadiness(players, localUserId, isPeerOpen, localPeerOpen = true) {
+    if (!Array.isArray(players) || players.length < 2) {
+      return { canStart: false, reason: 'At least 2 players are required to start.' };
+    }
+    if (!localPeerOpen) {
+      return { canStart: false, reason: 'Connecting your peer link…' };
+    }
+    for (let i = 0; i < players.length; i++) {
+      const player = players[i];
+      if (!player.ready) {
+        return { canStart: false, reason: 'Waiting for all players to ready up.' };
+      }
+      if (player.user_id !== localUserId && !isPeerOpen(player.user_id)) {
+        return { canStart: false, reason: `Waiting for P2P connection to ${player.display_name || 'Racer'}.` };
+      }
+    }
+    return { canStart: true, reason: '' };
+  }
+
+  return {
+    SNAPSHOT_SIZE,
+    createPacket,
+    encodeInto,
+    toSnapshot,
+    createSnapshotBuffer,
+    compareProgress,
+    rankPosition,
+    computeRemoteVelocity,
+    resolveCarCollision,
+    evaluateStartReadiness,
+  };
 });
