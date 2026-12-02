@@ -31,6 +31,7 @@ const pngSize = file => {
   return [data.readUInt32BE(16), data.readUInt32BE(20)];
 };
 assert.deepStrictEqual(pngSize(ogImagePath), [1200, 630], 'OG image dimensions do not match metadata');
+assert(fs.statSync(ogImagePath).size < 300 * 1024, 'OG image exceeds 300 KB WhatsApp link-preview limit');
 assert.strictEqual(html.match(/<meta property="og:image:width" content="(\d+)"/)?.[1], '1200');
 assert.strictEqual(html.match(/<meta property="og:image:height" content="(\d+)"/)?.[1], '630');
 
