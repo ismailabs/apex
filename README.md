@@ -1,8 +1,10 @@
 # Apex GP
 
-**Apex GP is a 3D open-wheel racing game that runs directly in your web browser.** Pick a car, choose a circuit, line up on the grid and race against AI drivers—or compete with other players online. It is built as a lightweight web game using Three.js and plain HTML, CSS and JavaScript.
+**Apex GP is a 3D open-wheel racing game that runs directly in your web browser.** Pick a car, choose a circuit, line up on the grid and race against AI drivers—or compete with other players online.
 
-**[Play Apex GP](https://apex.ismailstudio.my/)** · **[View the source code](https://github.com/ismailabs/apex)**
+![Apex GP](og-image.png)
+
+**[Play Apex GP](https://apex.ismailstudio.my/)**
 
 No launcher or desktop installation is required. Open the game link on a desktop, tablet or supported mobile browser and start racing.
 
