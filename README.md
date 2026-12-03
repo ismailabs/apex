@@ -1,69 +1,121 @@
 # Apex GP
 
-A browser-based 3D arcade racing game built with vanilla HTML, CSS, and JavaScript. Choose from 8 cars and 12 circuits, race 3 laps against 7 AI rivals, or join online rooms of up to 8 players.
+**Apex GP is a 3D open-wheel racing game that runs directly in your web browser.** Pick a car, choose a circuit, line up on the grid and race against AI drivers—or compete with other players online. It is built as a lightweight web game using Three.js and plain HTML, CSS and JavaScript.
 
-**Live game:** https://apex.ismailstudio.my/
+**[Play Apex GP](https://apex.ismailstudio.my/)** · **[View the source code](https://github.com/ismailabs/apex)**
 
-## Runtime architecture
+No launcher or desktop installation is required. Open the game link on a desktop, tablet or supported mobile browser and start racing.
 
-| File | Responsibility |
+## The game
+
+Apex GP brings the feel of open-wheel circuit racing into an accessible browser experience. It combines real-time 3D rendering, a custom driving and vehicle simulation, AI opponents, multiple circuits and several ways to play.
+
+### What you can do
+
+- **Choose your car** — select from 8 playable cars, each with its own visual design.
+- **Race on 12 circuits** — compete on a mix of original environments and circuits inspired by real racing venues, including Sepang, Monaco, Spa and Silverstone.
+- **Race against AI** — take on computer-controlled opponents with multiple difficulty settings.
+- **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
+- **Play locally** — use split-screen multiplayer on a shared device.
+- **Adapt to the conditions** — experience changing weather and track conditions.
+- **Choose how you control the car** — use a keyboard, gamepad, touch controls or mobile gyroscope steering.
+- **Race with sound and race information** — follow the on-screen racing HUD, minimap and audio feedback while driving.
+
+## Controls
+
+Apex GP supports different input methods so you can play on desktop and mobile.
+
+| Input | How it works |
 | --- | --- |
-| **index.html** | Main runtime and source of truth: UI, Three.js scene/rendering, active car models and registry, physics, AI, collisions, race state, HUD, audio, keyboard/touch/gyro/gamepad input, and main loop. |
-| **maps.js** | APEX_MAPS: circuit definitions, track-data generation, environment builders, weather, and map outlines. |
-| **net-codec.js** | APEX_NET_CODEC: multiplayer snapshot encoding/validation, interpolation, and race-position ranking. Browser and Node compatible. |
-| **net.js** | Supabase auth, room RPCs/state, Realtime subscriptions, shared race clock, and PeerJS send bridge. |
-| **lobby-ui.js** | Google sign-in, room/lobby UI, leader flow, peer connection lifecycle, and multiplayer event handling. |
-| **supabase/migrations/** | Database schema, RLS policies, multiplayer RPCs, Realtime setup, and shared race-clock changes. Apply in filename order. |
-| **sw.js**, **manifest.webmanifest**, **icons/** | PWA install metadata, offline/static-resource caching, and app icons. |
-| **tests/** | Node.js regression tests and a browser PeerJS loopback test page. |
-| **tools/** | Car-model extraction, geometry/render utilities, and development assets. |
+| Keyboard | Steer, accelerate and brake using the on-screen key guide in the game |
+| Gamepad | Use analogue steering and triggers where supported |
+| Touch | Use the on-screen mobile driving controls |
+| Gyroscope | Tilt a compatible phone to steer |
+| Split-screen | Multiple local players can share a device with supported controls |
 
-**Load order:** index.html loads Three.js r128, Supabase JS v2, PeerJS 1.5.5, maps.js, and net-codec.js before its main inline game script. It loads net.js and lobby-ui.js as ES modules at the end. There is no frontend framework, bundler, package manifest, or dependency-install step.
+The exact key bindings and available control settings are shown in the game.
 
-## Critical contracts
+## Technology
 
-- Physics runs at a fixed **120 Hz** inside the animation-frame loop. Keep simulation behaviour independent of display refresh rate.
-- index.html exposes **window.APEX_MULTIPLAYER**. lobby-ui.js uses it to select cars/maps, start online races, and deliver remote race events. Preserve this bridge or update both sides.
-- net.js exposes **window.APEX_MULTIPLAYER_NET** for peer links, snapshots, pause/finish messages, and race-end handling.
-- Fast PeerJS snapshots are **9 Float32 values**: [sequence, x, y, z, yaw, speed, steer, laps, trackIndex]. Sequence numbers must increase and every value must be finite. Change the codec, sender, receiver, and tests together.
-- Supabase owns identity, room/player state, leader/map selection, and the shared race clock. PeerJS/WebRTC carries live player data through an unreliable raw **fast** channel and a reliable JSON **ctrl** channel.
-- Track IDs, car IDs, RPC names, database columns, and browser globals are integration contracts. Check every consumer before changing them.
-- The active car builders and 8-car registry are embedded in index.html. **hypercars.js is an older standalone 3-car extract and is not loaded by the current runtime.**
+Apex GP is built with web technologies:
 
-## Run locally
+- **Three.js** for real-time 3D graphics and rendering.
+- **HTML, CSS and vanilla JavaScript** for the game interface and application logic.
+- **Custom JavaScript systems** for vehicle handling, race simulation, AI drivers, circuits, collisions, audio and input.
+- **Supabase** for online identity, rooms, player state and realtime coordination.
+- **PeerJS / WebRTC** for live peer-to-peer multiplayer data.
+- **Progressive Web App (PWA)** features for install metadata and caching of supported static resources.
 
-~~~bash
+There is no React, Vue or other frontend framework, and no frontend build step is required to run the current game from source.
+
+## Project structure
+
+The game is intentionally kept straightforward to run and explore. The main game runtime lives in `index.html`, with supporting systems split into separate files.
+
+| File or folder | What it does |
+| --- | --- |
+| `index.html` | Main game: interface, Three.js scene, car models, physics, AI, collisions, race state, HUD, audio, controls and game loop |
+| `maps.js` | Circuit definitions, track-data generation, environments, weather and map outlines |
+| `net.js` | Supabase integration, online room state, shared race clock and peer networking bridge |
+| `net-codec.js` | Multiplayer snapshot encoding, validation, interpolation and race-position ranking |
+| `lobby-ui.js` | Sign-in, online lobby, room flow and peer-connection lifecycle |
+| `supabase/migrations/` | Database schema, security policies and multiplayer database functions |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA metadata, service worker, caching and app icons |
+| `tests/` | Node.js regression tests and browser-based multiplayer test page |
+| `tools/` | Development utilities and geometry / car-model tooling |
+
+## Run it locally
+
+You can run the project with a simple local HTTP server.
+
+```bash
 git clone https://github.com/ismailabs/apex.git
 cd apex
 python -m http.server 8000
-~~~
+```
 
-Open http://localhost:8000. Use HTTP rather than opening index.html directly: ES modules and service workers require an HTTP(S) origin. Internet access is needed for CDN libraries and fonts. Production must use HTTPS.
+Then open [http://localhost:8000](http://localhost:8000).
+
+Use an HTTP server rather than opening `index.html` directly. ES modules and service workers require an HTTP(S) origin. The game loads some libraries and fonts from CDNs, so an internet connection is needed for those resources. Production deployments should use HTTPS.
 
 ## Tests and diagnostics
 
-Run from the repository root:
+Run the regression tests from the repository root:
 
-~~~bash
+```bash
 node tests/gamepad.test.js
 node tests/gyro.test.js
 node tests/maps.test.js
 node tests/meta-pwa.test.js
 node tests/net.test.js
-~~~
+```
 
-Open tests/peer-loopback.html through the local server for the browser-based PeerJS loopback check. Add/update focused tests when changing simulation math, maps, controls, networking, or PWA behaviour.
+For the browser-based PeerJS loopback check, serve the project locally and open `tests/peer-loopback.html`.
 
-Append **?debug=1** to the game URL to show multiplayer diagnostics: Realtime status, peer/ICE state, packet rates, remote snapshots, and FPS. Check the browser console for [net], [peer], [conn], and [snap] logs.
+Append `?debug=1` to the game URL to display multiplayer diagnostics, including connection state, packet rates, remote snapshots and FPS. Browser-console messages are also available for network troubleshooting.
 
-**Known stale assets — verify before relying on them:**
-- tests/maps.test.js still asserts the original 8 map IDs; the current runtime has 12 circuits.
-- tools/extract.js searches for the old 3-car registry return marker; the current index.html registry has changed. Fix the extractor before using tools/check.sh.
+**Known maintenance note:** `tests/maps.test.js` still contains assertions for the original 8 circuit IDs, while the current game defines 12 circuits. Update that test before treating its result as a reliable check of the current circuit list. The older `hypercars.js` file is not used by the current runtime; the active 8-car registry and builders are in `index.html`.
 
-## Working rules for AI agents
+## Multiplayer and compatibility notes
 
-1. Read the relevant implementation and its callers before editing; this README is a map, not a substitute for source inspection.
-2. Make the smallest coherent change. Preserve IDs, packet fields, global APIs, Supabase RPC/schema contracts, and mobile input behaviour unless the task explicitly changes them.
-3. For backend changes, add an ordered migration and check its policies and RPC callers. Never commit service-role keys or other secrets.
-4. Verify with relevant tests and a browser run. Report stale tests or checks that could not be run; do not claim unverified behaviour works.
-5. Update this README when architecture, commands, dependencies, or integration contracts change.
+Some parts of the game communicate through shared interfaces, so changes need to be coordinated:
+
+- `index.html` exposes `window.APEX_MULTIPLAYER`, which the lobby uses to select cars and maps, start races and deliver remote race events.
+- `net.js` exposes `window.APEX_MULTIPLAYER_NET` for peer links, snapshots and race-control messages.
+- Fast PeerJS snapshots use a **9-value Float32 packet**: sequence, position (x/y/z), yaw, speed, steering, laps and track index. Keep the encoder, decoder, sender, receiver and tests in sync if this format changes.
+- Supabase manages identity, room/player state, leader and map selection, and the shared race clock. PeerJS/WebRTC carries live race data.
+- Circuit IDs, car IDs, database RPC names, columns and browser globals are integration contracts. Check all their callers before changing them.
+
+## Contributing
+
+Apex GP is an actively developed project. When making changes:
+
+1. Read the relevant implementation and its callers before editing.
+2. Keep changes focused and preserve existing interfaces unless the change intentionally updates them.
+3. For database changes, add an ordered migration and review its security policies and RPC callers.
+4. Run the relevant tests and verify the game in a browser. Be clear about anything that could not be tested.
+5. Update this README when game features, architecture, setup steps or integration contracts change.
+
+---
+
+Apex GP is an independent project.
