@@ -805,11 +805,12 @@ function chassis(L, o) {
     b(.36, .1, .36, seatM, o.seatX, .44, s * .3);
     b(.08, .44, .36, seatM, o.seatX - .2, .68, s * .3).rotation.z = -.25;
   }
-  b(.04, .2, .24, D, o.seatX + .55, .8, -.3).rotation.z = .5;
+  const oldWheel = b(.04, .2, .24, D, o.seatX + .55, .8, -.3); oldWheel.rotation.z = .5;
+  const cockpitHide = [oldWheel];
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 10), helmMat); helmet.position.set(o.seatX - .06, .96, -.3); body.add(helmet);
   const visor = new THREE.Mesh(new THREE.SphereGeometry(.134, 14, 8, -.9 + Math.PI, 1.8, 1.15, .5), visorMat); visor.position.copy(helmet.position); body.add(visor);
   const mirror = (x, y, mat) => { for (const s of [-1, 1]) { strut([x, y - .06, s * .82], [x + .03, y, s * .98], .018, D, body); b(.09, .06, .15, mat || M, x + .03, y, s * 1.02); } };
-  return { g, body, M, D, A, G, add, b, wheels, pivots, helmet, visor, mirror };
+  return { g, body, M, D, A, G, add, b, wheels, pivots, helmet, visor, mirror, cockpitHide };
 }
 
 /* ---------- small helpers for details ---------- */
@@ -826,7 +827,7 @@ function finish(c, tcam, extra) {
   extra(rain, run);
   const out = {
     group: c.g, body: c.body, wheels: c.wheels, pivots: c.pivots, helmet: c.helmet, visor: c.visor, rain,
-    tcam,
+    tcam, cockpitHide: c.cockpitHide || [],
     setLivery: l => { c.M.color.set(l.m); c.D.color.set(l.d); c.A.color.set(l.a); }
   };
   scene.add(c.g);
@@ -868,10 +869,10 @@ function laferrari(L) {
   body.add(cabinGlass(rY, rW, gBase, -1.42, 1.06, G));
   // black roof cap (raised slightly above glass to avoid z-fighting)
   const roofCap = makeBodyProfile([[-.62, 1.095], [-.25, 1.125], [.10, 1.115], [.34, 1.05]], [[-.62, 1.04], [-.25, 1.07], [.10, 1.06], [.34, 1.01]], [[-.62, .33], [-.25, .37], [.10, .37], [.34, .34]]);
-  body.add(roofCap.build(D, -.62, .34, .14, (x, w) => w * .84));
+  const roofMesh = roofCap.build(D, -.62, .34, .14, (x, w) => w * .84); body.add(roofMesh); c.cockpitHide.push(roofMesh);
   // red A-pillars, swept side intakes, flush headlamps
   for (const s of [-1, 1]) {
-    strut([1.02, .70, s * .42], [.34, 1.04, s * .35], .024, M, body);
+    c.cockpitHide.push(strut([1.02, .70, s * .42], [.34, 1.04, s * .35], .024, M, body));
     const intake = makeBodyProfile([[-1.12, .62], [-.82, .60], [-.50, .54]], [[-1.12, .34], [-.82, .35], [-.50, .38]], [[-1.12, .02], [-.82, .03], [-.50, .02]]);
     const im = intake.build(D, -1.12, -.50, .15, (x, w) => w);
     im.position.z = s * (bp.halfWidth(-.82) - .005); body.add(im);
@@ -919,10 +920,10 @@ function chiron(L) {
   const gBase = [[-1.50, .80], [-.50, .76], [.40, .74], [1.06, .74]];
   body.add(cabinGlass(rY, rW, gBase, -1.50, 1.06, G));
   const roofCap = makeBodyProfile([[-.82, 1.12], [-.35, 1.205], [.10, 1.215], [.40, 1.14]], [[-.82, 1.06], [-.35, 1.15], [.10, 1.16], [.40, 1.09]], [[-.82, .38], [-.35, .44], [.10, .44], [.40, .40]]);
-  body.add(roofCap.build(D, -.82, .40, .15, (x, w) => w * .84));
+  const roofMesh = roofCap.build(D, -.82, .40, .15, (x, w) => w * .84); body.add(roofMesh); c.cockpitHide.push(roofMesh);
   // flat inset silver C-line crescent + 4-LED headlamps
   for (const s of [-1, 1]) {
-    strut([1.02, .78, s * .44], [.38, 1.14, s * .40], .024, D, body);
+    c.cockpitHide.push(strut([1.02, .78, s * .44], [.38, 1.14, s * .40], .024, D, body));
     b(.38, .30, .016, D, -.14, .56, s * (bp.halfWidth(-.14) - .006));
     for (let k = 0; k < 12; k++) {
       const am = Math.PI * (.54 + (k + .5) / 12 * .92);
@@ -996,11 +997,11 @@ function jesko(L) {
   const gBase = [[-1.30, .78], [-.50, .74], [.35, .72], [1.08, .72]];
   body.add(cabinGlass(rY, rW, gBase, -1.30, 1.08, G));
   const roofCap = makeBodyProfile([[-.75, 1.09], [-.35, 1.195], [.05, 1.215], [.35, 1.14]], [[-.75, 1.04], [-.35, 1.14], [.05, 1.16], [.35, 1.09]], [[-.75, .30], [-.35, .38], [.05, .39], [.35, .35]]);
-  body.add(roofCap.build(M, -.75, .35, .14, (x, w) => w * .84));
-  b(.42, .016, .42, D, -.12, 1.212, 0);
+  const roofMesh = roofCap.build(M, -.75, .35, .14, (x, w) => w * .84); body.add(roofMesh); c.cockpitHide.push(roofMesh);
+  c.cockpitHide.push(b(.42, .016, .42, D, -.12, 1.212, 0));
   // side intake recess + flush headlamps
   for (const s of [-1, 1]) {
-    strut([1.04, .74, s * .40], [.35, 1.12, s * .34], .022, M, body);
+    c.cockpitHide.push(strut([1.04, .74, s * .40], [.35, 1.12, s * .34], .022, M, body));
     const intake = makeBodyProfile([[-1.08, .62], [-.76, .60], [-.46, .54]], [[-1.08, .32], [-.76, .34], [-.46, .38]], [[-1.08, .02], [-.76, .03], [-.46, .02]]);
     const im = intake.build(D, -1.08, -.46, .15, (x, w) => w);
     im.position.z = s * (bp.halfWidth(-.76) - .005); body.add(im);
@@ -1076,9 +1077,11 @@ function topPatch(c, bp, rows, mat, mirror, lift) {
   for (const s of mirror ? [-1, 1] : [1]) strip(rows, mat, c.body, (x, z) => [x, surfY(bp, x, z) + (lift || .013), s * z]);
 }
 function line(c, pts, r, mat, both) { // polyline tube; both=true mirrors across z
+  const out = [];
   for (const s of both ? [-1, 1] : [1]) for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i]; strut([a[0], a[1], s * a[2]], [b[0], b[1], s * b[2]], r, mat, c.body);
+    const a = pts[i - 1], b = pts[i]; out.push(strut([a[0], a[1], s * a[2]], [b[0], b[1], s * b[2]], r, mat, c.body));
   }
+  return out;
 }
 const ink = PH(0x07090d, { shininess: 25 });
 const lamp = BA(0xeaf4ff);
@@ -1092,17 +1095,20 @@ function canopy(c, roof, widths, base, roofMat, rx0, rx1) {
   const x0 = roof[0][0], x1 = roof[roof.length - 1][0];
   c.body.add(cabinGlass(roof, widths, base, x0, x1, c.G));
   const xs = profileSamples(rx0, rx1, .1);
-  c.body.add(loft8(xs.map(x => {
+  const rm = loft8(xs.map(x => {
     const y = evalProfile(roof, x), w = evalProfile(widths, x) * .75;
     return [x, w, y - .035, y + .012, w * .94, .8];
-  }), roofMat));
+  }), roofMat);
+  c.body.add(rm);
+  if (c.cockpitHide) c.cockpitHide.push(rm);
 }
 /* A pillar, B pillar and window-line trim along the canopy edge */
 function pillars(c, roof, widths, base, front, bx, mat) {
   const edge = x => [x, evalProfile(roof, x) - .012, evalProfile(widths, x) * .74];
   const x1 = roof[roof.length - 1][0];
-  line(c, [[x1, evalProfile(base, x1) + .03, evalProfile(widths, x1) * .93], edge((x1 + front) / 2), edge(front)], .022, mat, true);
-  line(c, [edge(bx), [bx - .1, evalProfile(base, bx) + .02, evalProfile(widths, bx) * 1.0]], .02, mat, true);
+  const p1 = line(c, [[x1, evalProfile(base, x1) + .03, evalProfile(widths, x1) * .93], edge((x1 + front) / 2), edge(front)], .022, mat, true);
+  const p2 = line(c, [edge(bx), [bx - .1, evalProfile(base, bx) + .02, evalProfile(widths, bx) * 1.0]], .02, mat, true);
+  if (c.cockpitHide) c.cockpitHide.push(...p1, ...p2);
 }
 
 /* ======================================================================
@@ -1248,7 +1254,7 @@ function gt3rs(L) {
   const base = [[-1.72, .84], [-1.0, .78], [.98, .73]];
   canopy(c, roof, wid, base, M, -.95, .34);
   pillars(c, roof, wid, base, .32, -.45, M);
-  for (const s of [-1, 1]) line(c, [[-.9, 1.168, .14 * s], [-.35, 1.255, .15 * s], [.3, 1.235, .15 * s]], .016, D);
+  for (const s of [-1, 1]) c.cockpitHide.push(...line(c, [[-.9, 1.168, .14 * s], [-.35, 1.255, .15 * s], [.3, 1.235, .15 * s]], .016, D));
   // rear screen louvres
   for (let i = 0; i < 4; i++) { const x = -1.62 + i * .13; b(.05, .018, .52 + i * .03, D, x, evalProfile(roof, x) + .008, 0).rotation.z = .3; }
   // side intakes, mirrors, skirt, red side stripe
@@ -1403,7 +1409,7 @@ function valkyrie(L) {
   const base = [[-1.15, .76], [-.3, .68], [.6, .62], [1.18, .55]];
   canopy(c, roof, wid, base, M, -.62, -.05);
   pillars(c, roof, wid, base, -.05, -.55, M);
-  line(c, [[-.05, 1.12, 0], [.62, .965, 0]], .014, D);
+  c.cockpitHide.push(...line(c, [[-.05, 1.12, 0], [.62, .965, 0]], .014, D));
   // roof snorkel and spine fin
   b(.34, .075, .17, ink, -.32, 1.14, 0);
   strip([[-2.28, .60, .74], [-1.7, .74, 1.02], [-1.05, .80, 1.14], [-.45, 1.06, 1.17]], M, body, (x, y) => [x, y, 0]);
@@ -1471,7 +1477,7 @@ function m720s(L) {
   const base = [[-1.62, .83], [-.6, .72], [1.10, .67]];
   canopy(c, roof, wid, base, D, -.72, .20);
   pillars(c, roof, wid, base, .18, -.62, D);
-  for (const s of [-1, 1]) line(c, [[1.08, .72, s * .50], [.38, 1.068, s * .39], [-.05, 1.168, s * .39], [-.55, 1.138, s * .38], [-1.58, .90, s * .23]], .016, A);
+  for (const s of [-1, 1]) c.cockpitHide.push(...line(c, [[1.08, .72, s * .50], [.38, 1.068, s * .39], [-.05, 1.168, s * .39], [-.55, 1.138, s * .38], [-1.58, .90, s * .23]], .016, A));
   c.mirror(.76, .84);
   // engine window and deck vents
   topPatch(c, bp, [[-2.0, 0, .20], [-1.62, 0, .30]], ink, true);
@@ -1489,7 +1495,7 @@ function m720s(L) {
 
 /* ---------- draw-call reducer: bake static meshes into one per material ---------- */
 function mergeCar(car) {
-  const skip = new Set([car.helmet, car.visor]);
+  const skip = new Set([car.helmet, car.visor, ...(car.cockpitHide || [])]);
   const bake = root => {
     root.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), sets = new Map(), old = [];
@@ -1533,7 +1539,10 @@ return { DEFS: [...DEFS, ...NEWCARS], mergeCar };
 })();
 
 const LINEUP=['mp44','laferrari','chiron','jesko','gt3rs','svj','valkyrie','m720s'];
-const CARS=LINEUP.map(id=>{const d=HC.DEFS.find(q=>q.id===id);return{id,name:d.name,liv:d.liv,ui:d.ui,build:()=>HC.mergeCar(d.build(d.liv))}});
+const CARS=LINEUP.map(id=>{const d=HC.DEFS.find(q=>q.id===id);return{id,name:d.name,liv:d.liv,ui:d.ui,
+ build:()=>{const m=HC.mergeCar(d.build(d.liv));m.carId=id;m.glass=[];
+  m.body.traverse(o=>{if(o.isMesh&&o.material&&o.material.transparent&&o.material.opacity<.9&&o.material.side===THREE.DoubleSide)m.glass.push(o)});
+  return m}}});
 
 /* ---------- livery previews rendered from the real 3D model ---------- */
 let selected=0;
@@ -2299,10 +2308,74 @@ function resetCameras(){
 }
 function setCamFor(pIdx,m){camStates[pIdx].mode=m;camStates[pIdx].snap=true;if(pIdx===0){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m];saveCamPrefs()}}
 function setCam(m){setCamFor(0,m);if(splitRace)setCamFor(1,m)}
+function wantsLookBack(pIdx){
+ if(S!=='race'&&S!=='count')return false;
+ if(splitRace){
+  const dev=playerDevices[pIdx]||'kbd';
+  if(dev.startsWith('gp:')){const g=GAMEPAD.getPadState(parseInt(dev.slice(3),10));if(g.connected&&g.buttons.look)return true}
+  return pIdx===0?!!K.KeyB:!!K.Comma;
+ }
+ return !!(K.KeyB||T_IN.look||GAMEPAD.state.buttons.look);
+}
+const COCKPIT_PROFILES={
+ mp44:     {style:'halo', eye:[.05,.08,0]},
+ laferrari:{style:'cabin',eye:[.06,.08,0]},
+ chiron:   {style:'cabin',eye:[.06,.14,0]},
+ jesko:    {style:'cabin',eye:[.06,.08,0]},
+ gt3rs:    {style:'cabin',eye:[.06,.10,0]},
+ svj:      {style:'cabin',eye:[.06,.07,0]},
+ valkyrie: {style:'cabin',eye:[.06,.07,0]},
+ m720s:    {style:'cabin',eye:[.06,.08,0]}
+};
+const _eye=new V3();
+function cockpitEye(m,out=_eye){
+ const p=COCKPIT_PROFILES[m.carId]||{eye:[.05,.07,0]},h=m.helmet.position;
+ return out.set(h.x+p.eye[0],h.y+p.eye[1],h.z+p.eye[2]);
+}
+function buildCockpitRig(m){
+ const prof=COCKPIT_PROFILES[m.carId]||{style:'cabin'};
+ const e=cockpitEye(m,new V3());
+ const root=new THREE.Group();root.name='cockpitRig';root.visible=false;
+ const matte=new THREE.MeshPhongMaterial({color:0x0e0f12,shininess:25,specular:0x222222});
+ const carbon=new THREE.MeshPhongMaterial({color:0x17181c,shininess:60,specular:0x444444});
+ const bar=(a,b,r,mat)=>{
+  const A=new V3(...a),B=new V3(...b),d=B.clone().sub(A),len=d.length();
+  const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),mat);
+  o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize());root.add(o);return o};
+ const tube=(pts,r,mat)=>{const c=new THREE.CatmullRomCurve3(pts.map(p=>new V3(...p)));
+  const o=new THREE.Mesh(new THREE.TubeGeometry(c,18,r,8,false),mat);root.add(o);return o};
+ if(prof.style==='halo'||FORCE_HALO_ALL){
+  for(const s of[-1,1])tube([[e.x+.12,e.y-.26,e.z+s*.30],[e.x+.50,e.y+.00,e.z+s*.25],[e.x+.95,e.y+.04,e.z+s*.11],[e.x+1.30,e.y-.12,e.z]],.022,carbon);
+  bar([e.x+1.30,e.y-.12,e.z],[e.x+1.42,e.y-.42,e.z],.026,carbon);
+  bar([e.x+.12,e.y-.26,e.z-.30],[e.x+.12,e.y-.26,e.z+.30],.02,carbon);
+ }else{
+  for(const s of[-1,1]){bar([e.x+.68,e.y-.32,s*.72],[e.x+.16,e.y+.32,s*.62],.02,matte)}
+  bar([e.x+.16,e.y+.32,-.62],[e.x+.16,e.y+.32,.62],.018,matte);
+ }
+ const dash=new THREE.Mesh(new THREE.BoxGeometry(.30,.04,prof.style==='halo'?.55:1.10),matte);
+ dash.position.set(e.x+.76,e.y-.34,0);dash.rotation.z=-.12;root.add(dash);
+ const bin=new THREE.Mesh(new THREE.BoxGeometry(.06,.065,.24),carbon);bin.position.set(e.x+.70,e.y-.26,e.z);root.add(bin);
+ const wheelPivot=new THREE.Group();wheelPivot.position.set(e.x+.55,e.y-.23,e.z);
+ wheelPivot.rotation.z=.42;
+ const wheelSpin=new THREE.Group();wheelPivot.add(wheelSpin);
+ const R=.14;
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(R,.018,10,32),matte);rim.rotation.y=Math.PI/2;wheelSpin.add(rim);
+ for(const a of[Math.PI/2,Math.PI*1.5]){const sp=new THREE.Mesh(new THREE.BoxGeometry(.015,R*1.7,.03),carbon);sp.rotation.x=a;wheelSpin.add(sp)}
+ const hub=new THREE.Mesh(new THREE.BoxGeometry(.03,.09,.14),carbon);wheelSpin.add(hub);
+ const mark=new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.018),new THREE.MeshBasicMaterial({color:0xff2a1a}));mark.position.set(0,R,0);wheelSpin.add(mark);
+ root.add(wheelPivot);
+ m.body.add(root);
+ return{root,wheelSpin};
+}
+function ensureCockpit(c){if(c&&c.m&&!c.m.cockpit)c.m.cockpit=buildCockpitRig(c.m)}
 function updateCameraFor(dt,cam,c,cs){
- if(!c)return;
+ if(!c||!c.m)return;
  const aspect=cam.aspect,sp=Math.min(1,c.spd/VMAX),gy=carY(c);
  cs.y=cs.snap?gy:cs.y+(gy-cs.y)*damp(7,dt);
+ const racing=S==='race'||S==='count';
+ const pIdx=cs===camStates[1]?1:0;
+ cs.look+=((racing&&wantsLookBack(pIdx)?1:0)-cs.look)*damp(9,dt);
+ const lookA=lookAngle(cs.look);
  let fov;
  if(S==='menu'||S==='end'){
   // slow orbit around the player's car; offset so the car sits clear of the panel on wide screens
@@ -2310,27 +2383,52 @@ function updateCameraFor(dt,cam,c,cs){
   camPos.set(c.x+Math.cos(a)*r,gy+2.7,c.z+Math.sin(a)*r);camLook.set(c.x,gy+.65,c.z);
   if(aspect>1.15){tmp.subVectors(camLook,camPos).normalize().cross(UP);camLook.addScaledVector(tmp,-2.7*Math.min(1.5,aspect/1.6))}
   cam.position.copy(camPos);cam.lookAt(camLook);fov=46;cs.fov=fov;cs.snap=true}
- else if(cs.mode===0){
+ else if(cs.mode===CAM_CHASE){
   // follow a blend of the nose direction and the travel direction, so drifts read clearly
   let want=c.a;if(c.spd>8&&c.vf>0)want=c.a+dA(Math.atan2(c.vz,c.vx),c.a)*.55;
   if(cs.snap)cs.yaw=want;else cs.yaw+=dA(want,cs.yaw)*damp(6.5,dt);
-  const dist=7.9+sp*1.1,h=cs.y+2.85-sp*.25;
-  cam.position.set(c.x-Math.cos(cs.yaw)*dist,h,c.z-Math.sin(cs.yaw)*dist);
-  camLook.set(c.x+Math.cos(cs.yaw)*5,cs.y+.85,c.z+Math.sin(cs.yaw)*5);
+  const dist=7.9+sp*1.1,h=cs.y+2.85-sp*.25,yw=cs.yaw+lookA;
+  cam.position.set(c.x-Math.cos(yw)*dist,h,c.z-Math.sin(yw)*dist);
+  camLook.set(c.x+Math.cos(yw)*5,cs.y+.85,c.z+Math.sin(yw)*5);
   cam.lookAt(camLook);fov=60+sp*sp*24}
+ else if(cs.mode===CAM_COCKPIT){
+  ensureCockpit(c);
+  const m=c.m,g=m.group;g.updateMatrixWorld(true);
+  const eye=cockpitEye(m,_eye),hs=cs.head;
+  hs.x+=(clamp(-(c.pitch||0)*3,-.04,.04)-hs.x)*damp(6,dt);
+  hs.z+=(clamp((c.st||0)*sp*.06,-.05,.05)-hs.z)*damp(5,dt);
+  const ex=eye.x+hs.x,ey=eye.y,ez=eye.z+hs.z;
+  cam.position.copy(m.body.localToWorld(tmp.set(ex,ey,ez)));
+  cam.lookAt(m.body.localToWorld(tmp.set(ex+Math.cos(lookA)*20,ey-.3,ez+Math.sin(lookA)*20)));
+  fov=COCKPIT_FOV+sp*sp*12}
  else{
   const g=c.m.group;g.updateMatrixWorld(true);
-  const tc=c.m.tcam||[-.86,1.58,0];cam.position.copy(g.localToWorld(tmp.set(tc[0],tc[1],tc[2])));cam.lookAt(g.localToWorld(tmp.set(9,.55,0)));fov=70+sp*sp*18}
- if(S==='race'||S==='count'){
-  const rough=(!c.onTrack?.05:c.onCurb?.018:0)*Math.min(1,c.spd/25)+cs.shake*.28+sp**3*.008;
+  const tc=c.m.tcam||[-.86,1.58,0];cam.position.copy(g.localToWorld(tmp.set(tc[0],tc[1],tc[2])));
+  cam.lookAt(g.localToWorld(tmp.set(Math.cos(lookA)*9,.55,Math.sin(lookA)*9)));fov=70+sp*sp*18}
+ if(racing){
+  const rough=((!c.onTrack?.05:c.onCurb?.018:0)*Math.min(1,c.spd/25)+cs.shake*.28+sp**3*.008)*(cs.mode===CAM_COCKPIT?.6:1);
   cam.position.x+=(Math.random()-.5)*rough;cam.position.y+=(Math.random()-.5)*rough;cam.position.z+=(Math.random()-.5)*rough;
   cs.fov=cs.snap?fov:cs.fov+(fov-cs.fov)*damp(4,dt);cs.snap=false}
  cs.shake=Math.max(0,cs.shake-dt*2.6);
  const vf=aspect<1?Math.min(100,2*Math.atan(Math.tan(cs.fov*Math.PI/360)/Math.sqrt(aspect))*180/Math.PI):cs.fov;
- if(Math.abs(cam.fov-vf)>.01){cam.fov=vf;cam.updateProjectionMatrix()}
- // keep the driver's head out of the T-cam shot
- const hide=cs.mode===1&&(S==='race'||S==='count');c.m.helmet.visible=c.m.visor.visible=!hide;
+ const nearWant=(cs.mode===CAM_COCKPIT&&racing)?COCKPIT_NEAR:DEFAULT_NEAR;
+ if(Math.abs(cam.fov-vf)>.01||cam.near!==nearWant){cam.fov=vf;cam.near=nearWant;cam.updateProjectionMatrix()}
+ // keep the driver's head out of onboard shots and manage cockpit rig/glass visibility
+ const inCar=racing&&cs.mode!==CAM_CHASE;
+ c.m.helmet.visible=c.m.visor.visible=!inCar;
+ const rigOn=racing&&cs.mode===CAM_COCKPIT&&cs.look<.35;
+ if(c.m.cockpit){c.m.cockpit.root.visible=rigOn;c.m.cockpit.wheelSpin.rotation.x=(c.st||0)*WHEEL_LOCK}
+ const hideCockpit=racing&&cs.mode===CAM_COCKPIT;
+ if(c.m.glass)for(const o of c.m.glass)o.visible=!hideCockpit;
+ if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=!hideCockpit;
  sky.position.copy(cam.position)}
+function restoreInterior(c){
+ if(!c||!c.m)return;
+ c.m.helmet.visible=c.m.visor.visible=true;
+ if(c.m.cockpit)c.m.cockpit.root.visible=false;
+ if(c.m.glass)for(const o of c.m.glass)o.visible=true;
+ if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=true;
+}
 function updateCamera(dt){updateCameraFor(dt,camera,onlineRaceMode&&onlineSpectating?getSpectateTarget():pl,camStates[0])}
 function updateSun(targetCar=pl){
  const q=110/2048*8,x=Math.round(targetCar.x/q)*q,z=Math.round(targetCar.z/q)*q,gy=carY(targetCar);
@@ -2968,10 +3066,12 @@ function render(dt){
   updateCameraFor(dt,camera,pl,camStates[0]);updateSun(pl);
   pMat.uniforms.scale.value=(hTop*pr)/(2*Math.tan(camera.fov*Math.PI/360));
   renderer.render(scene,camera);
+  restoreInterior(pl);
   renderer.setViewport(0,0,W,hBot);renderer.setScissor(0,0,W,hBot);renderer.clear();
   updateCameraFor(dt,camera2,pl2,camStates[1]);updateSun(pl2);
   pMat.uniforms.scale.value=(hBot*pr)/(2*Math.tan(camera2.fov*Math.PI/360));
   renderer.render(scene,camera2);
+  restoreInterior(pl2);
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;
  }else{
   if(Math.abs(camera.aspect-W/Math.max(1,H))>.001){camera.aspect=W/Math.max(1,H);camera.updateProjectionMatrix()}
