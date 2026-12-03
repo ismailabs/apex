@@ -2255,15 +2255,49 @@ function drawMap(){
 }
 
 /* ================= CAMERA ================= */
-const camStates=[{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:0},{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:0}];
+const camStates=[{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:0,look:0,head:{x:0,z:0}},{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:0,look:0,head:{x:0,z:0}}];
 let camYaw=T[0],camSnap=true,shake=0,camFov=62,camY=0;
 const camPos=new V3(),camLook=new V3(),tmp=new V3();
-const CAMN=['Chase cam','T-cam'];
+/*CAMERA-MATH-START*/
+const CAM_CHASE=0,CAM_TCAM=1,CAM_COCKPIT=2;           // keep 0/1 so existing state stays valid
+const CAM_ORDER=[CAM_CHASE,CAM_COCKPIT,CAM_TCAM];     // cycle order
+const CAMN=['Chase cam','T-cam','Cockpit'];           // indexed by mode id
+function nextCam(m){const i=CAM_ORDER.indexOf(m);return CAM_ORDER[(i<0?0:i+1)%CAM_ORDER.length]}
+function lookEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+function lookAngle(t){return lookEase(t)*Math.PI}     // 0 = forward, PI = straight back
+function ledCount(revPct,n=15){return Math.max(0,Math.min(n,Math.round((Number(revPct)||0)/100*n)))}
+function mirrorTierDown(t){return t==='high'?'low':'off'}
+/* Mirror layout in CSS px. Desktop: wings at the sides, centre mirror top-centre.
+   Phones: all three in one row under the tools bar so they never collide with the
+   minimap (top-right), pedals (bottom-right) or steer pad (bottom-left). */
+function mirrorRects(W,H,mobile){
+ const m=mobile?6:12;
+ const cw=Math.round(Math.max(150,Math.min(420,W*(mobile?.26:.28)))),ch=Math.round(cw*.3);
+ const ww=Math.round(Math.max(84,Math.min(210,W*(mobile?.14:.13)))),wh=Math.round(ww*.62);
+ const cx=Math.round((W-cw)/2);
+ if(mobile){
+  const top=Math.round(Math.max(48,H*.14)),gap=8;
+  return{c:{x:cx,y:top,w:cw,h:ch},l:{x:cx-gap-ww,y:top,w:ww,h:wh},r:{x:cx+cw+gap,y:top,w:ww,h:wh}};
+ }
+ const wy=Math.round(H*.46);
+ return{c:{x:cx,y:m,w:cw,h:ch},l:{x:m,y:wy,w:ww,h:wh},r:{x:W-ww-m,y:wy,w:ww,h:wh}};
+}
+/*CAMERA-MATH-END*/
+const COCKPIT_FOV=76;
+const COCKPIT_NEAR=.1,DEFAULT_NEAR=.5;
+const WHEEL_LOCK=2.0;
+const FORCE_HALO_ALL=false;
+const CAM_STORE='apexCamera';
+function loadCamPrefs(){try{const p=JSON.parse(localStorage.getItem(CAM_STORE)||'{}');return{mode:CAM_ORDER.includes(p.mode)?p.mode:CAM_CHASE,mirrors:['off','low','high','auto'].includes(p.mirrors)?p.mirrors:'auto'}}catch(_){return{mode:CAM_CHASE,mirrors:'auto'}}}
+function saveCamPrefs(){try{localStorage.setItem(CAM_STORE,JSON.stringify({mode:camMode,mirrors:typeof MIR!=='undefined'?MIR.pref:'auto'}))}catch(_){}}
+camMode=loadCamPrefs().mode;
+for(const cs of camStates)cs.mode=camMode;
+$('camToggle').textContent='Camera: '+CAMN[camMode];
 function resetCameras(){
  camSnap=true;shake=0;camYaw=T[0];
- for(const cs of camStates){cs.yaw=T[0];cs.snap=true;cs.shake=0;cs.fov=62;cs.y=0}
+ for(const cs of camStates){cs.yaw=T[0];cs.snap=true;cs.shake=0;cs.fov=62;cs.y=0;cs.look=0;cs.head={x:0,z:0}}
 }
-function setCamFor(pIdx,m){camStates[pIdx].mode=m;camStates[pIdx].snap=true;if(pIdx===0){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m]}}
+function setCamFor(pIdx,m){camStates[pIdx].mode=m;camStates[pIdx].snap=true;if(pIdx===0){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m];saveCamPrefs()}}
 function setCam(m){setCamFor(0,m);if(splitRace)setCamFor(1,m)}
 function updateCameraFor(dt,cam,c,cs){
  if(!c)return;
@@ -2350,8 +2384,8 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'&&$('rotateWarn').hidden){e.preventDefault();toggleSettings($('settingsPanel').hidden);return}
  if(e.code==='KeyR'&&S==='race'){if(!splitRace){respawn(pl);wrongT=0}else if(pl&&!pl.done){respawn(pl);wrongT=0}}
  if((e.code==='Slash'||e.code==='Backslash')&&S==='race'&&splitRace&&pl2&&!pl2.done){respawn(pl2);wrongT2=0}
- if(e.code==='KeyC'&&driving()){if(onlineRaceMode&&onlineSpectating)cycleSpectateTarget();else if(splitRace)setCamFor(0,1-camStates[0].mode);else setCam(1-camMode)}
- if(e.code==='Period'&&driving()&&splitRace)setCamFor(1,1-camStates[1].mode);
+ if(e.code==='KeyC'&&driving()){if(onlineRaceMode&&onlineSpectating)cycleSpectateTarget();else if(splitRace)setCamFor(0,nextCam(camStates[0].mode));else setCam(nextCam(camMode))}
+ if(e.code==='Period'&&driving()&&splitRace)setCamFor(1,nextCam(camStates[1].mode));
  if(e.code==='KeyM')setMute(!muted)});
 addEventListener('keyup',e=>{K[e.code]=0;if(driving()&&e.code==='Space')e.preventDefault()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;clearTouch();GYRO.resetMotion();GAMEPAD.resetState()});
@@ -2771,7 +2805,7 @@ const GAMEPAD=(()=>{
   }
   if(driving()&&!splitRace){
    if(edge('pause'))toggleSettings(true);
-   else if(edge('cam'))setCam(1-camMode);
+   else if(edge('cam'))setCam(nextCam(camMode));
    else if(edge('reset')&&S==='race'){respawn(pl);wrongT=0}
    else if(edge('mute'))setMute(!muted);
   }
@@ -2789,7 +2823,7 @@ const GAMEPAD=(()=>{
    const car=pIdx===0?pl:pl2;
    if(edge('pause')){toggleSettings(true);return}
    if(edge('mute'))setMute(!muted);
-   if(edge('cam'))setCamFor(pIdx,1-camStates[pIdx].mode);
+   if(edge('cam'))setCamFor(pIdx,nextCam(camStates[pIdx].mode));
    if(edge('reset')&&S==='race'&&car&&!car.done){respawn(car);if(pIdx===0)wrongT=0;else wrongT2=0}
   }
  }
@@ -2884,7 +2918,7 @@ function syncSettingsUI(){
  $('raceActions').hidden=!inRace;
  $('resetCarBtn').disabled=S!=='race'||pl.done;
  $('restartRaceBtn').hidden=onlineRaceMode;
- setMute(muted);setCam(camMode);syncFsUI();GYRO.syncUI();
+ setMute(muted);if(splitRace)$('camToggle').textContent='Camera: '+CAMN[camMode];else setCam(camMode);syncFsUI();GYRO.syncUI();
 }
 const toggleSettings=show=>{$('settingsPanel').hidden=!show;if(show)syncSettingsUI();checkOrientation()};
 const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;document.body.classList.remove('racing','split');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncViewportRestrictions();scheduleInstallNotice()};
@@ -2894,7 +2928,7 @@ $('startGyroBtn').onclick=()=>toggleSettings(true);
 $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsPanel').onclick=e=>{if(e.target===$('settingsPanel'))toggleSettings(false)};
 $('soundToggle').onclick=()=>{aud();setMute(!muted)};
-$('camToggle').onclick=()=>setCam(1-camMode);
+$('camToggle').onclick=()=>setCam(nextCam(camMode));
 $('fsSettingsBtn').onclick=()=>toggleFullscreen();
 $('resetCarBtn').onclick=()=>{if(S==='race'&&!pl.done){respawn(pl);wrongT=0}toggleSettings(false)};
 $('restartRaceBtn').onclick=()=>{if(onlineRaceMode)return;toggleSettings(false);init()};
