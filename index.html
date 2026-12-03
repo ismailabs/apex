@@ -258,6 +258,22 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
  body.split #gear,#hudP2 #gear2{font-size:20px}
  body.split #map,#hudP2 #map2{width:148px;height:104px}
 }
+/* Phase 3: 2D cockpit dash HUD overlay */
+#dashHud{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding:8px 18px 10px;background:rgba(10,12,15,.62);border:1px solid rgba(255,255,255,.14);border-radius:12px}
+#dashLeds{display:flex;gap:4px}
+#dashLeds i{width:14px;height:8px;border-radius:2px;background:#23262d;transition:background .05s}
+#dashLeds i.on:nth-child(-n+5){background:#2bd84a}
+#dashLeds i.on:nth-child(n+6):nth-child(-n+10){background:#ff3b2f}
+#dashLeds i.on:nth-child(n+11){background:#4da3ff}
+#dashLeds.flash i{animation:dashFlash .12s steps(2) infinite}
+@keyframes dashFlash{50%{opacity:.25}}
+.dashRow{display:flex;align-items:baseline;gap:8px;line-height:1}
+.dashRow b{font:800 44px 'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-variant-numeric:tabular-nums}
+.dashRow small{color:var(--dim);font-size:14px}
+.dashRow span{font:800 30px 'Barlow Condensed',Arial,sans-serif;color:var(--acc);min-width:1ch}
+body.cam-cockpit:not(.split) #hs{display:none}
+body.mobile #dashHud{padding:4px 8px 5px;bottom:max(8px,env(safe-area-inset-bottom,0px))}
+body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}body.mobile #dashLeds{gap:2px}body.mobile #dashLeds i{width:7px;height:5px}
 </style>
 </head>
 <body>
@@ -268,6 +284,10 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
   <div class="hud" id="hl"><div><small>Lap</small><b id="lap">1/3</b></div><div><small>Position</small><b id="rk">7th</b></div></div>
   <div class="hud" id="hr"><div><small>Lap time</small><b id="lt">0:00.000</b></div><div><small>Best lap</small><b id="bt">--</b></div></div>
   <div class="hud" id="hs"><b id="sp">0</b> km/h<span id="gear">N</span><div id="rev"><i></i></div></div>
+  <div id="dashHud" hidden aria-hidden="true">
+   <div id="dashLeds"></div>
+   <div class="dashRow"><b id="dashSp">0</b><small>km/h</small><span id="dashGear">N</span></div>
+  </div>
   <canvas id="map" aria-label="Track minimap"></canvas>
   <div id="msg1" hidden></div>
   <div id="tiltHud" aria-hidden="true" hidden><div id="tiltDot"></div></div>
@@ -1947,6 +1967,7 @@ function init(){
  if(splitRace){
   $('rk2').textContent=ord[PLAYER2_SLOT];$('lap2').textContent='1/'+LAPS;$('lt2').textContent=fmt(0);$('bt2').textContent='--';$('sp2').textContent='0';$('gear2').textContent='N';$('rev2').firstChild.style.width='0';
  }
+ syncDashVisibility();
  if(document.activeElement)document.activeElement.blur();window.focus()}
 
 /* ================= PHYSICS ================= */
@@ -2213,11 +2234,19 @@ function updatePlayerHUD(c,ids,fallbackSlot){
  setText(ids.lt,fmt(c.done?c.finishT:Math.max(0,raceT-c.lapStart)));
  setText(ids.bt,fmt(c.best));
  const kmh=Math.round(c.spd*3.6),gr=gearOf(Math.abs(c.vf));
- setText(ids.sp,kmh);setText(ids.gear,c.vf<-.8?'R':kmh<3?'N':gr.g);
- $(ids.rev).firstChild.style.width=(kmh<3?0:Math.min(100,(gr.g===1?gr.rpm*100:40+gr.rpm*60)))+'%';
+ const revPct=kmh<3?0:Math.min(100,(gr.g===1?gr.rpm*100:40+gr.rpm*60));
+ const gearTxt=c.vf<-.8?'R':kmh<3?'N':gr.g;
+ setText(ids.sp,kmh);setText(ids.gear,gearTxt);
+ $(ids.rev).firstChild.style.width=revPct+'%';
+ if(ids.sp==='sp'){
+  setText('dashSp',kmh);setText('dashGear',gearTxt);
+  const n=ledCount(revPct);dashLeds.forEach((el,i)=>el.classList.toggle('on',i<n));
+  $('dashLeds').classList.toggle('flash',revPct>=97);
+ }
 }
 function updateHUD(){
  if(S!=='race'&&S!=='count')return;
+ syncDashVisibility();
  updatePlayerHUD(pl,{rk:'rk',lap:'lap',lt:'lt',bt:'bt',sp:'sp',gear:'gear',rev:'rev'},PLAYER_SLOT);
  if(splitRace&&pl2)updatePlayerHUD(pl2,{rk:'rk2',lap:'lap2',lt:'lt2',bt:'bt2',sp:'sp2',gear:'gear2',rev:'rev2'},PLAYER2_SLOT);
 }
@@ -2306,7 +2335,14 @@ function resetCameras(){
  camSnap=true;shake=0;camYaw=T[0];
  for(const cs of camStates){cs.yaw=T[0];cs.snap=true;cs.shake=0;cs.fov=62;cs.y=0;cs.look=0;cs.head={x:0,z:0}}
 }
-function setCamFor(pIdx,m){camStates[pIdx].mode=m;camStates[pIdx].snap=true;if(pIdx===0){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m];saveCamPrefs()}}
+const dashLeds=[...Array(15)].map(()=>document.createElement('i'));
+$('dashLeds').append(...dashLeds);
+function syncDashVisibility(){
+ const on=camMode===CAM_COCKPIT&&!splitRace&&driving()&&!onlineSpectating;
+ $('dashHud').hidden=!on;
+ document.body.classList.toggle('cam-cockpit',camMode===CAM_COCKPIT&&driving()&&!onlineSpectating);
+}
+function setCamFor(pIdx,m){camStates[pIdx].mode=m;camStates[pIdx].snap=true;if(pIdx===0){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m];saveCamPrefs();syncDashVisibility()}}
 function setCam(m){setCamFor(0,m);if(splitRace)setCamFor(1,m)}
 function wantsLookBack(pIdx){
  if(S!=='race'&&S!=='count')return false;
@@ -2470,7 +2506,7 @@ function endRace(){
  }
  $('backToLobbyBtn').hidden=!onlineRaceMode;$('endLeaveBtn').hidden=!onlineRaceMode;$('homeBtn').hidden=onlineRaceMode;
  renderResults();
- $('end').hidden=false;scheduleInstallNotice()}
+ $('end').hidden=false;syncDashVisibility();scheduleInstallNotice()}
 
 /* ================= INPUT & UI ================= */
 const driving=()=>S==='race'||S==='count';
@@ -3019,7 +3055,7 @@ function syncSettingsUI(){
  setMute(muted);if(splitRace)$('camToggle').textContent='Camera: '+CAMN[camMode];else setCam(camMode);syncFsUI();GYRO.syncUI();
 }
 const toggleSettings=show=>{$('settingsPanel').hidden=!show;if(show)syncSettingsUI();checkOrientation()};
-const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;document.body.classList.remove('racing','split');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncViewportRestrictions();scheduleInstallNotice()};
+const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;document.body.classList.remove('racing','split','cam-cockpit');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncDashVisibility();syncViewportRestrictions();scheduleInstallNotice()};
 $('splitQuitBtn').onclick=quitToHome;
 $('settingsBtn').onclick=e=>{e.currentTarget.blur();toggleSettings(true)};
 $('startGyroBtn').onclick=()=>toggleSettings(true);
