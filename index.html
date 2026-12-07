@@ -274,10 +274,15 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 body.cam-cockpit:not(.split) #hs{display:none}
 body.mobile #dashHud{padding:4px 8px 5px;bottom:max(8px,env(safe-area-inset-bottom,0px))}
 body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}body.mobile #dashLeds{gap:2px}body.mobile #dashLeds i{width:7px;height:5px}
+/* Phase 5: rear-view mirror frames */
+#mirrors{position:absolute;inset:0;pointer-events:none;z-index:1}
+#mirrors i{position:absolute;pointer-events:none;border:3px solid #0b0c0f;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 4px 14px rgba(0,0,0,.5);display:none}
+#mirrors.high i,#mirrors.low #mirC{display:block}
 </style>
 </head>
 <body>
 <canvas id="g"></canvas>
+<div id="mirrors" hidden aria-hidden="true"><i id="mirC"></i><i id="mirL"></i><i id="mirR"></i></div>
 <div id="hud" hidden>
  <div id="hudP1">
   <div class="hudTag" id="p1Tag" hidden>Player 1</div>
@@ -418,6 +423,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
    <button type="button" id="camToggle">Camera: Chase cam</button>
    <button type="button" id="fsSettingsBtn" hidden>Full screen</button>
   </div>
+  <label class="gopt">Mirrors<select id="mirrorQuality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low (centre only)</option><option value="off">Off</option></select></label>
   <div id="raceActions" class="ssection" hidden>
    <h3>Race</h3>
    <div class="gactions">
@@ -2469,6 +2475,102 @@ function restoreInterior(c){
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=true;
 }
 function updateCamera(dt){updateCameraFor(dt,camera,onlineRaceMode&&onlineSpectating?getSpectateTarget():pl,camStates[0])}
+const MIR={pref:loadCamPrefs().mirrors,tier:'high',on:false,last:{c:0,l:0,r:0},rt:{},hz:{low:15,high:30},slow:0,cam:new THREE.PerspectiveCamera(30,3.4,.3,900),
+ scene:new THREE.Scene(),ortho:new THREE.OrthographicCamera(0,1,1,0,-1,1),quads:{},key:''};
+MIR.scene.add(MIR.ortho);
+$('mirrorQuality').value=MIR.pref;
+const MIR_RT_SIZE={c:[512,154],l:[256,160],r:[256,160]},MIR_RT_SIZE_MOBILE={c:[384,116],l:[192,120],r:[192,120]};
+function mirrorTierResolved(){return MIR.pref==='auto'?(mobileUI?'low':'high'):MIR.pref}
+function computeMirrorTier(){
+ const base=mirrorTierResolved();
+ if(MIR.pref!=='auto')return base;
+ if(MIR.slow>=2)return 'off';
+ if(MIR.slow>=1)return mirrorTierDown(base);
+ return base;
+}
+function ensureMirrorTargets(){
+ const key=(mobileUI?'m':'d'),sizes=mobileUI?MIR_RT_SIZE_MOBILE:MIR_RT_SIZE;
+ if(MIR.key===key)return;MIR.key=key;
+ for(const k of['c','l','r']){
+  if(MIR.rt[k])MIR.rt[k].dispose();
+  const rt=new THREE.WebGLRenderTarget(sizes[k][0],sizes[k][1],{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
+  MIR.rt[k]=rt;
+  if(!MIR.quads[k]){
+   const q=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:rt.texture,side:THREE.DoubleSide,toneMapped:false,depthTest:false}));
+   MIR.scene.add(q);MIR.quads[k]=q;
+  }else MIR.quads[k].material.map=rt.texture;
+  MIR.quads[k].material.needsUpdate=true;
+ }
+}
+const MIR_VIEWS={
+ c:{pos:[-2.15,1.05,0],  tgt:[-60,1.0,0],  fov:30,asp:512/154,hideSelf:true},
+ l:{pos:[.72,.80,-1.04], tgt:[-50,.9,-8],  fov:38,asp:256/160,hideSelf:false},
+ r:{pos:[.72,.80, 1.04], tgt:[-50,.9, 8],  fov:38,asp:256/160,hideSelf:false}
+};
+function aimMirror(k,m){
+ const v=MIR_VIEWS[k],g=m.group;g.updateMatrixWorld(true);
+ MIR.cam.fov=v.fov;MIR.cam.aspect=v.asp;MIR.cam.updateProjectionMatrix();
+ MIR.cam.position.copy(g.localToWorld(tmp.set(...v.pos)));
+ MIR.cam.lookAt(g.localToWorld(tmp.set(...v.tgt)));
+}
+let _ft=16;
+function mirrorPerfGuard(dtMs){
+ if(MIR.pref!=='auto'||!MIR.on)return;
+ _ft+=(dtMs-_ft)*.05;
+ const floor=MIR.slow>=2?2:MIR.slow>=1?1:0;
+ MIR.slow=_ft>24?Math.min(2,MIR.slow+dtMs/1000):Math.max(floor,MIR.slow-dtMs/4000);
+}
+function hideMirrors(){if(MIR.on){MIR.on=false;$('mirrors').hidden=true}}
+function mirrorsActive(tier){
+ const cs=camStates[0];
+ return !splitRace&&!onlineSpectating&&driving()&&pl&&(cs.mode===CAM_COCKPIT||cs.mode===CAM_TCAM)&&cs.look<.3&&tier!=='off';
+}
+function drawMirrors(dt){
+ MIR.tier=computeMirrorTier();
+ const on=mirrorsActive(MIR.tier);
+ if(on!==MIR.on){MIR.on=on;$('mirrors').hidden=!on}
+ if(!on)return;
+ ensureMirrorTargets();
+ const keys=MIR.tier==='high'?['c','l','r']:['c'],now=performance.now(),m=pl.m,hz=MIR.hz[MIR.tier];
+ const rects=mirrorRects(W,H,mobileUI);
+ $('mirrors').className=MIR.tier;
+ for(const k of['c','l','r']){const r=rects[k],el=$('mir'+k.toUpperCase());el.style.cssText=`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`}
+ const uninit=keys.filter(k=>!MIR.last[k]);
+ let due=null,bestAge=1000/hz;
+ if(!uninit.length)for(const k of keys){const age=now-MIR.last[k];if(age>=bestAge){bestAge=age;due=k}}
+ const toDraw=uninit.length?uninit:(due?[due]:[]);
+ if(toDraw.length){
+  const saveSky=sky.position.clone(),saveShadow=renderer.shadowMap.autoUpdate,saveScale=pMat.uniforms.scale.value;
+  renderer.shadowMap.autoUpdate=false;
+  const rigWas=m.cockpit&&m.cockpit.root.visible;if(m.cockpit)m.cockpit.root.visible=false;
+  const hb=m.helmet.visible,vb=m.visor.visible;m.helmet.visible=m.visor.visible=false;
+  for(const k of toDraw){
+   const v=MIR_VIEWS[k];aimMirror(k,m);
+   const hidSelf=v.hideSelf&&m.group.visible;if(hidSelf)m.group.visible=false;
+   const glassVis=!v.hideSelf&&m.glass?m.glass.map(o=>o.visible):null;
+   const hideVis=!v.hideSelf&&m.cockpitHide?m.cockpitHide.map(o=>o.visible):null;
+   if(glassVis)for(const o of m.glass)o.visible=true;
+   if(hideVis)for(const o of m.cockpitHide)o.visible=true;
+   sky.position.copy(MIR.cam.position);
+   pMat.uniforms.scale.value=MIR.rt[k].height/(2*Math.tan(MIR.cam.fov*Math.PI/360));
+   renderer.setRenderTarget(MIR.rt[k]);renderer.clear();renderer.render(scene,MIR.cam);renderer.setRenderTarget(null);
+   if(glassVis)m.glass.forEach((o,i)=>o.visible=glassVis[i]);
+   if(hideVis)m.cockpitHide.forEach((o,i)=>o.visible=hideVis[i]);
+   if(hidSelf)m.group.visible=true;
+   MIR.last[k]=now;
+  }
+  m.helmet.visible=hb;m.visor.visible=vb;if(m.cockpit)m.cockpit.root.visible=!!rigWas;
+  sky.position.copy(saveSky);renderer.shadowMap.autoUpdate=saveShadow;pMat.uniforms.scale.value=saveScale;
+ }
+ renderer.setViewport(0,0,W,H);renderer.setScissorTest(false);
+ MIR.ortho.left=0;MIR.ortho.right=W;MIR.ortho.top=H;MIR.ortho.bottom=0;MIR.ortho.updateProjectionMatrix();
+ for(const k of['c','l','r']){
+  const q=MIR.quads[k],r=rects[k],show=keys.includes(k);q.visible=show;if(!show)continue;
+  q.scale.set(-r.w,r.h,1);q.position.set(r.x+r.w/2,H-r.y-r.h/2,0);
+ }
+ const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(MIR.scene,MIR.ortho);renderer.autoClear=ac;
+ mirrorPerfGuard(dt*1000);
+}
 function updateSun(targetCar=pl){
  const q=110/2048*8,x=Math.round(targetCar.x/q)*q,z=Math.round(targetCar.z/q)*q,gy=carY(targetCar);
  sun.target.position.set(x,gy,z);sun.position.set(x+SUN_DIR.x*150,gy+SUN_DIR.y*150,z+SUN_DIR.z*150)}
@@ -2509,7 +2611,7 @@ function endRace(){
  }
  $('backToLobbyBtn').hidden=!onlineRaceMode;$('endLeaveBtn').hidden=!onlineRaceMode;$('homeBtn').hidden=onlineRaceMode;
  renderResults();
- $('end').hidden=false;syncDashVisibility();scheduleInstallNotice()}
+ $('end').hidden=false;syncDashVisibility();hideMirrors();scheduleInstallNotice()}
 
 /* ================= INPUT & UI ================= */
 const driving=()=>S==='race'||S==='count';
@@ -3059,7 +3161,7 @@ function syncSettingsUI(){
  setMute(muted);if(splitRace)$('camToggle').textContent='Camera: '+CAMN[camMode];else setCam(camMode);syncFsUI();GYRO.syncUI();
 }
 const toggleSettings=show=>{$('settingsPanel').hidden=!show;if(show)syncSettingsUI();checkOrientation()};
-const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;document.body.classList.remove('racing','split','cam-cockpit');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncDashVisibility();syncViewportRestrictions();scheduleInstallNotice()};
+const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;document.body.classList.remove('racing','split','cam-cockpit');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncDashVisibility();hideMirrors();syncViewportRestrictions();scheduleInstallNotice()};
 $('splitQuitBtn').onclick=quitToHome;
 $('settingsBtn').onclick=e=>{e.currentTarget.blur();toggleSettings(true)};
 $('startGyroBtn').onclick=()=>toggleSettings(true);
@@ -3067,6 +3169,7 @@ $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsPanel').onclick=e=>{if(e.target===$('settingsPanel'))toggleSettings(false)};
 $('soundToggle').onclick=()=>{aud();setMute(!muted)};
 $('camToggle').onclick=()=>setCam(nextCam(camMode));
+$('mirrorQuality').onchange=e=>{MIR.pref=e.target.value;MIR.slow=0;_ft=16;MIR.last={c:0,l:0,r:0};saveCamPrefs()};
 $('fsSettingsBtn').onclick=()=>toggleFullscreen();
 $('resetCarBtn').onclick=()=>{if(S==='race'&&!pl.done){respawn(pl);wrongT=0}toggleSettings(false)};
 $('restartRaceBtn').onclick=()=>{if(onlineRaceMode)return;toggleSettings(false);init()};
@@ -3113,12 +3216,14 @@ function render(dt){
   renderer.render(scene,camera2);
   restoreInterior(pl2);
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;
+  hideMirrors();
  }else{
   if(Math.abs(camera.aspect-W/Math.max(1,H))>.001){camera.aspect=W/Math.max(1,H);camera.updateProjectionMatrix()}
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;
   updateCameraFor(dt,camera,pl,camStates[0]);updateSun(pl);
   pMat.uniforms.scale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
   renderer.render(scene,camera);
+  drawMirrors(dt);
  }
  drawMap()}
 let last=0,acc=0;const STEP=1/120;
