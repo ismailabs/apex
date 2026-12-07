@@ -3,14 +3,15 @@ const fs=require('fs'),path=require('path'),assert=require('assert');
 const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*CAMERA-MATH-START\*\/([\s\S]*?)\/\*CAMERA-MATH-END\*\//);
 assert(m,'camera math markers missing');
-const {CAM_CHASE,CAM_TCAM,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects}=
- new Function(m[1]+';return{CAM_CHASE,CAM_TCAM,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects}')();
+const {CAM_TCAM,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects,splitMirrorRects}=
+ new Function(m[1]+';return{CAM_TCAM,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects,splitMirrorRects}')();
 
-// camera cycle visits every mode once and wraps
-{let c=CAM_CHASE;const seen=[];for(let i=0;i<CAM_ORDER.length;i++){seen.push(c);c=nextCam(c)}
- assert.strictEqual(c,CAM_CHASE,'cycle must wrap');assert.deepStrictEqual([...seen].sort(),[...CAM_ORDER].sort());
+// camera cycle visits every mode once and wraps (T-cam and Cockpit only)
+{let c=CAM_TCAM;const seen=[];for(let i=0;i<CAM_ORDER.length;i++){seen.push(c);c=nextCam(c)}
+ assert.strictEqual(c,CAM_TCAM,'cycle must wrap');assert.deepStrictEqual([...seen].sort(),[...CAM_ORDER].sort());
+ assert.strictEqual(CAM_ORDER.length,2);
  assert.strictEqual(nextCam(99),CAM_ORDER[0],'unknown mode recovers');
- assert.strictEqual(CAMN.length,3);assert.strictEqual(CAMN[CAM_COCKPIT],'Cockpit')}
+ assert.strictEqual(CAMN[CAM_TCAM],'T-cam');assert.strictEqual(CAMN[CAM_COCKPIT],'Cockpit')}
 
 // look-behind curve: 0 -> 0, 1 -> PI, monotonic, clamped
 assert.strictEqual(lookAngle(0),0);assert(Math.abs(lookAngle(1)-Math.PI)<1e-9);
@@ -31,5 +32,13 @@ for(const [W,H,mob] of [[1920,1080,false],[1366,768,false],[1280,600,false],[844
  const R=mirrorRects(W,H,mob);
  for(const k of['c','l','r'])assert(inside(R[k],W,H),`${k} outside ${W}x${H}`);
  assert(!overlap(R.c,R.l)&&!overlap(R.c,R.r)&&!overlap(R.l,R.r),`overlap at ${W}x${H}`);
+}
+// split-screen mirror layout: P1 in top half, P2 in bottom half, below PLAYER badges
+for(const [W,H] of [[1920,1080],[1366,768],[1024,560]]){
+ const hBot=Math.floor(H/2),hTop=H-hBot;
+ const S=splitMirrorRects(W,H);
+ assert(inside(S.p1,W,hTop),`p1 outside top half at ${W}x${H}`);
+ assert(S.p1.y>=38,`p1 overlaps PLAYER 1 badge at ${W}x${H}`);
+ assert(S.p2.x>=0&&S.p2.x+S.p2.w<=W&&S.p2.y>=hTop+38&&S.p2.y+S.p2.h<=H,`p2 invalid in bottom half at ${W}x${H}`);
 }
 console.log('camera tests passed');

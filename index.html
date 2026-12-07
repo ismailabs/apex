@@ -209,6 +209,8 @@ body.autogas #tGas{display:none}
 .gpMap{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:15px;color:var(--dim);margin-top:6px}
 .gpMap div{display:flex;justify-content:space-between;gap:6px;align-items:center}
 .gpKey{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:3px;padding:1px 6px;font-weight:700;font-size:14px;white-space:nowrap}
+.kbdSub{font-size:13px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px}
+.kbdSub:first-of-type{margin-top:2px}
 /* Split-screen mode */
 .lv.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lv.two button{padding:8px 10px}
@@ -234,14 +236,13 @@ body.split .hud b{font-size:32px}
 body.split #hs,#hudP2 #hs2{bottom:10px;min-width:170px}
 body.split #hs b,#hudP2 #hs2 b{font-size:44px}
 body.split #gear,#hudP2 #gear2{font-size:24px}
-body.split #map,#hudP2 #map2{width:176px;height:126px;bottom:10px;right:max(12px,env(safe-area-inset-right,0px))}
+body.split #map{width:176px;height:126px;top:50%;bottom:auto;transform:translateY(-50%);right:max(12px,env(safe-area-inset-right,0px));z-index:7}
 #hl2{left:max(12px,env(safe-area-inset-left,0px));top:12px;display:flex;gap:18px}
 #hr2{right:max(12px,env(safe-area-inset-right,0px));top:12px;display:flex;gap:18px;text-align:right}
 #hr2>div{min-width:86px}
 #hs2{left:50%;bottom:10px;transform:translateX(-50%);text-align:center;min-width:170px;white-space:nowrap}
 #hs2 b{font-size:44px}#gear2{font-size:24px;color:#38bdf8;font-weight:800;margin-left:10px;display:inline-block;min-width:1ch}
 #rev2{height:6px;background:var(--line);margin-top:6px}#rev2 i{display:block;height:100%;width:0;background:#38bdf8}
-#map2{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:10px;width:176px;height:126px;background:var(--panel);border-left:4px solid #38bdf8;pointer-events:none}
 #msg1,#msg2{position:absolute;left:0;right:0;top:18%;text-align:center;font-size:26px;font-weight:800;text-shadow:0 2px 12px #000;pointer-events:none}
 body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,env(safe-area-inset-left,0px))}
 #splitResizeWarn{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,12,16,.94);text-align:center;padding:24px}
@@ -258,7 +259,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
  body.split #hs,#hudP2 #hs2{min-width:150px}
  body.split #hs b,#hudP2 #hs2 b{font-size:38px}
  body.split #gear,#hudP2 #gear2{font-size:20px}
- body.split #map,#hudP2 #map2{width:148px;height:104px}
+ body.split #map{width:148px;height:104px}
 }
 /* Phase 3: 2D cockpit dash HUD overlay */
 #dashHud{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding:8px 18px 10px;background:rgba(10,12,15,.62);border:1px solid rgba(255,255,255,.14);border-radius:12px}
@@ -279,12 +280,12 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 /* Phase 5: rear-view mirror frames */
 #mirrors{position:absolute;inset:0;pointer-events:none;z-index:1}
 #mirrors i{position:absolute;pointer-events:none;border:3px solid #0b0c0f;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 4px 14px rgba(0,0,0,.5);display:none}
-#mirrors.high i,#mirrors.low #mirC{display:block}
+#mirrors.high #mirC,#mirrors.high #mirL,#mirrors.high #mirR,#mirrors.low #mirC,#mirrors.split #mirC.on,#mirrors.split #mirC2.on{display:block}
 </style>
 </head>
 <body>
 <canvas id="g"></canvas>
-<div id="mirrors" hidden aria-hidden="true"><i id="mirC"></i><i id="mirL"></i><i id="mirR"></i></div>
+<div id="mirrors" hidden aria-hidden="true"><i id="mirC"></i><i id="mirC2"></i><i id="mirL"></i><i id="mirR"></i></div>
 <div id="hud" hidden>
  <div id="hudP1">
   <div class="hudTag" id="p1Tag" hidden>Player 1</div>
@@ -295,7 +296,6 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
    <div id="dashLeds"></div>
    <div class="dashRow"><b id="dashSp">0</b><small>km/h</small><span id="dashGear">N</span></div>
   </div>
-  <canvas id="map" aria-label="Track minimap"></canvas>
   <div id="msg1" hidden></div>
   <div id="tiltHud" aria-hidden="true" hidden><div id="tiltDot"></div></div>
  </div>
@@ -305,9 +305,9 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
   <div class="hud" id="hl2"><div><small>Lap</small><b id="lap2">1/3</b></div><div><small>Position</small><b id="rk2">14th</b></div></div>
   <div class="hud" id="hr2"><div><small>Lap time</small><b id="lt2">0:00.000</b></div><div><small>Best lap</small><b id="bt2">--</b></div></div>
   <div class="hud" id="hs2"><b id="sp2">0</b> km/h<span id="gear2">N</span><div id="rev2"><i></i></div></div>
-  <canvas id="map2" aria-label="Player 2 track minimap"></canvas>
   <div id="msg2"></div>
  </div>
+ <canvas id="map" aria-label="Track minimap"></canvas>
 </div>
 <div id="msg"></div>
 <div id="lights" aria-live="polite"></div>
@@ -426,10 +426,9 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
   <div class="ghead"><h2 id="settingsTitle">Settings</h2><button type="button" class="gclose" id="settingsClose">Close</button></div>
   <div class="gactions">
    <button type="button" id="soundToggle" aria-pressed="false">Sound: ON</button>
-   <button type="button" id="camToggle">Camera: Chase cam</button>
+   <button type="button" id="camToggle">Camera: T-cam</button>
    <button type="button" id="fsSettingsBtn" hidden>Full screen</button>
   </div>
-  <label class="gopt">Mirrors<select id="mirrorQuality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low (centre only)</option><option value="off">Off</option></select></label>
   <div id="raceActions" class="ssection" hidden>
    <h3>Race</h3>
    <div class="gactions">
@@ -449,6 +448,31 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
    <label class="gopt">Steering help<select id="gyroAssist"><option value="0">Off</option><option value="1">Low</option><option value="2">High</option></select></label>
    <label class="gopt">Auto gas<input type="checkbox" id="gyroAuto"></label>
    <p id="gyroStatus">Gyro control is off.</p>
+  </div>
+  <div id="keyboardSection" class="ssection">
+   <h3>Keyboard</h3>
+   <div class="kbdSub">Player 1 (Single / Top)</div>
+   <div class="gpMap" aria-label="Player 1 keyboard controls">
+    <div><span>Steer</span><span class="gpKey">A / D</span></div>
+    <div><span>Gas</span><span class="gpKey">W</span></div>
+    <div><span>Brake / Rev</span><span class="gpKey">S</span></div>
+    <div><span>Drift</span><span class="gpKey">Space</span></div>
+    <div><span>Reset Car</span><span class="gpKey">R</span></div>
+    <div><span>Camera</span><span class="gpKey">C</span></div>
+    <div><span>Look behind</span><span class="gpKey">B (hold)</span></div>
+    <div><span>Pause / Mute</span><span class="gpKey">Esc / M</span></div>
+   </div>
+   <div class="kbdSub">Player 2 (Split Screen Bottom)</div>
+   <div class="gpMap" aria-label="Player 2 keyboard controls">
+    <div><span>Steer</span><span class="gpKey">&larr; / &rarr;</span></div>
+    <div><span>Gas</span><span class="gpKey">&uarr;</span></div>
+    <div><span>Brake / Rev</span><span class="gpKey">&darr;</span></div>
+    <div><span>Drift</span><span class="gpKey">R-Shift</span></div>
+    <div><span>Reset Car</span><span class="gpKey">/ or \</span></div>
+    <div><span>Camera</span><span class="gpKey">.</span></div>
+    <div><span>Look behind</span><span class="gpKey">, (hold)</span></div>
+    <div><span>Full screen</span><span class="gpKey">F</span></div>
+   </div>
   </div>
   <div id="gamepadSection" class="ssection">
    <h3>Gamepad / Console</h3>
@@ -1660,7 +1684,7 @@ function updateAudio(){
  rg.gain.setTargetAtTime(S==='race'&&!pl.onTrack?clamp(v/30,0,1)*.3:S==='race'&&pl.onCurb?clamp(v/50,0,1)*.14:0,t,.04)}
 
 /* ================= GAME STATE ================= */
-let S='menu',cars=[],pl,pl2=null,order=[],raceT=0,cd=0,lastN=null,goTimer=0,msgTimer=0,camMode=0,wrongT=0,wrongT2=0,lastThud=0,lastThud2=0,clock=0;
+let S='menu',cars=[],pl,pl2=null,order=[],raceT=0,cd=0,lastN=null,goTimer=0,msgTimer=0,camMode=1,wrongT=0,wrongT2=0,lastThud=0,lastThud2=0,clock=0;
 let splitMode=false,splitRace=false,selectedP2=1,playerDevices=['kbd','kbd'],msgTimers=[0,0],splitResizePaused=false;
 /*SPLIT-SCREEN-LOGIC-START*/
 const SPLIT_MIN_W=1024,SPLIT_MIN_H=560;
@@ -2269,8 +2293,7 @@ function updateHUD(){
 
 /* ---------- minimap ---------- */
 const mapC=$('map'),mapX=mapC.getContext('2d'),mapBase=document.createElement('canvas');
-const mapC2=$('map2'),mapX2=mapC2.getContext('2d'),mapBase2=document.createElement('canvas');
-let mapT={s:1,ox:0,oy:0,w:0,h:0,d:1},mapT2={s:1,ox:0,oy:0,w:0,h:0,d:1};
+let mapT={s:1,ox:0,oy:0,w:0,h:0,d:1};
 function drawMapBaseFor(canvas,baseCanvas,tObj){
  const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w)return false;
  canvas.width=baseCanvas.width=Math.round(w*d);canvas.height=baseCanvas.height=Math.round(h*d);
@@ -2305,17 +2328,16 @@ function drawMapFor(canvas,ctx,baseCanvas,tObj){
 function drawMap(){
  if($('hud').hidden)return;
  drawMapFor(mapC,mapX,mapBase,mapT);
- if(splitRace&&!$('hudP2').hidden)drawMapFor(mapC2,mapX2,mapBase2,mapT2);
 }
 
 /* ================= CAMERA ================= */
-const camStates=[{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:0,look:0,head:{x:0,z:0}},{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:0,look:0,head:{x:0,z:0}}];
+const camStates=[{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:1,look:0,head:{x:0,z:0}},{yaw:T[0],snap:true,shake:0,fov:62,y:0,mode:1,look:0,head:{x:0,z:0}}];
 let camYaw=T[0],camSnap=true,shake=0,camFov=62,camY=0;
 const camPos=new V3(),camLook=new V3(),tmp=new V3();
 /*CAMERA-MATH-START*/
-const CAM_CHASE=0,CAM_TCAM=1,CAM_COCKPIT=2;           // keep 0/1 so existing state stays valid
-const CAM_ORDER=[CAM_CHASE,CAM_COCKPIT,CAM_TCAM];     // cycle order
-const CAMN=['Chase cam','T-cam','Cockpit'];           // indexed by mode id
+const CAM_TCAM=1,CAM_COCKPIT=2;
+const CAM_ORDER=[CAM_TCAM,CAM_COCKPIT];               // cycle order (T-cam default)
+const CAMN=['T-cam','T-cam','Cockpit'];               // indexed by mode id
 function nextCam(m){const i=CAM_ORDER.indexOf(m);return CAM_ORDER[(i<0?0:i+1)%CAM_ORDER.length]}
 function lookEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 function lookAngle(t){return lookEase(t)*Math.PI}     // 0 = forward, PI = straight back
@@ -2336,14 +2358,21 @@ function mirrorRects(W,H,mobile){
  const wy=Math.round(H*.46);
  return{c:{x:cx,y:m,w:cw,h:ch},l:{x:m,y:wy,w:ww,h:wh},r:{x:W-ww-m,y:wy,w:ww,h:wh}};
 }
+function splitMirrorRects(W,H){
+ const hBot=Math.floor(H/2),hTop=H-hBot;
+ const cw=Math.round(Math.max(140,Math.min(340,W*.22))),ch=Math.round(cw*.28);
+ const cx=Math.round((W-cw)/2);
+ const off=Math.round(Math.max(38,Math.min(48,hBot*.12)));
+ return{p1:{x:cx,y:off,w:cw,h:ch},p2:{x:cx,y:hTop+off,w:cw,h:ch}};
+}
 /*CAMERA-MATH-END*/
 const COCKPIT_FOV=76;
 const COCKPIT_NEAR=.1,DEFAULT_NEAR=.5;
 const WHEEL_LOCK=2.0;
 const FORCE_HALO_ALL=false;
 const CAM_STORE='apexCamera';
-function loadCamPrefs(){try{const p=JSON.parse(localStorage.getItem(CAM_STORE)||'{}');return{mode:CAM_ORDER.includes(p.mode)?p.mode:CAM_CHASE,mirrors:['off','low','high','auto'].includes(p.mirrors)?p.mirrors:'auto'}}catch(_){return{mode:CAM_CHASE,mirrors:'auto'}}}
-function saveCamPrefs(){try{localStorage.setItem(CAM_STORE,JSON.stringify({mode:camMode,mirrors:typeof MIR!=='undefined'?MIR.pref:'auto'}))}catch(_){}}
+function loadCamPrefs(){try{const p=JSON.parse(localStorage.getItem(CAM_STORE)||'{}');return{mode:CAM_ORDER.includes(p.mode)?p.mode:CAM_TCAM}}catch(_){return{mode:CAM_TCAM}}}
+function saveCamPrefs(){try{localStorage.setItem(CAM_STORE,JSON.stringify({mode:camMode}))}catch(_){}}
 camMode=loadCamPrefs().mode;
 for(const cs of camStates)cs.mode=camMode;
 $('camToggle').textContent='Camera: '+CAMN[camMode];
@@ -2435,14 +2464,6 @@ function updateCameraFor(dt,cam,c,cs){
   camPos.set(c.x+Math.cos(a)*r,gy+2.7,c.z+Math.sin(a)*r);camLook.set(c.x,gy+.65,c.z);
   if(aspect>1.15){tmp.subVectors(camLook,camPos).normalize().cross(UP);camLook.addScaledVector(tmp,-2.7*Math.min(1.5,aspect/1.6))}
   cam.position.copy(camPos);cam.lookAt(camLook);fov=46;cs.fov=fov;cs.snap=true}
- else if(cs.mode===CAM_CHASE){
-  // follow a blend of the nose direction and the travel direction, so drifts read clearly
-  let want=c.a;if(c.spd>8&&c.vf>0)want=c.a+dA(Math.atan2(c.vz,c.vx),c.a)*.55;
-  if(cs.snap)cs.yaw=want;else cs.yaw+=dA(want,cs.yaw)*damp(6.5,dt);
-  const dist=7.9+sp*1.1,h=cs.y+2.85-sp*.25,yw=cs.yaw+lookA;
-  cam.position.set(c.x-Math.cos(yw)*dist,h,c.z-Math.sin(yw)*dist);
-  camLook.set(c.x+Math.cos(yw)*5,cs.y+.85,c.z+Math.sin(yw)*5);
-  cam.lookAt(camLook);fov=60+sp*sp*24}
  else if(cs.mode===CAM_COCKPIT){
   ensureCockpit(c);
   const m=c.m,g=m.group;g.updateMatrixWorld(true);
@@ -2466,7 +2487,7 @@ function updateCameraFor(dt,cam,c,cs){
  const nearWant=(cs.mode===CAM_COCKPIT&&racing)?COCKPIT_NEAR:DEFAULT_NEAR;
  if(Math.abs(cam.fov-vf)>.01||cam.near!==nearWant){cam.fov=vf;cam.near=nearWant;cam.updateProjectionMatrix()}
  // keep the driver's head out of onboard shots and manage cockpit rig/glass visibility
- const inCar=racing&&cs.mode!==CAM_CHASE;
+ const inCar=racing;
  c.m.helmet.visible=c.m.visor.visible=!inCar;
  const rigOn=racing&&cs.mode===CAM_COCKPIT&&cs.look<.35;
  if(c.m.cockpit){c.m.cockpit.root.visible=rigOn;c.m.cockpit.wheelSpin.rotation.x=(c.st||0)*WHEEL_LOCK}
@@ -2482,11 +2503,10 @@ function restoreInterior(c){
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=true;
 }
 function updateCamera(dt){updateCameraFor(dt,camera,onlineRaceMode&&onlineSpectating?getSpectateTarget():pl,camStates[0])}
-const MIR={pref:loadCamPrefs().mirrors,tier:'high',on:false,last:{c:0,l:0,r:0},rt:{},hz:{low:15,high:30},slow:0,cam:new THREE.PerspectiveCamera(30,3.4,.3,900),
+const MIR={pref:'auto',tier:'high',on:false,last:{c:0,l:0,r:0,c0:0,c1:0},rt:{},hz:{low:15,high:30},slow:0,cam:new THREE.PerspectiveCamera(30,3.4,.3,900),
  scene:new THREE.Scene(),ortho:new THREE.OrthographicCamera(0,1,1,0,-1,1),quads:{},key:''};
 MIR.scene.add(MIR.ortho);
-$('mirrorQuality').value=MIR.pref;
-const MIR_RT_SIZE={c:[512,154],l:[256,160],r:[256,160]},MIR_RT_SIZE_MOBILE={c:[384,116],l:[192,120],r:[192,120]};
+const MIR_RT_SIZE={c:[512,154],l:[256,160],r:[256,160],c0:[448,126],c1:[448,126]},MIR_RT_SIZE_MOBILE={c:[384,116],l:[192,120],r:[192,120],c0:[384,116],c1:[384,116]};
 function mirrorTierResolved(){return MIR.pref==='auto'?(mobileUI?'low':'high'):MIR.pref}
 function computeMirrorTier(){
  const base=mirrorTierResolved();
@@ -2498,7 +2518,7 @@ function computeMirrorTier(){
 function ensureMirrorTargets(){
  const key=(mobileUI?'m':'d'),sizes=mobileUI?MIR_RT_SIZE_MOBILE:MIR_RT_SIZE;
  if(MIR.key===key)return;MIR.key=key;
- for(const k of['c','l','r']){
+ for(const k of['c','l','r','c0','c1']){
   if(MIR.rt[k])MIR.rt[k].dispose();
   const rt=new THREE.WebGLRenderTarget(sizes[k][0],sizes[k][1],{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
   MIR.rt[k]=rt;
@@ -2571,8 +2591,56 @@ function drawMirrors(dt){
  }
  renderer.setViewport(0,0,W,H);renderer.setScissorTest(false);
  MIR.ortho.left=0;MIR.ortho.right=W;MIR.ortho.top=H;MIR.ortho.bottom=0;MIR.ortho.updateProjectionMatrix();
- for(const k of['c','l','r']){
-  const q=MIR.quads[k],r=rects[k],show=keys.includes(k);q.visible=show;if(!show)continue;
+ for(const k of['c','l','r','c0','c1']){
+  const q=MIR.quads[k];if(!q)continue;
+  if(k==='c0'||k==='c1'){q.visible=false;continue}
+  const r=rects[k],show=keys.includes(k);q.visible=show;if(!show)continue;
+  q.scale.set(-r.w,r.h,1);q.position.set(r.x+r.w/2,H-r.y-r.h/2,0);
+ }
+ const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(MIR.scene,MIR.ortho);renderer.autoClear=ac;
+ mirrorPerfGuard(dt*1000);
+}
+function drawSplitMirrors(dt){
+ MIR.tier=computeMirrorTier();
+ const act=[0,1].map(i=>{const c=i?pl2:pl,cs=camStates[i];return driving()&&c&&(cs.mode===CAM_COCKPIT||cs.mode===CAM_TCAM)&&cs.look<.3&&MIR.tier!=='off'});
+ const on=act[0]||act[1];
+ if(on!==MIR.on){MIR.on=on;$('mirrors').hidden=!on}
+ if(!on)return;
+ ensureMirrorTargets();
+ const rects=splitMirrorRects(W,H),now=performance.now(),hz=MIR.hz[MIR.tier];
+ $('mirrors').className='split';
+ const el1=$('mirC'),el2=$('mirC2');
+ el1.style.cssText=`left:${rects.p1.x}px;top:${rects.p1.y}px;width:${rects.p1.w}px;height:${rects.p1.h}px`;
+ el2.style.cssText=`left:${rects.p2.x}px;top:${rects.p2.y}px;width:${rects.p2.w}px;height:${rects.p2.h}px`;
+ el1.classList.toggle('on',act[0]);el2.classList.toggle('on',act[1]);
+ const keys=[];if(act[0])keys.push('c0');if(act[1])keys.push('c1');
+ const uninit=keys.filter(k=>!MIR.last[k]);
+ let due=null,bestAge=1000/hz;
+ if(!uninit.length)for(const k of keys){const age=now-MIR.last[k];if(age>=bestAge){bestAge=age;due=k}}
+ const toDraw=uninit.length?uninit:(due?[due]:[]);
+ if(toDraw.length){
+  const saveSky=sky.position.clone(),saveShadow=renderer.shadowMap.autoUpdate,saveScale=pMat.uniforms.scale.value;
+  renderer.shadowMap.autoUpdate=false;
+  for(const k of toDraw){
+   const c=k==='c1'?pl2:pl,m=c.m;
+   const rigWas=m.cockpit&&m.cockpit.root.visible;if(m.cockpit)m.cockpit.root.visible=false;
+   const hb=m.helmet.visible,vb=m.visor.visible;m.helmet.visible=m.visor.visible=false;
+   aimMirror('c',m);
+   const hidSelf=m.group.visible;if(hidSelf)m.group.visible=false;
+   sky.position.copy(MIR.cam.position);
+   pMat.uniforms.scale.value=MIR.rt[k].height/(2*Math.tan(MIR.cam.fov*Math.PI/360));
+   renderer.setRenderTarget(MIR.rt[k]);renderer.clear();renderer.render(scene,MIR.cam);renderer.setRenderTarget(null);
+   if(hidSelf)m.group.visible=true;
+   m.helmet.visible=hb;m.visor.visible=vb;if(m.cockpit)m.cockpit.root.visible=!!rigWas;
+   MIR.last[k]=now;
+  }
+  sky.position.copy(saveSky);renderer.shadowMap.autoUpdate=saveShadow;pMat.uniforms.scale.value=saveScale;
+ }
+ renderer.setViewport(0,0,W,H);renderer.setScissorTest(false);
+ MIR.ortho.left=0;MIR.ortho.right=W;MIR.ortho.top=H;MIR.ortho.bottom=0;MIR.ortho.updateProjectionMatrix();
+ for(const k of['c','l','r'])if(MIR.quads[k])MIR.quads[k].visible=false;
+ for(const[k,r,show]of[['c0',rects.p1,act[0]],['c1',rects.p2,act[1]]]){
+  const q=MIR.quads[k];q.visible=show;if(!show)continue;
   q.scale.set(-r.w,r.h,1);q.position.set(r.x+r.w/2,H-r.y-r.h/2,0);
  }
  const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(MIR.scene,MIR.ortho);renderer.autoClear=ac;
@@ -3183,7 +3251,6 @@ $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsPanel').onclick=e=>{if(e.target===$('settingsPanel'))toggleSettings(false)};
 $('soundToggle').onclick=()=>{aud();setMute(!muted)};
 $('camToggle').onclick=()=>setCam(nextCam(camMode));
-$('mirrorQuality').onchange=e=>{MIR.pref=e.target.value;MIR.slow=0;_ft=16;MIR.last={c:0,l:0,r:0};saveCamPrefs()};
 $('fsSettingsBtn').onclick=()=>toggleFullscreen();
 $('resetCarBtn').onclick=()=>{if(S==='race'&&!pl.done){respawn(pl);wrongT=0}toggleSettings(false)};
 $('restartRaceBtn').onclick=()=>{if(onlineRaceMode)return;toggleSettings(false);init()};
@@ -3208,7 +3275,7 @@ function resize(){
  const pr=Math.min(devicePixelRatio||1,1.75);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);
  camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();
  camera2.aspect=w/Math.max(1,Math.floor(h/2));camera2.updateProjectionMatrix();
- mapT.w=0;mapT2.w=0}
+ mapT.w=0}
 function render(dt){
  resize();updateParts(dt);weather.update(camera.position,dt);
  for(const fn of mapTicks)fn(dt,clock);
@@ -3230,7 +3297,7 @@ function render(dt){
   renderer.render(scene,camera2);
   restoreInterior(pl2);
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;
-  hideMirrors();
+  drawSplitMirrors(dt);
  }else{
   if(Math.abs(camera.aspect-W/Math.max(1,H))>.001){camera.aspect=W/Math.max(1,H);camera.updateProjectionMatrix()}
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;

@@ -45,9 +45,11 @@ assert.deepStrictEqual(resolveSplitDeviceChange(['gp:0', 'kbd'], 1, 'kbd'), ['gp
  assert.deepStrictEqual(p2, { th: 1, br: 0, st: 1, rate: 0, hb: false }, 'P2 keys move P2');
 }
 
-// 4. Required DOM hooks present
-for (const id of ['modeSingleBtn', 'modeSplitBtn', 'splitSetup', 'p1InputSel', 'p2InputSel', 'carListP2', 'hudP2', 'map2', 'splitDivider', 'splitResizeWarn', 'splitEnd']) {
+// 4. Required DOM hooks present (single shared #map, no #map2, keyboard settings section)
+for (const id of ['modeSingleBtn', 'modeSplitBtn', 'splitSetup', 'p1InputSel', 'p2InputSel', 'carListP2', 'hudP2', 'map', 'splitDivider', 'splitResizeWarn', 'splitEnd', 'keyboardSection']) {
  assert(html.includes(`id="${id}"`), `Missing DOM element #${id}`);
 }
+assert(!html.includes('id="map2"'), '#map2 should be removed in favor of shared #map');
+assert(!html.includes('id="mirrorQuality"'), '#mirrorQuality setting should be removed');
 
 console.log('split-screen tests passed');
