@@ -3,15 +3,15 @@ const fs=require('fs'),path=require('path'),assert=require('assert');
 const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*CAMERA-MATH-START\*\/([\s\S]*?)\/\*CAMERA-MATH-END\*\//);
 assert(m,'camera math markers missing');
-const {CAM_TCAM,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects,splitMirrorRects}=
- new Function(m[1]+';return{CAM_TCAM,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects,splitMirrorRects}')();
+const {CAM_CHASE,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects,splitMirrorRects}=
+ new Function(m[1]+';return{CAM_CHASE,CAM_COCKPIT,CAM_ORDER,CAMN,nextCam,lookAngle,ledCount,mirrorTierDown,mirrorRects,splitMirrorRects}')();
 
-// camera cycle visits every mode once and wraps (T-cam and Cockpit only)
-{let c=CAM_TCAM;const seen=[];for(let i=0;i<CAM_ORDER.length;i++){seen.push(c);c=nextCam(c)}
- assert.strictEqual(c,CAM_TCAM,'cycle must wrap');assert.deepStrictEqual([...seen].sort(),[...CAM_ORDER].sort());
+// camera cycle visits every mode once and wraps (Chase cam and Cockpit only)
+{let c=CAM_CHASE;const seen=[];for(let i=0;i<CAM_ORDER.length;i++){seen.push(c);c=nextCam(c)}
+ assert.strictEqual(c,CAM_CHASE,'cycle must wrap');assert.deepStrictEqual([...seen].sort(),[...CAM_ORDER].sort());
  assert.strictEqual(CAM_ORDER.length,2);
  assert.strictEqual(nextCam(99),CAM_ORDER[0],'unknown mode recovers');
- assert.strictEqual(CAMN[CAM_TCAM],'T-cam');assert.strictEqual(CAMN[CAM_COCKPIT],'Cockpit')}
+ assert.strictEqual(CAMN[CAM_CHASE],'Chase cam');assert.strictEqual(CAMN[CAM_COCKPIT],'Cockpit')}
 
 // look-behind curve: 0 -> 0, 1 -> PI, monotonic, clamped
 assert.strictEqual(lookAngle(0),0);assert(Math.abs(lookAngle(1)-Math.PI)<1e-9);

@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v2';
+const CACHE_NAME = 'apex-v3';
 const PRECACHE = [
   '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',
