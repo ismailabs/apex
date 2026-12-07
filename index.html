@@ -436,6 +436,12 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
    <button type="button" id="camToggle">Camera: Chase cam</button>
    <button type="button" id="fsSettingsBtn" hidden>Full screen</button>
   </div>
+  <div id="mirrorSection" class="ssection">
+   <h3>Rear-View Mirrors (Cockpit)</h3>
+   <label class="gopt">Single Player<input type="checkbox" id="mirSingleChk" checked></label>
+   <label class="gopt">Split Screen: Player 1<input type="checkbox" id="mirP1Chk" checked></label>
+   <label class="gopt">Split Screen: Player 2<input type="checkbox" id="mirP2Chk" checked></label>
+  </div>
   <div id="raceActions" class="ssection" hidden>
    <h3>Race</h3>
    <div class="gactions">
@@ -2382,14 +2388,15 @@ function splitMirrorRects(W,H){
  return{p1:{x:cx,y:off,w:cw,h:ch},p2:{x:cx,y:hTop+off,w:cw,h:ch}};
 }
 /*CAMERA-MATH-END*/
-const COCKPIT_FOV=76;
+const COCKPIT_FOV=70;
 const COCKPIT_NEAR=.1,DEFAULT_NEAR=.5;
 const WHEEL_LOCK=2.0;
 const FORCE_HALO_ALL=false;
 const CAM_STORE='apexCamera';
-function loadCamPrefs(){try{const p=JSON.parse(localStorage.getItem(CAM_STORE)||'{}');return{mode:CAM_ORDER.includes(p.mode)?p.mode:CAM_CHASE}}catch(_){return{mode:CAM_CHASE}}}
-function saveCamPrefs(){try{localStorage.setItem(CAM_STORE,JSON.stringify({mode:camMode}))}catch(_){}}
-camMode=loadCamPrefs().mode;
+function loadCamPrefs(){try{const p=JSON.parse(localStorage.getItem(CAM_STORE)||'{}');return{mode:CAM_ORDER.includes(p.mode)?p.mode:CAM_CHASE,mirSingle:p.mirSingle!==false,mirP1:p.mirP1!==false,mirP2:p.mirP2!==false}}catch(_){return{mode:CAM_CHASE,mirSingle:true,mirP1:true,mirP2:true}}}
+function saveCamPrefs(){try{localStorage.setItem(CAM_STORE,JSON.stringify({mode:camMode,mirSingle:typeof MIR!=='undefined'?MIR.single:true,mirP1:typeof MIR!=='undefined'?MIR.p1:true,mirP2:typeof MIR!=='undefined'?MIR.p2:true}))}catch(_){}}
+const _camPrefs=loadCamPrefs();
+camMode=_camPrefs.mode;
 for(const cs of camStates)cs.mode=camMode;
 $('camToggle').textContent='Camera: '+CAMN[camMode];
 function resetCameras(){
@@ -2486,9 +2493,9 @@ function updateCameraFor(dt,cam,c,cs){
   const eye=cockpitEye(m,_eye),hs=cs.head;
   hs.x+=(clamp(-(c.pitch||0)*3,-.04,.04)-hs.x)*damp(6,dt);
   hs.z+=(clamp((c.st||0)*sp*.06,-.05,.05)-hs.z)*damp(5,dt);
-  const ex=eye.x+hs.x,ey=eye.y,ez=eye.z+hs.z;
+  const ex=eye.x+hs.x,ey=eye.y+.20,ez=eye.z+hs.z;
   cam.position.copy(m.body.localToWorld(tmp.set(ex,ey,ez)));
-  cam.lookAt(m.body.localToWorld(tmp.set(ex+Math.cos(lookA)*20,ey-.3,ez+Math.sin(lookA)*20)));
+  cam.lookAt(m.body.localToWorld(tmp.set(ex+Math.cos(lookA)*20,ey-1.1,ez+Math.sin(lookA)*20)));
   fov=COCKPIT_FOV+sp*sp*12}
  else{
   // Chase cam: follow a blend of the nose direction and the travel direction, so drifts read clearly
@@ -2523,7 +2530,7 @@ function restoreInterior(c){
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=true;
 }
 function updateCamera(dt){updateCameraFor(dt,camera,onlineRaceMode&&onlineSpectating?getSpectateTarget():pl,camStates[0])}
-const MIR={pref:'auto',tier:'high',on:false,last:{c:0,l:0,r:0,c0:0,c1:0},rt:{},hz:{low:15,high:30},slow:0,cam:new THREE.PerspectiveCamera(30,3.4,.3,900),
+const MIR={pref:'auto',tier:'high',on:false,single:_camPrefs.mirSingle,p1:_camPrefs.mirP1,p2:_camPrefs.mirP2,last:{c:0,l:0,r:0,c0:0,c1:0},rt:{},hz:{low:15,high:30},slow:0,cam:new THREE.PerspectiveCamera(30,3.4,.3,900),
  scene:new THREE.Scene(),ortho:new THREE.OrthographicCamera(0,1,1,0,-1,1),quads:{},key:''};
 MIR.scene.add(MIR.ortho);
 const MIR_RT_SIZE={c:[512,154],l:[256,160],r:[256,160],c0:[448,126],c1:[448,126]},MIR_RT_SIZE_MOBILE={c:[384,116],l:[192,120],r:[192,120],c0:[384,116],c1:[384,116]};
@@ -2568,7 +2575,7 @@ function mirrorPerfGuard(dtMs){
 function hideMirrors(){if(MIR.on){MIR.on=false;$('mirrors').hidden=true}}
 function mirrorsActive(tier){
  const cs=camStates[0];
- return !splitRace&&!onlineSpectating&&driving()&&pl&&cs.mode===CAM_COCKPIT&&cs.look<.3&&tier!=='off';
+ return MIR.single&&!splitRace&&!onlineSpectating&&driving()&&pl&&cs.mode===CAM_COCKPIT&&cs.look<.3&&tier!=='off';
 }
 function drawMirrors(dt){
  MIR.tier=computeMirrorTier();
@@ -2620,7 +2627,7 @@ function drawMirrors(dt){
 }
 function drawSplitMirrors(dt){
  MIR.tier=computeMirrorTier();
- const act=[0,1].map(i=>{const c=i?pl2:pl,cs=camStates[i];return driving()&&c&&cs.mode===CAM_COCKPIT&&cs.look<.3&&MIR.tier!=='off'});
+ const act=[0,1].map(i=>{const c=i?pl2:pl,cs=camStates[i],onMir=i?MIR.p2:MIR.p1;return onMir&&driving()&&c&&cs.mode===CAM_COCKPIT&&cs.look<.3&&MIR.tier!=='off'});
  const on=act[0]||act[1];
  if(on!==MIR.on){MIR.on=on;$('mirrors').hidden=!on}
  if(!on)return;
@@ -3258,7 +3265,7 @@ function syncSettingsUI(){
  $('raceActions').hidden=!inRace;
  $('resetCarBtn').disabled=S!=='race'||pl.done;
  $('restartRaceBtn').hidden=onlineRaceMode;
- setMute(muted);if(splitRace)$('camToggle').textContent='Camera: '+CAMN[camMode];else setCam(camMode);syncFsUI();GYRO.syncUI();
+ setMute(muted);if(splitRace)$('camToggle').textContent='Camera: '+CAMN[camMode];else setCam(camMode);$('mirSingleChk').checked=MIR.single;$('mirP1Chk').checked=MIR.p1;$('mirP2Chk').checked=MIR.p2;syncFsUI();GYRO.syncUI();
 }
 const toggleSettings=show=>{$('settingsPanel').hidden=!show;if(show)syncSettingsUI();checkOrientation()};
 const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;splitNoAiRace=false;document.body.classList.remove('racing','split','cam-cockpit');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncDashVisibility();hideMirrors();syncViewportRestrictions();scheduleInstallNotice()};
@@ -3269,6 +3276,9 @@ $('settingsClose').onclick=()=>toggleSettings(false);
 $('settingsPanel').onclick=e=>{if(e.target===$('settingsPanel'))toggleSettings(false)};
 $('soundToggle').onclick=()=>{aud();setMute(!muted)};
 $('camToggle').onclick=()=>setCam(nextCam(camMode));
+$('mirSingleChk').onchange=e=>{MIR.single=e.target.checked;saveCamPrefs()};
+$('mirP1Chk').onchange=e=>{MIR.p1=e.target.checked;saveCamPrefs()};
+$('mirP2Chk').onchange=e=>{MIR.p2=e.target.checked;saveCamPrefs()};
 $('fsSettingsBtn').onclick=()=>toggleFullscreen();
 $('resetCarBtn').onclick=()=>{if(S==='race'&&!pl.done){respawn(pl);wrongT=0}toggleSettings(false)};
 $('restartRaceBtn').onclick=()=>{if(onlineRaceMode)return;toggleSettings(false);init()};
