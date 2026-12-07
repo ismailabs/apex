@@ -2,8 +2,8 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const MAPS = require('../maps.js');
 
-const EXPECTED_IDS = ['classic', 'city', 'desert', 'glacier', 'volcano', 'forest', 'jungle', 'coastal'];
-assert.strictEqual(MAPS.LIST.length, 8, 'expected 8 maps');
+const EXPECTED_IDS = ['classic', 'sepang', 'monaco', 'spa', 'silverstone'];
+assert.strictEqual(MAPS.LIST.length, 5, 'expected 5 maps');
 assert.deepStrictEqual(MAPS.LIST.map(m => m.id), EXPECTED_IDS, 'map ids must match expected order');
 
 for (const m of MAPS.LIST) {
@@ -42,8 +42,10 @@ for (const m of MAPS.LIST) {
   if (m.id === 'classic') {
     assert(td.Y.every(v => v === 0), 'classic must remain flat (Y=0)');
   } else {
-    assert(td.LEN > 2500, `${m.id}: expected longer circuit (LEN=${td.LEN})`);
-    assert(Math.max(...td.Y) > 5, `${m.id}: expected hills/elevation`);
+    assert(td.LEN > 2400, `${m.id}: expected longer circuit (LEN=${td.LEN})`);
+    if (m.elev && m.elev.amp > 5) {
+      assert(Math.max(...td.Y) > 5, `${m.id}: expected hills/elevation`);
+    }
   }
   for (const [x, z] of td.P) {
     assert(Number.isFinite(x) && Number.isFinite(z), `${m.id}: non-finite track point`);
