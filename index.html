@@ -1559,10 +1559,13 @@ return { DEFS: [...DEFS, ...NEWCARS], mergeCar };
 })();
 
 const LINEUP=['mp44','laferrari','chiron','jesko','gt3rs','svj','valkyrie','m720s'];
+function tagCar(m,id){
+ m.carId=id;m.glass=[];
+ m.body.traverse(o=>{if(o.isMesh&&o.material&&o.material.transparent&&o.material.opacity<.9&&o.material.side===THREE.DoubleSide)m.glass.push(o)});
+ return m;
+}
 const CARS=LINEUP.map(id=>{const d=HC.DEFS.find(q=>q.id===id);return{id,name:d.name,liv:d.liv,ui:d.ui,
- build:()=>{const m=HC.mergeCar(d.build(d.liv));m.carId=id;m.glass=[];
-  m.body.traverse(o=>{if(o.isMesh&&o.material&&o.material.transparent&&o.material.opacity<.9&&o.material.side===THREE.DoubleSide)m.glass.push(o)});
-  return m}}});
+ build:()=>tagCar(HC.mergeCar(d.build(d.liv)),id)}});
 
 /* ---------- livery previews rendered from the real 3D model ---------- */
 let selected=0;
@@ -1725,7 +1728,7 @@ const ALT_LIV=[
  {m:'#ee2a1b',d:'#15161a',a:'#f1f1ec'},{m:'#f2c200',d:'#101010',a:'#d40000'},{m:'#1c1f26',d:'#0e1013',a:'#2f7bff'},{m:'#8a3df0',d:'#15181d',a:'#ffd23f'},
  {m:'#0f9d8a',d:'#17181c',a:'#f2f2f2'},{m:'#ff4fa3',d:'#15171a',a:'#ffffff'},{m:'#c9ccd2',d:'#14161c',a:'#e10600'},{m:'#3a3f4b',d:'#15161a',a:'#ff8a00'}];
 const POOL_A=CARS.map(c=>c.build());                                                    // player + 7 AI
-const POOL_B=CARS.map((c,i)=>HC.mergeCar(HC.DEFS.find(q=>q.id===c.id).build(ALT_LIV[i]))); // 8 more AI, alternate liveries
+const POOL_B=CARS.map((c,i)=>tagCar(HC.mergeCar(HC.DEFS.find(q=>q.id===c.id).build(ALT_LIV[i])),c.id)); // 8 more AI, alternate liveries
 const models=[],slotCar=[],slotLiv=[];
 function assignGrid(useSplit=splitRace){
  const field=[];
@@ -2345,7 +2348,7 @@ function syncDashVisibility(){
 function setCamFor(pIdx,m){camStates[pIdx].mode=m;camStates[pIdx].snap=true;if(pIdx===0){camMode=m;camSnap=true;$('camToggle').textContent='Camera: '+CAMN[m];saveCamPrefs();syncDashVisibility()}}
 function setCam(m){setCamFor(0,m);if(splitRace)setCamFor(1,m)}
 function wantsLookBack(pIdx){
- if(S!=='race'&&S!=='count')return false;
+ if(!driving()||paused||!$('settingsPanel').hidden)return false;
  if(splitRace){
   const dev=playerDevices[pIdx]||'kbd';
   if(dev.startsWith('gp:')){const g=GAMEPAD.getPadState(parseInt(dev.slice(3),10));if(g.connected&&g.buttons.look)return true}
@@ -2834,7 +2837,8 @@ function gpReadState(gp){
   st,th,br:lt,hb:back||hbBtn,
   buttons:{
    confirm,back,reset,
-   cam:pressed(4)||pressed(5),
+   cam:pressed(4),
+   look:pressed(5)||pressed(11),
    mute:pressed(8),pause:pressed(9),
    up:dUp||stickY<-0.55,down:dDown||stickY>0.55,
    left:dLeft||ax[0]<-0.55,right:dRight||ax[0]>0.55
@@ -2844,7 +2848,7 @@ function gpReadState(gp){
 /*GAMEPAD-MATH-END*/
 const GAMEPAD=(()=>{
  const STORE='apexGamepad';
- const EMPTY={connected:false,st:0,th:0,br:0,hb:false,buttons:{confirm:false,back:false,reset:false,cam:false,mute:false,pause:false,up:false,down:false,left:false,right:false}};
+ const EMPTY={connected:false,st:0,th:0,br:0,hb:false,buttons:{confirm:false,back:false,reset:false,cam:false,look:false,mute:false,pause:false,up:false,down:false,left:false,right:false}};
  let activeIndex=-1,prev={},navCd=0,rumbleCd=[0,0],rumbleOn=true,lastId='',lastPadSig='';
  const padStates=new Map(),prevPadButtons=new Map();
  try{const p=JSON.parse(localStorage.getItem(STORE)||'{}');if(typeof p.rumble==='boolean')rumbleOn=p.rumble}catch(_){}

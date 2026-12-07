@@ -72,4 +72,16 @@ function mockPad(overrides={}){
  assert.strictEqual(s.st,-1,'stick outside deadzone takes priority');
 }
 
+// LB cycles camera; RB / R3 hold look-behind (separate buttons)
+{
+ const lb=gpReadState(mockPad({buttons:{4:btn(1,true)}}));
+ assert.strictEqual(lb.buttons.cam,true);assert.strictEqual(lb.buttons.look,false);
+ const rb=gpReadState(mockPad({buttons:{5:btn(1,true)}}));
+ assert.strictEqual(rb.buttons.look,true);assert.strictEqual(rb.buttons.cam,false);
+ const r3=gpReadState(mockPad({buttons:{11:btn(1,true)}}));
+ assert.strictEqual(r3.buttons.look,true);
+ const none=gpReadState(mockPad());
+ assert.strictEqual(none.buttons.look,false);assert.strictEqual(none.buttons.cam,false);
+}
+
 console.log('gamepad tests passed');
