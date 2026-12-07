@@ -86,7 +86,9 @@ Run the regression tests from the repository root:
 
 ```bash
 node tests/gamepad.test.js
+node tests/camera.test.js
 node tests/gyro.test.js
+node tests/splitscreen.test.js
 node tests/maps.test.js
 node tests/meta-pwa.test.js
 node tests/net.test.js

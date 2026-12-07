@@ -140,6 +140,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #tHb{grid-column:1 / -1;justify-self:end;width:104px;height:42px;font-size:16px;letter-spacing:.5px}
 #tBrake{width:76px;height:66px;font-size:18px}
 #tGas{width:86px;height:86px;font-size:20px;border-color:rgba(225,6,0,.75)}
+#camPad{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 112px);display:flex;gap:22px;pointer-events:auto;touch-action:none}
+#tCam,#tLook{width:62px;height:44px;font-size:16px;letter-spacing:.5px}
 #rotateWarn{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);text-align:center;padding:24px}
 #rotateWarn svg{width:72px;height:72px;color:var(--acc);animation:tilt 1.8s ease-in-out infinite}
 #rotateWarn h2{font-size:40px;font-weight:800;margin:0;line-height:1}
@@ -345,7 +347,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
   <button type="button" class="sec" id="startGyroBtn">Gyro Control</button>
   <button type="button" class="sec" id="onlineBtn">Online</button>
  </div>
- <p id="ctrlHint" style="font-size:17px">W A S D or arrow keys to drive. S brakes, then reverses. Space is the handbrake. R resets the car. C changes camera. M mutes.</p>
+ <p id="ctrlHint" style="font-size:17px">W A S D or arrow keys to drive. S brakes, then reverses. Space is the handbrake. R resets the car. C changes camera. B (hold) looks behind. M mutes.</p>
 </div></div>
 <div class="screen" id="online" hidden>
  <div class="box" id="onlineSignIn">
@@ -414,6 +416,10 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
   <button type="button" class="tbtn" id="tBrake" aria-label="Brake or Reverse">BRAKE</button>
   <button type="button" class="tbtn" id="tGas" aria-label="Throttle">GAS</button>
  </div>
+ <div id="camPad">
+  <button type="button" class="tbtn" id="tCam" aria-label="Change camera">CAM</button>
+  <button type="button" class="tbtn" id="tLook" aria-label="Look behind (hold)">REAR</button>
+ </div>
 </div>
 <div id="settingsPanel" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
  <div class="gbox">
@@ -454,7 +460,8 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
     <div><span>Brake / Rev</span><span class="gpKey">LT</span></div>
     <div><span>Drift</span><span class="gpKey">B / X</span></div>
     <div><span>Reset Car</span><span class="gpKey">Y</span></div>
-    <div><span>Camera</span><span class="gpKey">LB / RB</span></div>
+    <div><span>Camera</span><span class="gpKey">LB</span></div>
+    <div><span>Look behind</span><span class="gpKey">RB / R3 (hold)</span></div>
     <div><span>Pause</span><span class="gpKey">Start</span></div>
     <div><span>Mute</span><span class="gpKey">Select</span></div>
    </div>
@@ -2648,12 +2655,17 @@ function pickMap(i){
 /* ================= MOBILE, ORIENTATION & FULLSCREEN ================= */
 const isMobile=matchMedia('(pointer: coarse)').matches||matchMedia('(any-pointer: coarse)').matches||(navigator.maxTouchPoints>0&&/Android|iPhone|iPad|iPod|Mobile|Macintosh/i.test(navigator.userAgent));
 let mobileUI=isMobile,paused=false;
-const T_IN={left:false,right:false,th:false,br:false,hb:false};
-const TOUCH_BTNS=[['tLeft','left'],['tRight','right'],['tGas','th'],['tBrake','br'],['tHb','hb']];
+const T_IN={left:false,right:false,th:false,br:false,hb:false,look:false,camTap:false};
+const TOUCH_BTNS=[['tLeft','left'],['tRight','right'],['tGas','th'],['tBrake','br'],['tHb','hb'],['tLook','look'],['tCam','camTap']];
 function clearTouch(){for(const[id,key]of TOUCH_BTNS){T_IN[key]=false;$(id).classList.remove('active')}}
+function ctrlHintText(gpOn){
+ if(gpOn)return 'Controller ready: L-Stick/D-Pad steer, RT/A gas, LT brake/reverse, B/X drift, Y reset, LB camera, RB look behind, Start pause.';
+ if(mobileUI)return 'Tap Start Race for landscape play. Use Full for true full-screen play on supported devices. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake, CAM switches view, REAR (hold) looks behind.';
+ return 'W A S D or arrow keys to drive. S brakes, then reverses. Space is the handbrake. R resets the car. C changes camera. B (hold) looks behind. M mutes.';
+}
 function enableMobileUI(){
  mobileUI=true;document.body.classList.add('mobile');
- $('ctrlHint').textContent='Tap Start Race for landscape play. Use Full for true full-screen play on supported devices. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake.';
+ if(!splitMode)$('ctrlHint').textContent=ctrlHintText(GAMEPAD.state.connected);
  $('fsBtn').textContent='Full';
  if(driving())$('touchUI').hidden=false;
  setMute(muted);setCam(camMode);
@@ -2753,12 +2765,14 @@ try{addEventListener('load',()=>{
 function syncTouches(e){
  if(e.cancelable)e.preventDefault();
  if(!mobileUI)enableMobileUI();
- const next={left:false,right:false,th:false,br:false,hb:false};
+ const next={left:false,right:false,th:false,br:false,hb:false,look:false,camTap:false};
  const rects=TOUCH_BTNS.map(([id,key])=>[key,$(id).getBoundingClientRect()]);
  for(let i=0;i<e.touches.length;i++){
   const t=e.touches[i],x=t.clientX,y=t.clientY;
   for(const[key,r]of rects)if(x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+8)next[key]=true}
- for(const[id,key]of TOUCH_BTNS){T_IN[key]=next[key];$(id).classList.toggle('active',next[key])}}
+ const wasCam=T_IN.camTap;
+ for(const[id,key]of TOUCH_BTNS){T_IN[key]=next[key];$(id).classList.toggle('active',next[key])}
+ if(!wasCam&&T_IN.camTap&&driving()){setCam(nextCam(camMode));try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}}
 ['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>$('touchUI').addEventListener(ev,syncTouches,{passive:false}));
 addEventListener('touchstart',()=>{if(!mobileUI)enableMobileUI()},{once:true,passive:true});
 addEventListener('resize',checkOrientation);
@@ -2985,10 +2999,10 @@ const GAMEPAD=(()=>{
    const name=(gp.id||'Controller').replace(/\s*\(.*?\)\s*/g,' ').trim()||'Gamepad';
    el.textContent=pads.length>1?`${pads.length} controllers connected (${pads.map(p=>p.name).join(', ')})`:'Connected: '+name;
    el.classList.add('on');
-   if(hint&&!splitMode)hint.textContent='Controller ready: L-Stick/D-Pad steer, RT/A gas, LT brake/reverse, B/X drift, Y reset, LB/RB camera, Start pause.';
+   if(hint&&!splitMode)hint.textContent=ctrlHintText(true);
   }else{
    el.textContent='No controller detected. Press any button on your gamepad.';el.classList.remove('on');
-   if(hint&&!splitMode)hint.textContent=mobileUI?'Tap Start Race for full-screen landscape play. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake.':'W A S D or arrow keys to drive. S brakes, then reverses. Space is the handbrake. R resets the car. C changes camera. M mutes.';
+   if(hint&&!splitMode)hint.textContent=ctrlHintText(false);
   }
   if($('gpRumble'))$('gpRumble').checked=rumbleOn;
  }
@@ -3289,11 +3303,10 @@ function setMode(isSplit){
  $('splitSetup').hidden=!splitMode;
  $('carLabel').textContent=splitMode?'Player 1 Car':'Select Car';
  if(splitMode){
-  $('ctrlHint').textContent='Split Screen: P1 (top) uses W A S D + Space or Controller; P2 (bottom) uses Arrows + Right Shift or Controller. R / Slash resets.';
+  $('ctrlHint').textContent='Split Screen: P1 (top) uses W A S D + Space, C camera, B look behind; P2 (bottom) uses Arrows + Right Shift, . camera, , look behind (or Controllers). R / Slash resets.';
   syncSplitInputUI();
  }else{
-  const gp=GAMEPAD.state;
-  $('ctrlHint').textContent=gp.connected?'Controller ready: L-Stick/D-Pad steer, RT/A gas, LT brake/reverse, B/X drift, Y reset, LB/RB camera, Start pause.':mobileUI?'Tap Start Race for landscape play. Use Full for true full-screen play on supported devices. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake.':'W A S D or arrow keys to drive. S brakes, then reverses. Space is the handbrake. R resets the car. C changes camera. M mutes.';
+  $('ctrlHint').textContent=ctrlHintText(GAMEPAD.state.connected);
  }
 }
 function syncViewportRestrictions(){
