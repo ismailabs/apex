@@ -13,6 +13,18 @@ for (const m of MAPS.LIST) {
   assert.strictEqual(typeof m.buildEnv, 'function', `${m.id} missing buildEnv function`);
 }
 
+// Monaco's authored circuit and profile must come from the current detailed layout.
+{
+  const monaco = MAPS.LIST.find(m => m.id === 'monaco');
+  assert.strictEqual(monaco.cp.length, 156, 'Monaco control points must use the latest traced layout');
+  assert.deepStrictEqual(monaco.startAt, [238.1, 453.4], 'Monaco start point must match the latest layout');
+  assert.strictEqual(monaco.ox, 538);
+  assert.strictEqual(monaco.oy, 526);
+  const td = MAPS.buildTrackData(monaco);
+  assert(td.LEN > 2700 && td.LEN < 2800, `Monaco lap length unexpected: ${td.LEN}`);
+  assert(Math.max(...td.Y) > 30, 'Monaco elevation profile must include the Casino hill');
+}
+
 // loop() output finite
 {
   const pts = MAPS.loop(16, [[2, 0.15, 0], [3, 0.1, 1]], 1.4, 0.5);

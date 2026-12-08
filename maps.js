@@ -25,7 +25,7 @@ const APEX_MAPS = (() => {
   // Sepang International Circuit (GP layout, clockwise). SVG viewBox 1200x900.
   const SEPANG_CP = [[1015,500],[760,500],[560,500],[470,500],[415,488],[405,445],[455,415],[525,420],[565,350],[610,275],[740,225],[860,188],[845,355],[915,425],[1020,365],[1112,490],[1070,640],[930,665],[820,660],[795,700],[790,810],[711,775],[628,745],[526,775],[459,704],[467,615],[720,585],[960,585],[1022,570],[1034,535],[1008,503]];
   // Circuit de Monaco (clockwise). SVG viewBox 1120x850.
-  const MONACO_CP = [[260,660],[260,585],[260,454],[325,344],[520,263],[669,277],[781,362],[818,420],[800,462],[745,472],[675,493],[462,516],[416,540],[395,580],[418,640],[490,700],[520,745],[462,792],[380,795],[290,775],[260,730]];
+  const MONACO_CP = [[238.1,453.4],[250.2,443.4],[263,434.1],[275.1,423.9],[291,410.2],[305.1,398.3],[321.2,384.6],[335.4,373],[344.1,367.1],[353.8,363.7],[363.9,364.9],[370.8,368.4],[379.3,374.5],[387.7,380.9],[396.3,387],[413.9,398.5],[429.5,408.4],[447.3,419.6],[465.3,430.6],[480.9,440.4],[498.8,451.6],[514.5,461.3],[532.5,472.2],[551,482.2],[567.8,489.9],[586.8,498.9],[602.9,507.8],[620.7,519.2],[637.9,531.3],[653.6,540.9],[668,547.3],[683.4,550.1],[698.8,547.4],[710.2,541.1],[720.5,529.4],[726.5,514.9],[729.2,502],[732.4,483.9],[735.1,473.7],[738,466.4],[744.3,458.3],[753.1,452.9],[763.1,449.7],[773.4,447.4],[783.7,445.3],[801.8,441.8],[822.5,437.8],[843.2,433.9],[853.5,432],[864,430.6],[874.3,431.2],[883.2,435.8],[888,444.4],[887.1,454.5],[882.8,464],[879.8,471.2],[879.2,481.2],[884.2,489.8],[893.2,494.1],[903.4,493.5],[913.6,492.7],[923.1,496.3],[929.7,503.9],[931.1,513.7],[926.9,522.8],[919.4,530],[912.9,534.5],[904,540.2],[892.9,547.2],[877.6,557.6],[860,569.1],[842,580],[825.7,588.7],[806.4,597],[788.8,602.5],[768.1,606.5],[747.2,608],[728.7,607.5],[707.9,604.6],[690,600.1],[670.3,592.8],[651.3,583.7],[634.9,575.3],[616.5,565],[600.6,555.7],[582.5,544.9],[564.4,534],[557.6,530.1],[548.1,525.7],[537.9,523.9],[527.8,526],[518,529.6],[507.9,530.3],[500.8,527.6],[493.3,520.5],[488,511.5],[483,502.3],[476.5,494.1],[462.5,482.1],[447.8,471],[433.1,459.8],[416.3,447.2],[399.5,434.4],[386.8,425.1],[380.1,420.9],[370.5,416.9],[360.3,416.6],[350.5,420],[341.5,425.4],[333,431.6],[324.6,438.1],[308.7,451.8],[300,461.6],[295.2,470.9],[292.6,483.7],[290.3,496.5],[284.7,508.3],[276.8,518.9],[266.6,530.9],[259.2,538.4],[250.7,544.3],[240.7,547.4],[230.5,549.5],[221.5,554.2],[215.1,562.3],[211.9,569.5],[209.1,579.6],[207.2,589.9],[205.6,605.7],[205.3,624.1],[207.6,645],[210.4,655.1],[213.1,665.2],[213.6,672.9],[210,682.2],[201.7,687.6],[191.7,687.4],[182.2,683.1],[173.5,677.1],[165.2,670.7],[157.1,664],[151.6,658.4],[146.3,649.6],[145.6,639.6],[149.4,630],[154.3,620.7],[157.9,610.8],[160.3,600.6],[164.4,579.9],[170.5,559.8],[178.4,543.1],[188.9,524.9],[199.2,509.6],[211.4,492.5],[223.6,475.3],[230.7,464.2]];
   // Circuit de Spa-Francorchamps (GP layout, clockwise). SVG viewBox 1000x700. Start/finish on the La Source straight; Bus Stop reshaped to exit west.
   const SPA_CP = [[270,592],[225,585],[205,555],[227,492],[297,438],[300,380],[288,325],[330,255],[373,224],[502,168],[632,112],[695,103],[739,130],[777,207],[759,275],[822,326],[802,394],[752,462],[799,520],[818,571],[739,586],[675,563],[603,595],[520,554],[470,466],[410,455],[375,490],[378,540],[360,583],[320,592]];
   // Silverstone Circuit (GP layout, simplified). SVG viewBox 1000x680. The SVG outline overlaps itself near Club, so the return strand is routed around the south of the Hamilton straight.
@@ -50,11 +50,11 @@ const APEX_MAPS = (() => {
       ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x6e7178, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'monaco', name: 'Monaco, France', desc: 'Tight street circuit: harbour yachts, Casino hill and a long tunnel.',
+    { id: 'monaco', name: 'Monaco, France', desc: 'Faithful street circuit: Sainte Devote, Casino hill, the Fairmont hairpin, the tunnel and the harbour chicane.',
       difficulty: 'Hard', weatherLabel: 'Sunny',
-      cp: MONACO_CP, sc: 1.25, ox: 499, oy: 541, startAt: [260, 560],
-      elev: { amp: 1, v2: true, maxGrade: 0.07, harmonics: [[1, 0, 0]],
-              knots: [[260,560,0],[260,500,0.6],[260,454,1.5],[300,380,9.5],[325,344,11.5],[420,290,14],[520,263,15],[669,277,14],[740,330,11],[781,362,8],[818,420,4],[745,472,2],[640,497,1],[462,516,0.4],[395,580,0.4],[520,745,0.4],[390,775,0.8],[262,670,0.3]] },
+      cp: MONACO_CP, sc: 1.25, ox: 538, oy: 526, startAt: [238.1, 453.4],
+      elev: { amp: 1, v2: true, maxGrade: 0.085, harmonics: [[1, 0, 0]],
+              knots: [[238.1,453.4,6],[353.8,363.7,9.5],[447.3,419.6,14.5],[551,482.2,22],[653.6,540.9,29],[698.8,547.4,31],[732.4,483.9,33],[744.3,458.3,34],[843.2,433.9,33],[883.2,435.8,30.5],[884.2,489.8,27],[892.9,547.2,17],[768.1,606.5,9],[651.3,583.7,3.2],[493.3,520.5,2.4],[433.1,459.8,2.2],[360.3,416.6,2.1],[300,461.6,2.3],[284.7,508.3,2.3],[211.9,569.5,1.9],[210,682.2,1.5],[146.3,649.6,2.4],[178.4,543.1,4]] },
       sky: { horizon: 0xd2e7f5, top: 0x2f86d6, sunColor: 0xfff0cc, sunDir: [-0.3, 0.75, 0.4], sunIntensity: 1.1,
              hemiSky: 0xd0e8ff, hemiGround: 0x7a7260, hemiIntensity: 0.55, ambientIntensity: 0.25, fogNear: 240, fogFar: 1100, nightMode: false },
       ground: { base: 0x8a8372, particle: [138, 131, 114], road: 0x2b2b30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e6e6 },
@@ -826,82 +826,6 @@ const APEX_MAPS = (() => {
     return added;
   }
 
-  // ---- Monaco builder ------------------------------------------------------
-  // ---- Monaco helpers (new; used by buildMonaco only) ------------------------
-  // Height-field hillside that follows the road: terrain = road height near the track, climbing
-  // inland, sunk under the harbour and the open sea. One mesh, vertex colours, built once.
-  // o: { hub:[x,z] (point the land rises away from), relief, water:{x0,x1,z0,z1}, sea:{x,z}, lift(nn,x,z), cell, margin }
-  function addHillsideTerrain(ctx, o = {}) {
-    const { THREE, scene, track, disposeList } = ctx;
-    const { N, P, Y, WALL, BX, BZ } = track;
-    const cell = o.cell || 16, margin = o.margin || 520, hub = o.hub || [0, 0];
-    const relief = o.relief === undefined ? 75 : o.relief, water = o.water || null, sea = o.sea || null;
-    const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
-    const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-    const vnoise = (x, z) => {
-      const xi = Math.floor(x), zi = Math.floor(z), fx = ss(x - xi), fz = ss(z - zi);
-      const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
-      return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
-    };
-    const nearest = (x, z) => {
-      let b = 1e18, bi = 0;
-      for (let i = 0; i < N; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) { b = d; bi = i; } }
-      return { d: Math.sqrt(b), i: bi, y: Y[bi] };
-    };
-    const rectDist = (x, z) => water ? Math.hypot(Math.max(water.x0 - x, 0, x - water.x1), Math.max(water.z0 - z, 0, z - water.z1)) : 1e9;
-    const inWater = (x, z, pad = 0) => !!water && x > water.x0 - pad && x < water.x1 + pad && z > water.z0 - pad && z < water.z1 + pad;
-    const inSea = (x, z, pad = 0) => !!sea && (z > sea.z - pad || x > sea.x - pad);
-    const heightAt = (x, z, nn) => {
-      const n = nn || nearest(x, z), d = n.d;
-      const hd = Math.hypot(x - hub[0], z - hub[1]);
-      let rise = relief * ss((hd - 150) / 520) * (0.65 + 0.7 * vnoise(x / 170 + 3, z / 170 - 5)) + 7 * (vnoise(x / 60, z / 60) - 0.5);
-      if (rise > 14) rise = rise * 0.7 + Math.round(rise / 9) * 9 * 0.3;           // stepped terraces
-      const sm = (track.slope ? Math.abs(track.slope[n.i]) : 0) * cell * 0.6 * (1 - ss((d - 12) / 8));   // keeps the triangulated surface under the road on slopes
-      let h = n.y - (0.2 + sm + 0.6 * ss((d - (WALL + 4)) / 18)) + Math.max(rise, 0) * ss((d - (WALL + 10)) / 130);
-      if (o.lift) h += o.lift(n, x, z);
-      if (water) { const sw = (1 - ss(rectDist(x, z) / 8)) * ss((d - (WALL + 5)) / 8); h = h * (1 - sw) - 2.8 * sw; }
-      if (sea) { const sw = Math.max(ss((z - sea.z) / 60), ss((x - sea.x) / 60)); h = h * (1 - sw) - 3.2 * sw; }
-      return h;
-    };
-    const S = { pave: [0.33, 0.33, 0.35], stone: [0.64, 0.60, 0.53], town: [0.66, 0.60, 0.50], scrub: [0.45, 0.49, 0.34], garden: [0.31, 0.45, 0.27], rock: [0.62, 0.58, 0.52], quay: [0.70, 0.66, 0.60] };
-    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    const x0 = BX[0] - margin, z0 = BZ[0] - margin;
-    const nx = Math.ceil((BX[1] - BX[0] + 2 * margin) / cell), nz = Math.ceil((BZ[1] - BZ[0] + 2 * margin) / cell);
-    const pos = [], col = [], idx = [], hv = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-      const x = x0 + i * cell, z = z0 + j * cell, nn = nearest(x, z), h = heightAt(x, z, nn), rel = h - nn.y;
-      pos.push(x, h, z); hv[j * (nx + 1) + i] = h;
-      let c = mix(S.scrub, S.rock, ss((rel - 14) / 40));
-      c = mix(c, S.garden, ss((vnoise(x / 38 + 9, z / 38) - 0.58) / 0.12) * 0.8 * (1 - ss((rel - 50) / 20)));
-      c = mix(c, S.town, (1 - ss((nn.d - (WALL + 30)) / 70)) * 0.75);
-      c = mix(S.pave, c, ss((nn.d - (WALL + 2)) / 6));
-      c = mix(c, S.stone, ss((nn.d - (WALL + 3)) / 3) * (1 - ss((nn.d - (WALL + 14)) / 6)) * 0.8);
-      if (water && h > -0.6) { const rd = rectDist(x, z); c = mix(S.quay, c, ss((rd - 4) / 8)); }
-      col.push(c[0], c[1], c[2]);
-    }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx); geo.computeVertexNormals();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-    scene.add(mesh); disposeList.push(geo, mat);
-    // height of the rendered (triangulated) surface, same split as the index buffer
-    const surfaceAt = (x, z) => {
-      const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
-      const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j)), W = nx + 1;
-      const ha = hv[j * W + i], hb = hv[j * W + i + 1], hc = hv[(j + 1) * W + i], hd = hv[(j + 1) * W + i + 1];
-      return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
-    };
-    return { mesh, heightAt, surfaceAt, nearest, inWater, inSea, rectDist };
-  }
-
-  // Sponsor boards on both barriers, one InstancedMesh per brand (a handful of draw calls in total).
-  // brands: [{ text, bg, fg }]. o: { every, maxCurv, w, h, y0, skip(i) }. Old addSponsorBoards is unchanged.
   function addSponsorBoardsInst(ctx, added, brands, o = {}) {
     const { THREE, track, tex, instanced, disposeList } = ctx;
     const { N, T, CURV, WALL, Y, at } = track;
@@ -973,231 +897,719 @@ const APEX_MAPS = (() => {
     return report;
   }
 
-  // ---- Monaco ---------------------------------------------------------------------
+
+  // ---- Updated Monaco builder and map-specific helpers --------------------
+const MC_K = 1.45, MC_X0 = 394, MC_Y0 = 140, MC_CX = 540, MC_CY = 530;
+const mcPx2Cp = (x, y) => [(x - MC_X0) * MC_K + MC_CX, (y - MC_Y0) * MC_K + MC_CY];
+// Mediterranean (harbour + open sea) outline and the yacht mooring basin, in map pixels
+const MC_SEA = [[262,140],[300,95],[345,100],[380,138],[440,168],[480,192],[545,206],[600,192],[660,170],[700,158],[1500,158],[1500,1500],[-200,1500],[-200,420],[100,370],[180,340],[195,300],[215,262],[255,215]];
+const MC_HARBOUR = [[275,140],[330,128],[395,152],[470,188],[540,203],[600,192],[660,178],[690,205],[640,332],[330,342],[262,255]];
+// Quality: 'low' | 'high'
+function mcQuality(ctx) {
+  let q = ctx.quality || (ctx.settings && ctx.settings.quality) || (ctx.opts && ctx.opts.quality) || null;
+  try { if (!q && typeof window !== 'undefined') q = window.APEX_QUALITY || (window.localStorage && window.localStorage.getItem('apexQuality')); } catch (e) {}
+  if (typeof q === 'string') { q = q.toLowerCase(); if (q === 'low' || q === 'high') return q; }
+  try {
+    if (typeof navigator !== 'undefined') {
+      const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent || ''));
+      if (mobile || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) return 'low';
+    }
+  } catch (e) {}
+  return 'high';
+}
+function mcPip(poly, x, z) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function mcPolyDist(poly, x, z) {
+  let m = 1e18;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)), ex = a[0] + dx * t - x, ez = a[1] + dz * t - z;
+    const d = ex * ex + ez * ez; if (d < m) m = d;
+  }
+  return Math.sqrt(m);
+}
+// Triangular prism (gable roof / pediment): cross-section in x-y (width w, height h), extruded along z (depth d)
+function mcPrism(THREE, w, h, d) {
+  const a = w / 2, b = d / 2, v = [-a, 0, b, a, 0, b, 0, h, b, -a, 0, -b, 0, h, -b, a, 0, -b];
+  const pos = [];
+  const P = i => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
+  pos.push(...P(0), ...P(1), ...P(2), ...P(3), ...P(4), ...P(5));
+  for (const q of [[0, 2, 4, 3], [1, 5, 4, 2], [0, 3, 5, 1]]) pos.push(...P(q[0]), ...P(q[1]), ...P(q[2]), ...P(q[0]), ...P(q[2]), ...P(q[3]));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+
+
   function buildMonaco(ctx) {
-    const { THREE, scene, track, tex, instanced, lam, disposeList, rand, onTick } = ctx;
-    const { N, P, T, HW, WALL, Y, CURV, at, clearOf } = track;
-    const added = [];
-    const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
-    const unit = () => new THREE.BoxGeometry(1, 1, 1);
+      const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand, onTick } = ctx;
+      const { N, P, T, HW, WALL, Y, CURV, at, clearOf } = track;
+      const NR = track.NR || P.map((p, i) => [-Math.sin(T[i]), Math.cos(T[i])]);
+      const slope = track.slope || new Float32Array(N);
+      const added = [];
+      const HI = mcQuality(ctx) === 'high';
+      const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+      const unit = () => new THREE.BoxGeometry(1, 1, 1);
+      const lamCache = {}, L = c => lamCache[c] || (lamCache[c] = lam(c));
+      const safe = (name, fn) => { try { fn(); } catch (e) { if (typeof console !== 'undefined') console.warn('[monaco] ' + name + ' skipped:', e); } };
 
-    // Pale limestone ridge line far behind the town (lighter than the old dark ring)
-    addHillRing(ctx, added, [[900, 150, 0xb7b09f], [740, 80, 0xa3ad92]]);
+      // Distant pale limestone ridges behind the town
+      addHillRing(ctx, added, [[1250, 170, 0xb7b09f], [1000, 95, 0xa3ad92]]);
 
-    buildCommonTrack(ctx, {
-      groundTex: tex(256, 256, (g, w, h) => { g.fillStyle = '#8a8372'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.14)'; g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3); } }, 220, 220),
-      groundY: -4.5,
-      curbA: 0xd61f1f, curbB: 0xf4f4f4,
-      wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#e4e6e9', emissive: 0x15171a }
-    });
+      buildCommonTrack(ctx, {
+        groundTex: tex(256, 256, (g, w, h) => { g.fillStyle = '#8a8372'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.14)'; g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3); } }, 220, 220),
+        groundY: -4.5,
+        curbA: 0xd61f1f, curbB: 0xf4f4f4,
+        wallOpts: { colorA: '#d61f1f', colorB: '#f4f4f4', base: '#e4e6e9', emissive: 0x15171a }
+      });
 
-    // Harbour rectangle (Port Hercule) and tunnel span, both in cp coordinates
-    const [wx0, wz0] = svgWorld(ctx, 600, 545), [wx1, wz1] = svgWorld(ctx, 1000, 800);
-    const water = { x0: wx0, x1: wx1, z0: wz0, z1: wz1 };
-    const iS = svgIdx(ctx, 640, 497), iE = svgIdx(ctx, 480, 514);
-    const span = ((iE - iS) % N + N) % N, TR = WALL + 1.5;
-    const tunnelK = i => { const k = ((i - iS) % N + N) % N; return k <= span ? k : -1; };
-    const terr = addHillsideTerrain(ctx, { hub: [(wx0 + wx1) / 2, (wz0 + wz1) / 2], relief: 75, water, sea: { x: wx1 + 80, z: wz1 + 60 } });
-    added.push(terr.mesh);
-    const hAt = terr.heightAt;
+      // ---- map <-> world mapping (affine, measured from svgWorld so it can never disagree with the track) -------
+      const o0 = svgWorld(ctx, 0, 0), e1 = svgWorld(ctx, 1, 0), e2 = svgWorld(ctx, 0, 1);
+      const A = [e1[0] - o0[0], e2[0] - o0[0], e1[1] - o0[1], e2[1] - o0[1]], det = A[0] * A[3] - A[1] * A[2];
+      const PXW = Math.hypot(A[0], A[2]) * MC_K;                       // world units per map pixel
+      const pxW = (x, y) => { const c = mcPx2Cp(x, y); return svgWorld(ctx, c[0], c[1]); };
+      const w2px = (x, z) => {
+        const dx = x - o0[0], dz = z - o0[1], cx = (A[3] * dx - A[1] * dz) / det, cy = (-A[2] * dx + A[0] * dz) / det;
+        return [(cx - MC_CX) / MC_K + MC_X0, (cy - MC_CY) / MC_K + MC_Y0];
+      };
+      const dirW = (dx, dy) => { const a = A[0] * dx + A[1] * dy, b = A[2] * dx + A[3] * dy, l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
+      const pxIdx = (x, y) => { const c = mcPx2Cp(x, y); return svgIdx(ctx, c[0], c[1]); };
 
-    // Open sea beyond the harbour (two planes so no blue shows through the land)
-    const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f78a8, specular: 0x88bbdd, shininess: 40 }); disposeList.push(seaMat);
-    for (const [cx, cz, w, d] of [[wx1 + 1200, 500, 2300, 2400], [(wx1 + 20) / 2 - 600, wz1 + 700, 2000, 1300]]) {
-      const g = new THREE.PlaneGeometry(w, d), m = new THREE.Mesh(g, seaMat);
-      m.rotation.x = -Math.PI / 2; m.position.set(cx, -0.7, cz); scene.add(m); added.push(m); disposeList.push(g);
-    }
+      // Tunnel: entrance below the Fairmont/Portier, exit at the Nouvelle Chicane
+      const iS = pxIdx(640, 152), iE = pxIdx(473, 180);
+      const span = ((iE - iS) % N + N) % N, TR = WALL + 1.5;
+      const tunnelK = i => { const k = ((i - iS) % N + N) % N; return k <= span ? k : -1; };
 
-    // Calm, clear harbour water
-    const waterTex = tex(256, 256, (g, w, h) => {
-      g.fillStyle = '#2a9bc2'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 120; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(210,240,255,.22)' : 'rgba(10,80,130,.2)'; g.fillRect(rand() * w, rand() * h, 8 + rand() * 20, 1 + rand() * 3); }
-    }, 24, 16);
-    const waterGeo = new THREE.PlaneGeometry(wx1 - wx0, wz1 - wz0), waterMat = new THREE.MeshPhongMaterial({ map: waterTex, color: 0x9fd8ee, specular: 0xffffff, shininess: 55 });
-    const wm = new THREE.Mesh(waterGeo, waterMat); wm.rotation.x = -Math.PI / 2; wm.position.set((wx0 + wx1) / 2, -0.03, (wz0 + wz1) / 2);
-    scene.add(wm); added.push(wm); disposeList.push(waterGeo, waterMat);
-    onTick(dt => { waterTex.offset.x += dt * 0.02; waterTex.offset.y += dt * 0.012; });
-
-    // Quay wall around the basin (only the edges that are clear of the road) + railing posts
-    const quay = [];
-    for (const [ax, az, bx, bz] of [[wx0, wz0, wx1, wz0], [wx0, wz1, wx1, wz1], [wx0, wz0, wx0, wz1], [wx1, wz0, wx1, wz1]]) {
-      const L = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bz - az) < 1;
-      let clear = true; for (let s = 0; s <= L; s += 10) if (clearOf(ax + (bx - ax) * s / L, az + (bz - az) * s / L) < WALL + 4) clear = false;
-      if (!clear) continue;
-      quay.push({ x: (ax + bx) / 2, y: -1.2, z: (az + bz) / 2, sx: horiz ? L : 1.2, sy: 3.2, sz: horiz ? 1.2 : L });
-    }
-    if (quay.length) added.push(instanced(unit(), lam(0xcfc8b8), quay, false));
-
-    // Yachts: varied sizes, hull + cabin (+ flybridge, + masts on sailboats), clear of the road
-    const hulls = [], cabins = [], fly = [], masts = [];
-    for (let x = wx0 + 16; x < wx1 - 10; x += 22) for (let z = wz0 + 14; z < wz1 - 10; z += 14) {
-      if (rand() < 0.55) continue;
-      const jx = x + (rand() - 0.5) * 5, jz = z + (rand() - 0.5) * 3;
-      if (clearOf(jx, jz) < WALL + 10) continue;
-      const big = rand() < 0.22, s = big ? 1.5 + rand() * 0.8 : 0.7 + rand() * 0.6, sail = !big && rand() < 0.25;
-      hulls.push({ x: jx, y: 0.45, z: jz, sx: 7 * s, sy: 1.5, sz: 2.4 * s, r: 0 });
-      if (sail) { masts.push({ x: jx, y: 8, z: jz, sx: 0.18, sy: 16 * s * 0.8, sz: 0.18 }); continue; }
-      cabins.push({ x: jx - s, y: 1.8, z: jz, sx: 3.6 * s, sy: 1.3, sz: 1.8 * s, r: 0 });
-      if (big) fly.push({ x: jx - s * 1.2, y: 3.1, z: jz, sx: 2.4 * s, sy: 1.1, sz: 1.5 * s, r: 0 });
-    }
-    added.push(instanced(unit(), lam(0xf6f8fa), hulls, false), instanced(unit(), lam(0xc9d4de), cabins, false));
-    if (fly.length) added.push(instanced(unit(), lam(0xe9eef2), fly, false));
-    if (masts.length) added.push(instanced(new THREE.CylinderGeometry(1, 1, 1, 6), lam(0xdadfe4), masts, false));
-
-    // Barrier sponsor boards, both sides (UBS, TAG Heuer, AWS, Pirelli, Monaco GP Historique, Emirates, Rolex)
-    addSponsorBoardsInst(ctx, added, [
-      { text: 'TAG HEUER', bg: '#0e0e10', fg: '#ffffff', stripe: '#d61f1f' },
-      { text: 'UBS', bg: '#ffffff', fg: '#e60000' },
-      { text: 'aws', bg: '#232f3e', fg: '#ffffff', stripe: '#ff9900' },
-      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-      { text: 'MONACO GRAND PRIX HISTORIQUE', bg: '#ffffff', fg: '#b01c24' },
-      { text: 'FLY EMIRATES', bg: '#d71921', fg: '#ffffff' },
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }
-    ], { every: 4, maxCurv: 1 / 40, w: 9, h: 1.3, y0: 1.2, skip: i => { const k = tunnelK(i); return k >= 0 || i < 12 || i > N - 12; } });
-
-    // Temporary tubular-steel grandstands: harbour front, start straight, Sainte Devote, Casino, Mirabeau
-    const standSpots = [
-      [svgIdx(ctx, 600, 497), -1, true], [svgIdx(ctx, 560, 505), -1], [svgIdx(ctx, 262, 520), 1, true], [svgIdx(ctx, 262, 480), 1],
-      [svgIdx(ctx, 300, 400), 1], [svgIdx(ctx, 420, 300), 1], [svgIdx(ctx, 740, 320), 1, true], [svgIdx(ctx, 440, 512), -1],
-      [svgIdx(ctx, 700, 295), 1], [svgIdx(ctx, 800, 450), 1], [svgIdx(ctx, 430, 640), 1]
-    ];
-    const standReport = addSteelStands(ctx, added, standSpots, { len: 22, rows: 6, avoid: (x, z) => { if (terr.inWater(x, z, 4) || terr.inSea(x, z, 20)) return true; const q = terr.nearest(x, z); return tunnelK(q.i) >= 0 && q.d < TR + 26; } });
-
-    // Hillside town: street-aligned apartment blocks that sit on the terrain, windows + balcony lines
-    const facade = tex(128, 256, (g, w, h) => {
-      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-      const cols = 4, rows = 8, cw = w / cols, rh = h / rows;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const x = c * cw + cw * 0.2, y = r * rh + rh * 0.22;
-        g.fillStyle = 'rgba(38,52,72,.82)'; g.fillRect(x, y, cw * 0.6, rh * 0.5);
-        g.fillStyle = 'rgba(110,130,100,.55)'; g.fillRect(x - cw * 0.13, y, cw * 0.11, rh * 0.5); g.fillRect(x + cw * 0.62, y, cw * 0.11, rh * 0.5);
-        g.fillStyle = 'rgba(60,50,40,.35)'; g.fillRect(x - cw * 0.12, y + rh * 0.5, cw * 0.84, rh * 0.07);
-      }
-      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 10, w, 10);
-    });
-    const facadeMat = new THREE.MeshLambertMaterial({ map: facade });
-    const tones = [0xefe2c4, 0xe6c88a, 0xf0b894, 0xe9d3b5, 0xf3ead8, 0xd9a981, 0xe8c3a0, 0xd8cfc0];
-    const roofCols = [0xb5532f, 0xb5532f, 0xa84a2a, 0x9a9a98, 0x5d7d6a];
-    const blocks = [], roofs = [], taken = [];
-    const bx0 = track.BX[0] - 260, bx1 = track.BX[1] + 260, bz0 = track.BZ[0] - 300, bz1 = track.BZ[1] + 80;
-    let tries = 0;
-    while (blocks.length < 250 && tries++ < 16000) {
-      const x = bx0 + rand() * (bx1 - bx0), z = bz0 + rand() * (bz1 - bz0);
-      if (terr.inWater(x, z, 22) || terr.inSea(x, z, 40)) continue;
-      const w = 12 + rand() * 14, d = 12 + rand() * 12, rad = Math.hypot(w, d) / 2;
-      if (taken.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + rad + 1.5)) continue;
-      const nn = terr.nearest(x, z);
-      if (nn.d < WALL + 16 || nn.d > 260) continue;
-      if ((nn.i < 60 || nn.i > N - 60) && nn.d < 80) continue;
-      if (tunnelK(nn.i) >= 0 && nn.d < TR + 26 + rad) continue;   // keep clear of the tunnel mound
-      const r = -T[nn.i] + (rand() < 0.2 ? 0.35 : 0), cr = Math.cos(r), sr = Math.sin(r);
-      let lo = 1e9, hi = -1e9;
-      for (const [cx, cz] of [[0, 0], [w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) {
-        const h = terr.surfaceAt(x + cx * cr + cz * sr, z - cx * sr + cz * cr); lo = Math.min(lo, h); hi = Math.max(hi, h);
-      }
-      if (lo < -0.3) continue;
-      const hg = 9 + rand() * 18 + ss((hi - nn.y) / 60) * 10 + (rand() < 0.05 ? 24 : 0), base = lo - 0.8, top = hi + hg;
-      taken.push([x, z, rad]);
-      blocks.push({ x, y: (base + top) / 2, z, sx: w, sy: top - base, sz: d, r, c: tones[Math.floor(rand() * tones.length)] });
-      roofs.push({ x, y: top + 0.45, z, sx: w + 1.2, sy: 0.9, sz: d + 1.2, r, c: roofCols[Math.floor(rand() * roofCols.length)] });
-    }
-    added.push(instanced(unit(), facadeMat, blocks, false), instanced(unit(), lam(0xffffff), roofs, false));
-
-    // Landmarks, simplified: Casino de Monte-Carlo, Hotel de Paris, Fairmont, Rascasse
-    const place = (sx, sy, fn) => { const [x, z] = svgWorld(ctx, sx, sy); if (clearOf(x, z) > WALL + 22) fn(x, z, hAt(x, z)); };
-    const part = (g, geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); disposeList.push(geo); };
-    place(600, 205, (x, z, y) => {
-      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
-      part(g, new THREE.BoxGeometry(46, 17, 24), lam(0xf1e6c8), 0, 8.5, 0);
-      for (const sx of [-18, 18]) { part(g, new THREE.BoxGeometry(8, 28, 8), lam(0xf1e6c8), sx, 14, 0); part(g, new THREE.SphereGeometry(5, 10, 8), lam(0x4c9a86), sx, 30, 0); }
-      part(g, new THREE.BoxGeometry(48, 1.2, 26), lam(0x4c9a86), 0, 17.6, 0);
-    });
-    place(520, 215, (x, z, y) => {
-      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
-      part(g, new THREE.BoxGeometry(40, 26, 18), lam(0xeadfc6), 0, 13, 0); part(g, new THREE.BoxGeometry(42, 4, 20), lam(0x5f7d70), 0, 28, 0);
-    });
-    place(880, 385, (x, z, y) => {
-      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
-      part(g, new THREE.BoxGeometry(34, 31, 20), lam(0xe8c9a4), 0, 15.5, 0); part(g, new THREE.BoxGeometry(35, 1.2, 21), lam(0xb5532f), 0, 31.6, 0);
-      part(g, new THREE.BoxGeometry(40, 5, 26), lam(0xdcc9aa), 0, 2.5, 0);
-    });
-    place(470, 790, (x, z, y) => {
-      const g = new THREE.Group(); g.position.set(x, y - 0.8, z); scene.add(g); added.push(g);
-      part(g, new THREE.BoxGeometry(18, 9, 12), lam(0xe9d3b5), 0, 4.5, 0); part(g, new THREE.BoxGeometry(19, 0.8, 4), lam(0xb5252a), 0, 6.5, 7);
-    });
-
-    // Rocky headland behind the harbour (Tete de Chien style), pale and faceted
-    {
-      const g = new THREE.ConeGeometry(170, 270, 9, 3), pa = g.attributes.position;
-      for (let i = 0; i < pa.count; i++) { const k = 0.82 + rand() * 0.36; pa.setX(i, pa.getX(i) * k); pa.setZ(i, pa.getZ(i) * k); pa.setY(i, pa.getY(i) + (rand() - 0.5) * 18); }
-      g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xb9b3a4, flatShading: true }));
-      m.position.set(wx1 - 120, 110, wz0 - 640); scene.add(m); added.push(m); disposeList.push(g, m.material);
-    }
-
-    // Tunnel: ONE continuous dark half-tube following the road (portals lighter), orange lights, buried under the hill
-    {
-      const segs = 12, pos = [], col = [], idx = [];
-      for (let k = 0; k <= span; k++) {
-        const i = (iS + k) % N, portal = k < 2 || k > span - 2;
-        for (let s = 0; s <= segs; s++) {
-          const phi = Math.PI * s / segs, p = at(i, TR * Math.cos(phi));
-          pos.push(p[0], Y[i] + TR * Math.sin(phi), p[1]);
-          const c = portal ? [0.62, 0.58, 0.52] : [0.24, 0.23, 0.22]; col.push(c[0], c[1], c[2]);
+      // ---- Terrain: hillside town, Rock of Monaco, Port Hercule carved to the real outline -----------------------
+      const near = makeNearest(track);
+      const relief = 70, cell = HI ? 9 : 13, margin = 520;
+      const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+      const vnoise = (x, z) => {
+        const xi = Math.floor(x), zi = Math.floor(z), fx = ss(x - xi), fz = ss(z - zi);
+        const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+        return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+      };
+      const seaW = MC_SEA.map(([a, b]) => pxW(a, b)), harbW = MC_HARBOUR.map(([a, b]) => pxW(a, b));
+      const seaSD = (x, z) => mcPip(seaW, x, z) ? mcPolyDist(seaW, x, z) : -mcPolyDist(seaW, x, z);   // > 0 inside the water outline
+      const rockC = pxW(118, 285), rockR = 80 * PXW, casC = pxW(512, 118), casR = 80 * PXW;
+      const waterThr = nn => tunnelK(nn.i) >= 0 ? TR + 22 : WALL + 3.2;   // water never touches the road; tunnel keeps a land strip for its mound
+      const heightAt = (x, z, nn) => {
+        const n = nn || near(x, z), d = n.d;
+        const sm = Math.abs(slope[n.i]) * cell * 0.6 * (1 - ss((d - 12) / 8));
+        const roadH = n.y - (0.2 + sm + 0.1 * ss((d - (WALL + 4)) / 16));
+        const dsh = seaSD(x, z), sf = ss(Math.max(0, -dsh) / 90);
+        const w = ss((d - (WALL + 4)) / 22);
+        let hl = roadH;
+        if (w > 0) {
+          const qy = w2px(x, z)[1], northF = ss((130 - qy) / 230);
+          const rise = relief * (0.5 + 0.9 * vnoise(x / 210 + 3, z / 210 - 5)) * (0.45 + 0.8 * northF) * ss((d - (WALL + 10)) / 140)
+            + 4 * (vnoise(x / 48, z / 48) - 0.5) * ss((d - (WALL + 24)) / 40);
+          const rk = Math.hypot(x - rockC[0], z - rockC[1]) / rockR;
+          const rock = rk < 1 ? 44 * ss(1 - rk) * (0.82 + 0.36 * vnoise(x / 26, z / 26)) * ss((d - (WALL + 12)) / 26) : 0;
+          const ch = Math.hypot(x - casC[0], z - casC[1]) / casR, casHill = ch < 1 ? 13 * ss(1 - ch) : 0;      // Casino hill: keeps the Place du Casino level with the road
+          hl = roadH + (1 + (near.avgY(x, z) - 1) * sf + (rise * sf) + rock + casHill - roadH) * w;
         }
-      }
-      for (let k = 0; k < span; k++) for (let s = 0; s < segs; s++) { const a = k * (segs + 1) + s, b = a + 1, c = a + segs + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-      scene.add(m); added.push(m); disposeList.push(g, m.material);
-      const lights = [];
-      for (let k = 3; k < span - 2; k += 3) {
-        const i = (iS + k) % N;
-        for (const phi of [Math.PI * 0.3, Math.PI * 0.7]) { const p = at(i, TR * 0.93 * Math.cos(phi)); lights.push({ x: p[0], y: Y[i] + TR * 0.93 * Math.sin(phi) - 0.2, z: p[1], r: -T[i], sx: 1.8, sy: 0.22, sz: 0.5 }); }
-      }
-      if (lights.length) added.push(instanced(unit(), new THREE.MeshBasicMaterial({ color: 0xffa23a }), lights, false));
-      // Hill over the tunnel: its own half-ellipse shell (terrain stays untouched, so nothing can rise into the road).
-      // Stone caps close the shell at both portals; the opening stays clear.
-      const ea = TR + 20, eb = TR + 8, mp = [], mc = [], mi = [], row = segs + 1;
-      for (let k = 0; k <= span; k++) {
-        const i = (iS + k) % N;
-        for (let s2 = 0; s2 <= segs; s2++) {
-          const phi = Math.PI * s2 / segs, p = at(i, ea * Math.cos(phi));
-          mp.push(p[0], Y[i] + eb * Math.sin(phi) - 0.4 * (s2 === 0 || s2 === segs ? 1 : 0), p[1]);
-          const t = Math.sin(phi), c1 = [0.45, 0.49, 0.34], c2 = [0.62, 0.58, 0.52];
-          mc.push(c1[0] + (c2[0] - c1[0]) * (1 - t) * 0.5, c1[1] + (c2[1] - c1[1]) * (1 - t) * 0.5, c1[2] + (c2[2] - c1[2]) * (1 - t) * 0.5);
+        const wm = ss((dsh + 3) / 9) * ss((d - waterThr(n)) / 5);
+        return hl + (-3.6 - hl) * wm;
+      };
+      const inWater = (x, z, m = 0, nn) => { const n = nn || near(x, z); return seaSD(x, z) > -(m + 3) && n.d > waterThr(n); };
+      const inHarbour = (x, z) => mcPip(harbW, x, z);
+      const x0 = track.BX[0] - margin, z0 = track.BZ[0] - margin;
+      const nx = Math.ceil((track.BX[1] - track.BX[0] + 2 * margin) / cell), nz = Math.ceil((track.BZ[1] - track.BZ[0] + 2 * margin) / cell), W = nx + 1;
+      const hv = new Float32Array(W * (nz + 1));
+      {
+        const pos = [], col = [], uv = [], idx = [];
+        const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        const STONE = [0.62, 0.57, 0.48], GREEN = [0.27, 0.39, 0.21], ROCK = [0.74, 0.70, 0.60], PAVE = [0.47, 0.47, 0.48], BED = [0.10, 0.30, 0.36], SHORE = [0.80, 0.76, 0.66];
+        for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+          const x = x0 + i * cell, z = z0 + j * cell, nn = near(x, z), h = heightAt(x, z, nn), d = nn.d;
+          pos.push(x, h, z); uv.push(i / nx, j / nz); hv[j * W + i] = h;
+          const dsh = seaSD(x, z), under = h < -0.2;
+          let c;
+          if (under) c = mix(SHORE, BED, ss((-0.2 - h) / 3));
+          else {
+            const rk = Math.hypot(x - rockC[0], z - rockC[1]) / rockR;
+            c = mix(STONE, GREEN, ss((vnoise(x / 70 + 4, z / 70) - 0.42) / 0.3) * ss((d - (WALL + 24)) / 90) * 0.85);
+            c = mix(c, ROCK, Math.max(ss((h - 60) / 45) * 0.55, rk < 1 ? ss(1 - rk) * 0.9 : 0));
+            c = mix(c, SHORE, (1 - ss((-dsh) / 16)) * (dsh > -16 ? 1 : 0));
+            c = mix(c, PAVE, 1 - ss((d - (WALL + 7)) / 14));
+          }
+          col.push(c[0], c[1], c[2]);
         }
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx); geo.computeVertexNormals();
+        const detail = tex(256, 256, speckle('#e8e8e8', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
+        const mat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
+        const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
+        scene.add(mesh); added.push(mesh); disposeList.push(geo, mat);
       }
-      for (let k = 0; k < span; k++) for (let s2 = 0; s2 < segs; s2++) { const a = k * row + s2, b = a + 1, c = a + row, d = c + 1; mi.push(a, b, c, b, d, c); }
-      for (const [k, flip] of [[0, false], [span, true]]) {          // portal faces: ring between tube (TR) and mound (ea, eb)
-        const i = (iS + k) % N, base = mp.length / 3;
-        for (let s2 = 0; s2 <= segs; s2++) {
-          const phi = Math.PI * s2 / segs, po = at(i, ea * Math.cos(phi)), pi2 = at(i, TR * Math.cos(phi));
-          mp.push(po[0], Y[i] + eb * Math.sin(phi) - 0.4 * (s2 === 0 || s2 === segs ? 1 : 0), po[1], pi2[0], Y[i] + TR * Math.sin(phi), pi2[1]);
-          mc.push(0.64, 0.60, 0.53, 0.64, 0.60, 0.53);
+      const surfaceAt = (x, z) => {
+        const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
+        const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j));
+        const ha = hv[j * W + i], hb = hv[j * W + i + 1], hc = hv[(j + 1) * W + i], hd = hv[(j + 1) * W + i + 1];
+        return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+      };
+      const terr = { heightAt, surfaceAt, nearest: near, inWater, inSea: (x, z, m) => inWater(x, z, m) };
+
+      // ---- Water: one polygon (harbour + open sea), animated; stops at the shoreline so no blue shows through land --
+      {
+        const shp = new THREE.Shape(); seaW.forEach((p, k) => k ? shp.lineTo(p[0], -p[1]) : shp.moveTo(p[0], -p[1]));
+        const wgeo = new THREE.ShapeGeometry(shp); wgeo.rotateX(-Math.PI / 2);
+        const waterTex = tex(256, 256, (g, w, h) => {
+          g.fillStyle = '#2a9bc2'; g.fillRect(0, 0, w, h);
+          for (let i = 0; i < 140; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(210,240,255,.22)' : 'rgba(10,80,130,.2)'; g.fillRect(rand() * w, rand() * h, 8 + rand() * 20, 1 + rand() * 3); }
+        }, 1, 1);
+        waterTex.repeat.set(1 / 60, 1 / 60);
+        const wmat = new THREE.MeshPhongMaterial({ map: waterTex, color: 0x9fd8ee, specular: 0xffffff, shininess: 55, side: THREE.DoubleSide });
+        const wm = new THREE.Mesh(wgeo, wmat); wm.position.y = -0.05; scene.add(wm); added.push(wm); disposeList.push(wgeo, wmat);
+        onTick(dt => { waterTex.offset.x += dt * 0.0004; waterTex.offset.y += dt * 0.00025; });
+      }
+
+      // ---- Quay walls: stone face wherever the road runs along open water (Quai Antoine / Piscine / Rascasse) -----
+      {
+        const quay = [];
+        for (let i = 0; i < N; i += 2) {
+          if (tunnelK(i) >= 0) continue;
+          const j = (i + 2) % N, sl = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]) + 0.8;
+          for (const side of [-1, 1]) {
+            const p = at(i, side * (WALL + 7)); if (!inWater(p[0], p[1], 0)) continue;
+            const q = at(i, side * (WALL + 3.0));
+            quay.push({ x: q[0], y: (Y[i] - 0.1 - 3.4) / 2, z: q[1], sx: sl, sy: Y[i] + 3.3, sz: 1.3, r: -T[i], c: 0xd9d1c0 });
+          }
         }
-        for (let s2 = 0; s2 < segs; s2++) { const o0 = base + s2 * 2, i0 = o0 + 1, o1 = o0 + 2, i1 = o0 + 3; if (flip) mi.push(o0, i0, o1, o1, i0, i1); else mi.push(o0, o1, i0, o1, i1, i0); }
+        if (quay.length) added.push(instanced(unit(), L(0xffffff), quay, false));
       }
-      const mg = new THREE.BufferGeometry();
-      mg.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
-      mg.setIndex(mi); mg.computeVertexNormals();
-      const mm = new THREE.Mesh(mg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-      scene.add(mm); added.push(mm); disposeList.push(mg, mm.material);
+
+      // ---- Placement helpers (everything lands on real ground, clear of road, water and other buildings) ---------
+      const taken = [];                                              // [x, z, radius]
+      const free = (x, z, r) => { for (const q of taken) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + r) return false; return true; };
+      const footRange = (x, z, r) => { let lo = 1e9, hi = -1e9; for (let k = 0; k < 9; k++) { const a = k * 0.7854, rr = k ? r * 0.75 : 0, h = surfaceAt(x + Math.cos(a) * rr, z + Math.sin(a) * rr); if (h < lo) lo = h; if (h > hi) hi = h; } return [lo, hi]; };
+      const tryPlace = (px, py, r, fn, maxRing = 24) => {
+        const [bx, bz] = pxW(px, py), step = Math.max(6, r * 0.4);
+        for (let ring = 0; ring <= maxRing; ring++) {
+          const cnt = ring ? 8 * ring : 1;
+          for (let a = 0; a < cnt; a++) {
+            const ang = a / cnt * 6.2832 + ring, x = bx + Math.cos(ang) * ring * step, z = bz + Math.sin(ang) * ring * step, nn = near(x, z);
+            if (nn.d < WALL + r + 4 || inWater(x, z, r * 0.7, nn) || (tunnelK(nn.i) >= 0 && nn.d < TR + r + 12) || !free(x, z, r)) continue;
+            const [lo, hi] = footRange(x, z, r); if (lo < -0.3 || hi - lo > 9) continue;
+            taken.push([x, z, r]); fn(x, z, nn, lo, hi); return true;
+          }
+        }
+        return false;
+      };
+      const yawToRoad = (x, z, nn) => Math.atan2(P[nn.i][0] - x, P[nn.i][1] - z);
+      const gardenSpots = [];                                        // palms / pines planted at landmark gardens
+
+      // Group builder: boxes are merged per colour (few draw calls per landmark); extra meshes via add()
+      const newLM = (x, y, z, yaw) => {
+        const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; scene.add(g); added.push(g);
+        const groups = new Map(), c = Math.cos(yaw), s = Math.sin(yaw);
+        return {
+          g,
+          box(col, cx, cy, cz, sx, sy, sz) { let a = groups.get(col); if (!a) groups.set(col, a = []); a.push([cx, cy, cz, sx, sy, sz]); },
+          add(geo, mat, px, py, pz, rx, ry, rz) { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; g.add(m); disposeList.push(geo); return m; },
+          toW(lx, lz) { return [x + lx * c + lz * s, z - lx * s + lz * c]; },
+          done() { for (const [col, arr] of groups) { const geo = mergeBoxes(THREE, arr); g.add(new THREE.Mesh(geo, L(col))); disposeList.push(geo); } }
+        };
+      };
+      const landmark = (px, py, r, build) => tryPlace(px, py, r, (x, z, nn, lo, hi) => {
+        const lm = newLM(x, lo - 0.2, z, yawToRoad(x, z, nn)), y0 = hi - lo;
+        lm.box(0xcfc7b4, 0, y0 / 2 - 1.8, 0, r * 1.7, y0 + 3.6, r * 1.7);      // podium hides any slope under the footprint
+        build(lm, y0, r); lm.done();
+      });
+
+      // ---- Textures -----------------------------------------------------------------------------------------------
+      const signTex = (text, bg, fg, w = 256, h = 64, stripe) => tex(w, h, (g, Wd, Ht) => {
+        g.fillStyle = bg; g.fillRect(0, 0, Wd, Ht);
+        if (stripe) { g.fillStyle = stripe; g.fillRect(0, Ht - 8, Wd, 8); }
+        g.fillStyle = fg; g.font = 'bold ' + Math.floor(Ht * 0.52) + 'px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, Wd / 2, Ht / 2 - (stripe ? 3 : 0));
+      }, 1, 1);
+      // White base so per-instance tints work. rows = floors, so window size stays right for each height class
+      const mkFacade = (rows, cols, style) => tex(128, 256, (g, w, h) => {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        const cw = w / cols, rh = h / rows;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const x = c * cw + cw * 0.2, y = r * rh + rh * 0.2, ww = cw * 0.6;
+          if (style === 'belle') {
+            g.fillStyle = 'rgba(38,52,72,.86)'; g.fillRect(x, y - rh * 0.02, ww, rh * 0.66);
+            g.fillStyle = 'rgba(78,118,92,.8)'; g.fillRect(x - cw * 0.14, y - rh * 0.02, cw * 0.12, rh * 0.66); g.fillRect(x + ww + cw * 0.02, y - rh * 0.02, cw * 0.12, rh * 0.66);
+            g.fillStyle = 'rgba(70,58,46,.42)'; g.fillRect(x - cw * 0.14, y + rh * 0.66, ww + cw * 0.3, rh * 0.06);
+          } else if (style === 'glass') {
+            g.fillStyle = 'rgba(40,70,100,.7)'; g.fillRect(c * cw, r * rh + rh * 0.08, cw, rh * 0.74);
+            g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(c * cw, r * rh + rh * 0.82, cw, rh * 0.1);
+          } else {
+            g.fillStyle = 'rgba(38,52,72,.84)'; g.fillRect(x, y, ww, rh * 0.52);
+            g.fillStyle = 'rgba(90,86,80,.4)'; g.fillRect(c * cw + cw * 0.04, y + rh * 0.56, cw * 0.92, rh * 0.09);
+            if (rand() < 0.2) { g.fillStyle = rand() < 0.5 ? 'rgba(40,92,160,.88)' : 'rgba(176,52,42,.88)'; g.fillRect(x - cw * 0.05, y - rh * 0.07, ww + cw * 0.1, rh * 0.15); }
+          }
+        }
+        g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 9, w, 9);
+      }, 1, 1);
+      const texMat = (map, color) => { const m = new THREE.MeshLambertMaterial({ map, color: color === undefined ? 0xffffff : color }); disposeList.push(m); return m; };
+      const facBox = (lm, map, color, cx, cy, cz, sx, sy, sz) => lm.add(new THREE.BoxGeometry(sx, sy, sz), texMat(map, color), cx, cy, cz);
+
+      let oldTown = () => {}, flushTown = () => {}, genTown = () => {};
+      // ---- Hillside town: street-aligned blocks in three height classes, each with its own floor count ------------
+      {
+        const fLow = texMat(mkFacade(5, 4, 'belle')), fMid = texMat(mkFacade(9, 4, 'modern')), fHigh = texMat(mkFacade(16, 4, 'modern')), fGlass = texMat(mkFacade(18, 5, 'glass'));
+        const tones = [0xefe2c4, 0xe6c88a, 0xf0b894, 0xe9d3b5, 0xf3ead8, 0xd9a981, 0xe8c3a0, 0xd8cfc0, 0xf2ddb0, 0xe9b9a0];
+        const pastel = [0xf2c9a0, 0xe9b6a4, 0xf0dca0, 0xd7cfa8, 0xe8cfc0, 0xf6e6c8, 0xdfa98a];
+        const glassCols = [0xb9cde0, 0xa9c0d6, 0xc7d6e2];
+        const bLow = [], bMid = [], bHigh = [], bGlass = [], roofPitch = [], roofFlat = [];
+        const addBlock = (x, z, w, d, r, lo, hi, hg, belle, col) => {
+          const base = lo - 0.8, top = hi + hg, it = { x, y: (base + top) / 2, z, sx: w, sy: top - base, sz: d, r, c: col };
+          (belle || hg < 21 ? bLow : hg < 40 ? bMid : (rand() < 0.3 ? bGlass : bHigh)).push(it);
+          if (belle || hg < 21) {
+            const ridgeX = rand() < 0.5;
+            roofPitch.push(ridgeX ? { x, y: top, z, sx: d + 0.8, sy: 2.4 + rand() * 1.4, sz: w + 0.8, r: r + Math.PI / 2, c: 0xb5532f } : { x, y: top, z, sx: w + 0.8, sy: 2.4 + rand() * 1.4, sz: d + 0.8, r, c: rand() < 0.8 ? 0xb5532f : 0xa84a2a });
+          } else roofFlat.push({ x, y: top + 0.45, z, sx: w + 1.0, sy: 0.9, sz: d + 1.0, r, c: rand() < 0.5 ? 0x9a9a98 : 0xcfc8b8 });
+        };
+        const nBlocks = HI ? 430 : 170, bx0 = track.BX[0] - 300, bx1 = track.BX[1] + 300, bz0 = track.BZ[0] - 330, bz1 = track.BZ[1] + 300;
+        genTown = () => {
+          let tries = 0, made = 0;
+          while (made < nBlocks && tries++ < 26000) {
+            const x = bx0 + rand() * (bx1 - bx0), z = bz0 + rand() * (bz1 - bz0);
+            const w = 12 + rand() * 14, d = 12 + rand() * 12, rad = Math.hypot(w, d) / 2;
+            const nn = near(x, z);
+            if (nn.d < WALL + 16 + rad * 0.3 || nn.d > 270) continue;
+            { const qq = w2px(x, z); if (qq[0] > 165 && qq[0] < 265 && qq[1] > 118 && qq[1] < 262) continue; }   // keep the Piscine quay / standing area open
+            if (inWater(x, z, 24, nn) || !free(x, z, rad + 1.5)) continue;
+            if (tunnelK(nn.i) >= 0 && nn.d < TR + 26 + rad) continue;
+            const r = -T[nn.i] + (rand() < 0.2 ? 0.35 : 0), cr = Math.cos(r), sr = Math.sin(r);
+            let lo = 1e9, hi = -1e9;
+            for (const [cx, cz] of [[0, 0], [w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) { const h = surfaceAt(x + cx * cr + cz * sr, z - cx * sr + cz * cr); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+            if (lo < -0.3 || hi - lo > 14) continue;
+            const q = w2px(x, z), belle = Math.hypot(q[0] - 505, q[1] - 112) < 120, northF = ss((120 - q[1]) / 200);
+            let hg = belle ? 11 + rand() * 9 : 10 + rand() * 16 + ss((hi - nn.y) / 55) * 14;
+            if (!belle && rand() < 0.07 + 0.1 * northF) hg += 22 + rand() * 32;
+            taken.push([x, z, rad]); made++;
+            addBlock(x, z, w, d, r, lo, hi, hg, belle, belle ? tones[(rand() * 5) | 0] : (hg > 40 && rand() < 0.35 ? glassCols[(rand() * 3) | 0] : tones[(rand() * tones.length) | 0]));
+          }
+        };
+        // Old town on the Rock (built after the Palace so it keeps clear of it)
+        oldTown = () => {
+          let tries = 0, made = 0; const want = HI ? 46 : 24;
+          while (made < want && tries++ < 4000) {
+            const a = rand() * 6.283, rr = Math.sqrt(rand()) * rockR * 0.62, x = rockC[0] + Math.cos(a) * rr, z = rockC[1] + Math.sin(a) * rr, w = 8 + rand() * 7, d = 8 + rand() * 6, rad = Math.hypot(w, d) / 2;
+            const nn = near(x, z); if (nn.d < WALL + 12 + rad || inWater(x, z, 10, nn) || !free(x, z, rad + 1)) continue;
+            const r = rand() * 1.4, [lo, hi] = footRangeRot(x, z, w, d, r); if (lo < 3 || hi - lo > 7) continue;
+            taken.push([x, z, rad]); made++; addBlock(x, z, w, d, r, lo, hi, 7 + rand() * 7, true, pastel[(rand() * pastel.length) | 0]);
+          }
+        };
+        flushTown = () => {
+          genTown();
+          const put = (geo, mat, arr) => { if (arr.length) added.push(instanced(geo, mat, arr, false)); };
+          put(unit(), fLow, bLow); put(unit(), fMid, bMid); put(unit(), fHigh, bHigh); put(unit(), fGlass, bGlass);
+          const pg = mcPrism(THREE, 1, 1, 1); disposeList.push(pg);
+          put(pg, L(0xffffff), roofPitch); put(unit(), L(0xffffff), roofFlat);
+        };
+      }
+      function footRangeRot(x, z, w, d, r) {
+        const cr = Math.cos(r), sr = Math.sin(r); let lo = 1e9, hi = -1e9;
+        for (const [cx, cz] of [[0, 0], [w / 2, d / 2], [-w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]]) { const h = surfaceAt(x + cx * cr + cz * sr, z - cx * sr + cz * cr); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+        return [lo, hi];
+      }
+
+      // ---- Landmarks (priority: Casino hill, then Rock, Piscine, Rascasse, Tabac, terraces) ------------------------
+      const COPPER = 0x5aa592, CREAM = 0xefe3c8, STONE = 0xd8cfbb, GOLD = 0xc9a24a, OCHRE = 0xe6c39a;
+      const crenel = (lm, col, cx, cy, cz, w, d, n) => { for (let k = 0; k < n; k++) lm.box(col, cx - w / 2 + (k + 0.5) * w / n, cy, cz, w / n * 0.55, 1.4, d); };
+      const dome = (lm, r, x, y, z, col) => lm.add(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), L(col), x, y, z);
+      const belleHP = mkFacade(7, 12, 'belle'), belleSm = mkFacade(4, 6, 'belle');
+      const archTex = tex(256, 64, (g, w, h) => {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+        for (let k = 0; k < 11; k++) {
+          const x = 10 + k * 22; g.fillStyle = 'rgba(40,55,75,.85)'; g.fillRect(x, 22, 12, 34); g.beginPath(); g.arc(x + 6, 22, 6, Math.PI, 0); g.fill();
+          g.fillStyle = 'rgba(120,100,80,.5)'; g.fillRect(x - 3, 8, 2, 50); g.fillRect(x + 13, 8, 2, 50);
+        }
+        g.fillStyle = 'rgba(120,100,80,.5)'; g.fillRect(0, 4, w, 3); g.fillRect(0, 58, w, 4);
+      }, 1, 1);
+      const flagMonaco = tex(64, 32, (g, w, h) => { g.fillStyle = '#d61f1f'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#ffffff'; g.fillRect(0, h / 2, w, h / 2); }, 1, 1);
+      const flagMat = new THREE.MeshLambertMaterial({ map: flagMonaco, side: THREE.DoubleSide }); disposeList.push(flagMat);
+
+      safe('Casino de Monte-Carlo', () => landmark(505, 112, 32, (lm, y0) => {
+        const zb = -9;                                                  // building sits at the back of the podium, gardens in front
+        lm.box(CREAM, 0, y0 + 7.5, zb, 56, 15, 24); lm.box(CREAM, 0, y0 + 19, zb - 1, 44, 8, 18); lm.box(CREAM, 0, y0 + 11.5, zb + 13.5, 18, 23, 4);
+        lm.box(STONE, 0, y0 + 0.9, zb + 19, 60, 1.8, 7); lm.box(STONE, 0, y0 + 15.4, zb, 58, 0.8, 26); lm.box(STONE, 0, y0 + 23.2, zb + 13.5, 20, 0.8, 6);
+        for (let k = -27; k <= 27; k += 3) lm.box(STONE, k, y0 + 16.4, zb + 12.4, 0.8, 1.7, 0.8);
+        lm.box(STONE, 0, y0 + 17.2, zb + 12.4, 56, 0.4, 0.5); lm.box(0x7fb4c4, 0, y0 + 6.8, zb + 18.4, 12, 0.5, 4.4);
+        for (const s of [-24, 24]) { lm.box(CREAM, s, y0 + 17.5, zb, 9, 35, 9); lm.box(STONE, s, y0 + 35.3, zb, 10.8, 0.9, 10.8); lm.box(STONE, s, y0 + 20, zb + 4.8, 3, 7, 1); dome(lm, 5.4, s, y0 + 35.7, zb, COPPER); lm.add(new THREE.CylinderGeometry(0.9, 1.2, 3.4, 8), L(CREAM), s, y0 + 41.6, zb); lm.add(new THREE.ConeGeometry(0.9, 4, 8), L(GOLD), s, y0 + 45.2, zb); }
+        lm.add(mcPrism(THREE, 18, 6, 5), L(CREAM), 0, y0 + 23.6, zb + 13.5);
+        lm.add(new THREE.PlaneGeometry(56, 14), texMat(archTex, 0xf3ead6), 0, y0 + 7.5, zb + 12.06);
+        lm.add(new THREE.PlaneGeometry(52, 12), L(0x5f9a4a), 0, y0 + 0.2, zb + 29, -Math.PI / 2);   // Place du Casino lawn
+        lm.add(new THREE.CylinderGeometry(4.2, 4.2, 0.9, 20), L(0xe8e2d2), 0, y0 + 0.6, zb + 28);
+        lm.add(new THREE.CylinderGeometry(3.4, 3.4, 0.95, 20), L(0x4fb4d0), 0, y0 + 0.65, zb + 28);
+        for (const [lx, lz] of [[-20, 25], [20, 25], [-12, 33], [12, 33], [-26, 30], [26, 30]]) gardenSpots.push(lm.toW(lx, lz));
+      }));
+      safe('Hotel de Paris', () => landmark(466, 132, 32, (lm, y0) => {
+        facBox(lm, belleHP, 0xf1e8d2, 0, y0 + 12, 0, 48, 24, 22); facBox(lm, belleSm, 0xf1e8d2, -30, y0 + 9, 2, 14, 18, 18); facBox(lm, belleSm, 0xf1e8d2, 30, y0 + 9, 2, 14, 18, 18);
+        lm.add(mcPrism(THREE, 24, 8, 50), L(0x6a9a88), 0, y0 + 24, 0, 0, Math.PI / 2);
+        for (const dx of [-12, 0, 12]) lm.box(0x7a9a90, dx, y0 + 27, 0, 3, 3, 3);
+        lm.box(GOLD, 0, y0 + 5.2, 12.5, 14, 0.8, 5); for (const dx of [-6, -2, 2, 6]) lm.box(STONE, dx, y0 + 2.6, 14.2, 0.9, 5.2, 0.9);
+        lm.box(STONE, 0, y0 + 24.2, 0, 50, 0.8, 23);
+      }));
+      safe('Cafe de Paris', () => landmark(522, 94, 16, (lm, y0) => {
+        lm.box(0xf4efe4, 0, y0 + 5, -4, 26, 10, 10); lm.box(0xd61f1f, 0, y0 + 6.2, 3.4, 26, 0.6, 5);
+        for (const dx of [-9, -3, 3, 9]) { lm.box(0xf5f5f5, dx, y0 + 2.6, 8, 0.4, 2.6, 0.4); lm.add(new THREE.ConeGeometry(2.1, 0.9, 8), L(dx % 6 ? 0xd61f1f : 0xf5f5f5), dx, y0 + 3.2, 8); }
+        lm.add(new THREE.PlaneGeometry(14, 3), texMat(signTex('CAFE DE PARIS', '#7a1018', '#f3e3a3', 256, 64), 0xffffff), 0, y0 + 8.4, 1.05);
+      }));
+      safe('Hotel Hermitage', () => landmark(440, 96, 24, (lm, y0) => {
+        facBox(lm, belleHP, 0xf3e9d3, 0, y0 + 14, 0, 38, 28, 20); lm.box(STONE, 0, y0 + 28.4, 0, 40, 0.8, 22);
+        lm.add(new THREE.SphereGeometry(8, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x9fd0e0 }), 0, y0 + 28.8, 0);
+        lm.add(new THREE.CylinderGeometry(8.2, 8.2, 1, 16), L(0xf5f5f5), 0, y0 + 28.8, 0);
+      }));
+      safe('Fairmont Monte Carlo', () => landmark(634, 126, 26, (lm, y0) => {
+        facBox(lm, mkFacade(12, 5, 'modern'), 0xf0e6d2, 0, y0 + 24, 0, 30, 48, 20); facBox(lm, mkFacade(5, 8, 'modern'), 0xe9dcc2, -4, y0 + 9.5, 7, 44, 19, 22);
+        lm.box(0xb5532f, 0, y0 + 48.6, 0, 31, 1.2, 21); lm.box(0xd61f1f, 0, y0 + 19.4, 18.2, 44, 0.8, 0.6);
+        lm.add(new THREE.PlaneGeometry(18, 3), texMat(signTex('FAIRMONT', '#f3ead8', '#7a1018', 256, 48), 0xffffff), 0, y0 + 44, 10.06);
+      }));
+      safe('Hospitality terraces', () => {
+        for (const [px, py, nm] of [[210, 36, 'CARAVELLES'], [323, 36, 'BEAU RIVAGE']]) landmark(px, py, 17, (lm, y0) => {
+          lm.box(0xf6f6f6, 0, y0 + 4, 0, 26, 8, 14); lm.box(0xf6f6f6, 0, y0 + 10, 0, 22, 4, 12); lm.box(0xd61f1f, 0, y0 + 8.4, 7.6, 26, 0.6, 3.4); lm.box(0xd61f1f, 0, y0 + 12.2, 6.8, 22, 0.5, 2.4);
+          lm.add(new THREE.PlaneGeometry(14, 2.4), texMat(signTex(nm + ' TERRACE', '#ffffff', '#b01c24', 256, 48), 0xffffff), 0, y0 + 5, 7.06);
+        });
+      });
+      safe('Tabac', () => landmark(256, 82, 12, (lm, y0) => {
+        lm.box(0xe9d3b5, 0, y0 + 6, 0, 16, 12, 14); lm.box(0xb5532f, 0, y0 + 12.5, 0, 17, 1.2, 15);
+        lm.add(new THREE.PlaneGeometry(9, 2.4), texMat(signTex('TABAC', '#d61f1f', '#ffffff', 192, 48), 0xffffff), 0, y0 + 4.6, 7.06);
+      }));
+      safe('La Rascasse', () => landmark(160, 270, 14, (lm, y0) => {
+        lm.box(0xe9d3a0, 0, y0 + 5, 0, 20, 10, 14); lm.box(0xb5532f, 0, y0 + 10.4, 0, 21, 1, 15); lm.box(0xd61f1f, 0, y0 + 5.8, 8.2, 20, 0.5, 3.4);
+        lm.add(new THREE.PlaneGeometry(12, 2.2), texMat(signTex('LA RASCASSE', '#f6efe0', '#a01820', 256, 48), 0xffffff), 0, y0 + 7.6, 7.06);
+      }));
+      safe('Stade Nautique Rainier III', () => landmark(240, 178, 32, (lm, y0) => {
+        const poolTex = tex(128, 64, (g, w, h) => { g.fillStyle = '#18b6cc'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.55)'; for (let k = 1; k < 8; k++) g.fillRect(0, k * h / 8 - 1, w, 2); g.fillStyle = 'rgba(0,70,110,.25)'; g.fillRect(0, 0, w, 4); }, 1, 1);
+        lm.box(0xf0eee8, 0, y0 + 0.3, 0, 64, 0.6, 36);
+        lm.add(new THREE.PlaneGeometry(52, 24), new THREE.MeshLambertMaterial({ map: poolTex }), 0, y0 + 0.7, 2, -Math.PI / 2);
+        lm.add(new THREE.CylinderGeometry(6.2, 6.6, 18, 18), L(0xf4f4f2), 22, y0 + 9.3, -10);
+        const ringTex = tex(128, 16, (g, w, h) => { for (let k = 0; k < 16; k++) { g.fillStyle = k % 2 ? '#f4f4f4' : '#d61f1f'; g.fillRect(k * 8, 0, 8, h); } }, 1, 1);
+        lm.add(new THREE.CylinderGeometry(7.6, 7.6, 3.2, 18), new THREE.MeshLambertMaterial({ map: ringTex }), 22, y0 + 17.2, -10);
+        lm.add(new THREE.CylinderGeometry(6, 6, 3, 18), new THREE.MeshLambertMaterial({ color: 0x6a8da6 }), 22, y0 + 20, -10);
+        for (let k = 0; k < 8; k++) lm.box(0xe7e3d8, -20 + k * 5.5, y0 + 1.1, 15, 3.4, 0.8, 1.2);
+      }));
+      safe('Prince\'s Palace + old town', () => {
+        landmark(118, 282, 34, (lm, y0) => {
+          lm.box(OCHRE, 0, y0 + 8, 0, 54, 16, 28); lm.box(0xcb8f72, 0, y0 + 16.6, 0, 56, 1.4, 30); lm.box(OCHRE, -20, y0 + 22, -10, 10, 28, 10); lm.box(OCHRE, 22, y0 + 11, 12, 12, 22, 10);
+          crenel(lm, STONE, -20, y0 + 36.4, -10, 11, 11, 6); crenel(lm, STONE, 0, y0 + 17.8, 14.4, 54, 1, 16);
+          lm.add(new THREE.ConeGeometry(5.2, 9, 12), L(0xb5532f), 22, y0 + 26.5, 12); lm.add(new THREE.CylinderGeometry(4.8, 5.2, 22, 12), L(OCHRE), 22, y0 + 11, 12);
+          lm.box(0xd9c19a, 0, y0 + 2, 22, 70, 4, 3); lm.box(0xd9c19a, 33, y0 + 2, 4, 3, 4, 40);
+          lm.add(new THREE.CylinderGeometry(0.2, 0.2, 14, 6), L(0xdddddd), -20, y0 + 43, -10); lm.add(new THREE.PlaneGeometry(5, 3), flagMat, -17.5, y0 + 48, -10);
+        });
+        landmark(138, 304, 15, (lm, y0) => {
+          lm.box(0xf4efe0, 0, y0 + 8, 0, 20, 16, 30); lm.add(mcPrism(THREE, 20, 7, 30), L(0xc8b9a0), 0, y0 + 16, 0); lm.box(0xf4efe0, 0, y0 + 14, 16, 7, 28, 7); lm.add(mcPrism(THREE, 7, 5, 7), L(0xb5532f), 0, y0 + 28, 16);
+        });
+        oldTown();
+      });
+      safe('Giant TV screens', () => {
+        const scrTex = tex(256, 128, (g, w, h) => {
+          g.fillStyle = '#0a0d12'; g.fillRect(0, 0, w, h); g.fillStyle = '#d61f1f'; g.fillRect(0, 0, w, 14);
+          g.fillStyle = '#fff'; g.font = 'bold 11px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('LAP 1/78', 8, 7);
+          const cols = ['#d61f1f', '#1c3f94', '#f58020', '#00a19b', '#2f9e44', '#e8e8e8', '#6a4fb3', '#d6a800'];
+          for (let k = 0; k < 18; k++) { g.fillStyle = cols[k % 8]; g.fillRect(6, 20 + k * 5.6, 5, 4); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(14, 21 + k * 5.6, 28 + (k % 3) * 6, 2); }
+          g.fillStyle = '#5a7a9a'; g.fillRect(80, 24, 160, 90); g.fillStyle = '#7a7f85'; g.fillRect(80, 70, 160, 14); g.fillStyle = '#fff'; g.fillRect(150, 70, 2, 14);
+        }, 1, 1), scrMat = new THREE.MeshBasicMaterial({ map: scrTex }), boardMat = new THREE.MeshBasicMaterial({ map: signTex('MSC CRUISES', '#0d3b7a', '#ffffff', 256, 48) });
+        disposeList.push(scrMat, boardMat);
+        for (const [px, py] of [[252, 88], [200, 125], [238, 118], [200, 170], [150, 228], [186, 270], [550, 100], [330, 110]]) tryPlace(px, py, 9, (x, z, nn, lo) => {
+          const lm = newLM(x, lo, z, yawToRoad(x, z, nn));
+          lm.box(0x2a2d33, -7.5, 4.2, 0, 0.8, 8.4, 0.8); lm.box(0x2a2d33, 7.5, 4.2, 0, 0.8, 8.4, 0.8); lm.box(0x15171b, 0, 8.4, 0, 17, 10, 1.2);
+          lm.add(new THREE.PlaneGeometry(15.6, 8.6), scrMat, 0, 8.4, 0.65); lm.add(new THREE.PlaneGeometry(17, 2.8), boardMat, 0, 2.6, 0.62); lm.done();
+        }, 10);
+      });
+      safe('Skyline towers', () => {
+        const gT = mkFacade(30, 5, 'glass');
+        for (const [px, py, h, w] of [[720, -50, 150, 17], [600, -95, 96, 15], [330, -115, 84, 15], [150, -60, 78, 14]]) tryPlace(px, py, w, (x, z, nn, lo) => {
+          const lm = newLM(x, lo - 1.5, z, 0); facBox(lm, gT, 0xbcd0e2, 0, h / 2, 0, w, h, w); lm.box(0xdfe3e6, 0, h + 3, 0, w * 0.6, 6, w * 0.6); lm.box(0xdfe3e6, 0, h + 12, 0, 0.8, 14, 0.8); lm.done();
+        }, 6);
+      });
+      flushTown();
+
+      // ---- Port Hercule: pontoons, yachts (big, medium, sail), cruise ship -------------------------------------
+      safe('Harbour', () => {
+        const hc = pxW(440, 250), pd = dirW(Math.cos(0.58), Math.sin(0.58)), qd = [-pd[1], pd[0]];
+        const yawP = -Math.atan2(pd[1], pd[0]), yawQ = -Math.atan2(qd[1], qd[0]);
+        const hulls = [], cabins = [], fly = [], tops = [], masts = [], pontoons = [];
+        const okAt = (x, z) => inHarbour(x, z) && near(x, z).d > WALL + 12;
+        const hullCols = [0xf6f8fa, 0xf6f8fa, 0xf6f8fa, 0xf6f8fa, 0xefe6d2, 0x23324f, 0x1b1b1d];
+        const skip = HI ? 0.22 : 0.5;
+        for (let k = -6; k <= 6; k++) {
+          const v0 = k * 100;
+          for (let u = -600; u < 600; u += 12) { const x = hc[0] + pd[0] * u + qd[0] * v0, z = hc[1] + pd[1] * u + qd[1] * v0; if (okAt(x, z)) pontoons.push({ x, y: 0.15, z, sx: 12.4, sy: 0.5, sz: 2.2, r: yawP, c: 0xe8e4da }); }
+          for (const sd of [-1, 1]) {
+            let u = -600 + rand() * 10;
+            while (u < 600) {
+              const big = rand() < 0.07, len = big ? 40 + rand() * 6 : 14 + rand() * 22, beam = len * (0.26 + rand() * 0.05);
+              const off = v0 + sd * (len / 2 + 2.4), cx = hc[0] + pd[0] * (u + beam / 2) + qd[0] * off, cz = hc[1] + pd[1] * (u + beam / 2) + qd[1] * off;
+              u += beam + 1.2 + rand() * 1.8;
+              if (rand() < skip || !okAt(cx, cz) || !okAt(cx + qd[0] * len / 2, cz + qd[1] * len / 2) || !okAt(cx - qd[0] * len / 2, cz - qd[1] * len / 2)) continue;
+              const c = hullCols[(rand() * hullCols.length) | 0], sail = !big && len < 26 && rand() < 0.4;
+              hulls.push({ x: cx, y: 0.4, z: cz, sx: len, sy: 1.8, sz: beam, r: yawQ, c });
+              if (sail) { masts.push({ x: cx, y: 1.2 + len * 0.45, z: cz, sx: 0.16, sy: len * 0.95, sz: 0.16, c: 0xdadfe4 }); continue; }
+              cabins.push({ x: cx - qd[0] * len * 0.06, y: 2.05, z: cz - qd[1] * len * 0.06, sx: len * 0.52, sy: 1.4, sz: beam * 0.74, r: yawQ, c: 0xe9eef2 });
+              if (len > 24) fly.push({ x: cx - qd[0] * len * 0.1, y: 3.35, z: cz - qd[1] * len * 0.1, sx: len * 0.3, sy: 1.2, sz: beam * 0.58, r: yawQ, c: 0xf4f6f8 });
+              if (big) { tops.push({ x: cx - qd[0] * len * 0.12, y: 4.6, z: cz - qd[1] * len * 0.12, sx: len * 0.18, sy: 1.1, sz: beam * 0.42, r: yawQ, c: 0xf8f9fa }); masts.push({ x: cx - qd[0] * len * 0.12, y: 7.2, z: cz - qd[1] * len * 0.12, sx: 0.14, sy: 4.6, sz: 0.14, c: 0x9aa4ad }); }
+            }
+          }
+        }
+        if (pontoons.length) added.push(instanced(unit(), L(0xffffff), pontoons, false));
+        added.push(instanced(unit(), L(0xffffff), hulls, false));
+        if (cabins.length) added.push(instanced(unit(), L(0xffffff), cabins, false));
+        if (fly.length) added.push(instanced(unit(), L(0xffffff), fly, false));
+        if (tops.length) added.push(instanced(unit(), L(0xffffff), tops, false));
+        if (masts.length) added.push(instanced(new THREE.CylinderGeometry(1, 1, 1, 6), L(0xffffff), masts, false));
+        // MSC-style cruise ship anchored off the harbour mouth
+        const sp = pxW(800, 240), ship = newLM(sp[0], 0, sp[1], yawP);
+        ship.box(0xf3f5f7, 0, 9, 0, 190, 18, 26); ship.box(0x1d3f7a, 0, 1.6, 0, 190.4, 3.2, 26.4);
+        for (const [yy, ww, hh, xo] of [[23, 160, 10, 5], [31, 130, 7, 5], [37.5, 95, 6, 10]]) ship.box(0xf8f9fa, xo, yy, 0, ww, hh, yy < 30 ? 23 : yy < 35 ? 20 : 16);
+        for (const yy of [11, 13.6, 23, 26, 31, 33.4]) ship.box(0x2a3f5a, yy < 20 ? 0 : 5, yy, 0, yy < 20 ? 188 : yy < 30 ? 158 : 128, 0.8, yy < 20 ? 26.3 : yy < 30 ? 23.3 : 20.3);
+        ship.box(0xf8f9fa, -72, 25, 0, 14, 9, 22); ship.box(0x1d3f7a, 30, 46, 0, 16, 9, 10); ship.box(0xf3f5f7, 30, 51.4, 0, 17, 2, 11);
+        for (let k = -4; k <= 4; k++) ship.box(0xf08a1c, 18 + k * 12, 17.4, 0, 6, 2, 26.6);
+        ship.done();
+      });
+
+      // ---- Tunnel: ONE continuous dark half-tube following the road (portals lighter), sodium lights, buried under the hill ----
+      safe('Tunnel', () => {
+        const segs = 12, pos = [], col = [], idx = [];
+        for (let k = 0; k <= span; k++) {
+          const i = (iS + k) % N, portal = k < 2 || k > span - 2;
+          for (let s = 0; s <= segs; s++) {
+            const phi = Math.PI * s / segs, p = at(i, TR * Math.cos(phi));
+            pos.push(p[0], Y[i] + TR * Math.sin(phi), p[1]);
+            const c = portal ? [0.62, 0.58, 0.52] : [0.24, 0.23, 0.22]; col.push(c[0], c[1], c[2]);
+          }
+        }
+        for (let k = 0; k < span; k++) for (let s = 0; s < segs; s++) { const a = k * (segs + 1) + s, b = a + 1, c = a + segs + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex(idx); g.computeVertexNormals();
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+        scene.add(m); added.push(m); disposeList.push(g, m.material);
+        const lights = [];
+        for (let k = 2; k < span - 1; k += 2) {
+          const i = (iS + k) % N;
+          for (const phi of [Math.PI * 0.3, Math.PI * 0.7]) { const p = at(i, TR * 0.93 * Math.cos(phi)); lights.push({ x: p[0], y: Y[i] + TR * 0.93 * Math.sin(phi) - 0.2, z: p[1], r: -T[i], sx: 1.8, sy: 0.22, sz: 0.5 }); }
+        }
+        if (lights.length) added.push(instanced(unit(), new THREE.MeshBasicMaterial({ color: 0xffa23a }), lights, false));
+        // Hill over the tunnel: its own half-ellipse shell (terrain stays untouched, so nothing can rise into the road).
+        const ea = TR + 20, eb = TR + 8, mp = [], mc = [], mi = [], row = segs + 1;
+        for (let k = 0; k <= span; k++) {
+          const i = (iS + k) % N;
+          for (let s2 = 0; s2 <= segs; s2++) {
+            const phi = Math.PI * s2 / segs, p = at(i, ea * Math.cos(phi));
+            mp.push(p[0], Y[i] + eb * Math.sin(phi) - 0.4 * (s2 === 0 || s2 === segs ? 1 : 0), p[1]);
+            const t = Math.sin(phi), c1 = [0.45, 0.49, 0.34], c2 = [0.62, 0.58, 0.52];
+            mc.push(c1[0] + (c2[0] - c1[0]) * (1 - t) * 0.5, c1[1] + (c2[1] - c1[1]) * (1 - t) * 0.5, c1[2] + (c2[2] - c1[2]) * (1 - t) * 0.5);
+          }
+        }
+        for (let k = 0; k < span; k++) for (let s2 = 0; s2 < segs; s2++) { const a = k * row + s2, b = a + 1, c = a + row, d = c + 1; mi.push(a, b, c, b, d, c); }
+        for (const [k, flip] of [[0, false], [span, true]]) {          // portal faces: ring between tube (TR) and mound (ea, eb)
+          const i = (iS + k) % N, base = mp.length / 3;
+          for (let s2 = 0; s2 <= segs; s2++) {
+            const phi = Math.PI * s2 / segs, po = at(i, ea * Math.cos(phi)), pi2 = at(i, TR * Math.cos(phi));
+            mp.push(po[0], Y[i] + eb * Math.sin(phi) - 0.4 * (s2 === 0 || s2 === segs ? 1 : 0), po[1], pi2[0], Y[i] + TR * Math.sin(phi), pi2[1]);
+            mc.push(0.64, 0.60, 0.53, 0.64, 0.60, 0.53);
+          }
+          for (let s2 = 0; s2 < segs; s2++) { const o0i = base + s2 * 2, i0 = o0i + 1, o1 = o0i + 2, i1 = o0i + 3; if (flip) mi.push(o0i, i0, o1, o1, i0, i1); else mi.push(o0i, o1, i0, o1, i1, i0); }
+        }
+        const mg = new THREE.BufferGeometry();
+        mg.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
+        mg.setIndex(mi); mg.computeVertexNormals();
+        const mm = new THREE.Mesh(mg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+        scene.add(mm); added.push(mm); disposeList.push(mg, mm.material);
+      });
+
+      // ---- Barrier sponsor boards (as seen in the reference photos: MSC Cruises, Heineken, UBS, Zepter ...) -----
+      addSponsorBoardsInst(ctx, added, [
+        { text: 'MSC CRUISES', bg: '#0d3b7a', fg: '#ffffff' },
+        { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff', stripe: '#d61f1f' },
+        { text: 'UBS', bg: '#ffffff', fg: '#e60000' },
+        { text: 'ZEPTER', bg: '#f3f3f3', fg: '#111111', stripe: '#ffcc00' },
+        { text: 'TAG HEUER', bg: '#0e0e10', fg: '#ffffff', stripe: '#d61f1f' },
+        { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
+        { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
+        { text: 'MONACO', bg: '#d61f1f', fg: '#ffffff' },
+        { text: 'aws', bg: '#232f3e', fg: '#ffffff', stripe: '#ff9900' },
+        { text: 'FLY EMIRATES', bg: '#d71921', fg: '#ffffff' }
+      ], { every: 4, maxCurv: 1 / 40, w: 9, h: 1.3, y0: 1.2, skip: i => { const k = tunnelK(i); return k >= 0 || i < 12 || i > N - 12; } });
+
+      // ---- Grandstands, placed from the lettered map: K M L T N P A1 X1 X2 V B C (+ extras) ------------------------
+      const idxAt = (px, py, dir) => {
+        const [tx, tz] = pxW(px, py), dv = dir ? dirW(dir[0], dir[1]) : null; let best = 1e18, bi = 0;
+        for (let i = 0; i < N; i++) {
+          const ddx = P[i][0] - tx, ddz = P[i][1] - tz; let s = ddx * ddx + ddz * ddz;
+          if (dv && Math.cos(T[i]) * dv[0] + Math.sin(T[i]) * dv[1] < 0.25) s += 1e7;
+          if (s < best) { best = s; bi = i; }
+        }
+        return bi;
+      };
+      const sideOf = (i, px, py) => { const [tx, tz] = pxW(px, py); return ((tx - P[i][0]) * NR[i][0] + (tz - P[i][1]) * NR[i][1]) >= 0 ? 1 : -1; };
+      const standAvoid = (x, z) => { if (inWater(x, z, 4)) return true; const q = near(x, z); return tunnelK(q.i) >= 0 && q.d < TR + 26; };
+      safe('Grandstands', () => {
+        const letters = [[232, 62, [1, -1], 1], [270, 38, [1, 0.1], 0], [213, 104, [0.8, -0.9], 0], [186, 134, [0.5, -0.9], 0], [233, 133, [-0.8, 0.6], 0], [216, 158, [-0.8, 0.4], 0], [113, 157, [0.4, -1], 0],
+          [120, 180, [0.3, -1], 0], [118, 245, [-1, -0.5], 1], [547, 56, [1, -0.1], 1], [680, 102, [1, 0.6], 0], [332, 88, [-1, -0.7], 1], [405, 148, [-1, -0.5], 0], [600, 56, [1, 0], 0]];
+        const spots = [];
+        for (const [px, py, dir, big] of letters) { const i = idxAt(px, py, dir); spots.push(big ? [i, sideOf(i, px, py), true] : [i, sideOf(i, px, py)]); }
+        for (const [i, sd] of spots) { const p = at(i, sd * (WALL + 14)); taken.push([p[0], p[1], 20]); }
+        addSteelStands(ctx, added, spots, { len: 22, rows: 6, avoid: standAvoid });
+        // Large hospitality grandstand T (Piscine), like the reference photos; K (start/finish) is a big steel stand above
+        for (const [px, py, dir] of [[180, 192, [0, 1]]]) {
+          const i = idxAt(px, py, dir), sd = sideOf(i, px, py), fr = mcHospitalityStand(ctx, added, i, sd, { len: 46 });
+          if (fr) taken.push([fr.B[0] + fr.n[0] * fr.depth / 2, fr.B[1] + fr.n[1] * fr.depth / 2, 30]);
+        }
+      });
+
+      // ---- Spectators behind the barriers (transparent crowd strips) -----------------------------------------------
+      safe('Crowds', () => {
+        const crowdTex = tex(256, 64, (g, w, h) => {
+          g.clearRect(0, 0, w, h);
+          const cols = ['#f4f4f4', '#e8e8e8', '#d8302f', '#1f3f8f', '#202428', '#f2c230', '#2fa66a', '#e8631a', '#8a8f98'];
+          for (let r = 0; r < 2; r++) for (let k = 0; k < 26; k++) {
+            const x = k * 9.8 + rand() * 4 + 3, y = h - r * 14;
+            g.fillStyle = cols[(rand() * cols.length) | 0]; g.fillRect(x - 3.2, y - 26, 7, 20);
+            g.fillStyle = rand() < 0.5 ? '#e0b08a' : '#8a5a3a'; g.beginPath(); g.arc(x, y - 30, 3.2, 0, 6.3); g.fill();
+          }
+        }, 1, 1);
+        const mat = new THREE.MeshLambertMaterial({ map: crowdTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }); disposeList.push(mat);
+        const zones = [[268, 30, 55], [520, 95, 70], [640, 72, 45], [620, 122, 40], [165, 250, 50], [215, 135, 45], [270, 62, 40], [560, 70, 60], [676, 120, 30]];
+        const pos = [], uv = [], ind = [];
+        let acc = 0;
+        for (let i = 0; i < N - 1; i++) {
+          const q = w2px(P[i][0], P[i][1]);
+          if (!zones.some(([zx, zy, zr]) => Math.hypot(q[0] - zx, q[1] - zy) < zr) || tunnelK(i) >= 0) continue;
+          for (const sd of [-1, 1]) {
+            const a = at(i, sd * (WALL + 3.6)), b = at(i + 1, sd * (WALL + 3.6));
+            if (inWater(a[0], a[1], 5) || !free(a[0], a[1], 7)) continue;
+            const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u0 = acc / 12, u1 = (acc + l) / 12, base = pos.length / 3;
+            pos.push(a[0], Y[i] + 0.1, a[1], b[0], Y[i + 1] + 0.1, b[1], b[0], Y[i + 1] + 3.0, b[1], a[0], Y[i] + 3.0, a[1]);
+            uv.push(u0, 0, u1, 0, u1, 1, u0, 1); ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          }
+          acc += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+        }
+        if (!ind.length) return;
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(ind); geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, mat); scene.add(m); added.push(m); disposeList.push(geo);
+      });
+
+      // ---- Monaco flags (Casino Square, hairpin, Sainte Devote) -------------------------------------------------------
+      safe('Flags', () => {
+        const poles = [], flags = [];
+        for (let i = 0; i < N; i += HI ? 9 : 16) {
+          const q = w2px(P[i][0], P[i][1]);
+          if (![[520, 95, 80], [630, 100, 60], [268, 30, 50], [200, 150, 60]].some(([zx, zy, zr]) => Math.hypot(q[0] - zx, q[1] - zy) < zr) || tunnelK(i) >= 0) continue;
+          const sd = (i / 9 | 0) % 2 ? 1 : -1, p = at(i, sd * (WALL + 6)); if (inWater(p[0], p[1], 4) || !free(p[0], p[1], 5)) continue;
+          const y = surfaceAt(p[0], p[1]);
+          poles.push({ x: p[0], y: y + 6, z: p[1], sx: 0.12, sy: 12, sz: 0.12, c: 0xe8e8e8 });
+          flags.push({ x: p[0] + Math.cos(T[i]) * 1.4, y: y + 10.8, z: p[1] + Math.sin(T[i]) * 1.4, sx: 2.6, sy: 1.6, sz: 0.08, r: -T[i], c: rand() < 0.5 ? 0xd61f1f : 0xf4f4f4 });
+        }
+        if (poles.length) { added.push(instanced(new THREE.CylinderGeometry(1, 1, 1, 5), L(0xffffff), poles, false)); added.push(instanced(unit(), L(0xffffff), flags, false)); }
+      });
+
+      // ---- Mediterranean vegetation: umbrella pines (Piscine), palms (Casino gardens), cypress, planters ----------------
+      safe('Trees', () => {
+        const trunks = [], crowns = [], cones = [];
+        const pines = [0x3f6b36, 0x4a7a3e, 0x35602f, 0x567f43], palmG = [0x5b8a3a, 0x4c7a30];
+        const plant = (x, z, kind) => {
+          const y = surfaceAt(x, z); if (y < -0.2) return false;
+          const s = 0.8 + rand() * 0.5;
+          if (kind === 0) { const h = (6 + rand() * 3) * s; trunks.push({ x, y: y + h / 2, z, sx: 0.5 * s, sy: h, sz: 0.5 * s, c: 0x6b5a45 }); crowns.push({ x, y: y + h + 0.6, z, sx: 5.6 * s, sy: 1.9 * s, sz: 5.6 * s, c: pines[(rand() * 4) | 0] }); }
+          else if (kind === 1) { const h = (8 + rand() * 4) * s; trunks.push({ x, y: y + h / 2, z, sx: 0.36 * s, sy: h, sz: 0.36 * s, c: 0x8a7658 }); crowns.push({ x, y: y + h + 0.3, z, sx: 4.4 * s, sy: 1.1 * s, sz: 4.4 * s, c: palmG[(rand() * 2) | 0] }); }
+          else if (kind === 2) { const h = (9 + rand() * 4) * s; cones.push({ x, y: y + h / 2, z, sx: 1.5 * s, sy: h, sz: 1.5 * s, c: 0x2f5a32 }); }
+          else { const h = (3 + rand() * 2) * s; trunks.push({ x, y: y + h / 2, z, sx: 0.4 * s, sy: h, sz: 0.4 * s, c: 0x6b5a45 }); crowns.push({ x, y: y + h + 1.4, z, sx: 3.4 * s, sy: 3.2 * s, sz: 3.4 * s, c: 0x4f8040 }); }
+          return true;
+        };
+        for (const [x, z] of gardenSpots) plant(x, z, 1);
+        const want = HI ? 420 : 120; let made = 0, tries = 0;
+        while (made < want && tries++ < want * 25) {
+          const i = (rand() * N) | 0, sd = rand() < 0.5 ? -1 : 1, off = WALL + 7 + rand() * 30, p = at(i, sd * off);
+          if (tunnelK(i) >= 0) continue;
+          const nn = near(p[0], p[1]); if (nn.d < WALL + 6 || inWater(p[0], p[1], 4, nn) || !free(p[0], p[1], 3)) continue;
+          const q = w2px(p[0], p[1]), pis = Math.hypot(q[0] - 205, q[1] - 160) < 90, r = rand();
+          if (plant(p[0], p[1], pis ? (r < 0.65 ? 0 : 2) : r < 0.35 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 3)) { made++; taken.push([p[0], p[1], 2.2]); }
+        }
+        if (trunks.length) added.push(instanced(new THREE.CylinderGeometry(1, 1.4, 1, 5), L(0xffffff), trunks, false));
+        if (crowns.length) added.push(instanced(new THREE.SphereGeometry(1, 7, 5), L(0xffffff), crowns, false));
+        if (cones.length) added.push(instanced(new THREE.ConeGeometry(1, 1, 6), L(0xffffff), cones, false));
+      });
+
+      // ---- Boost pads: Beau Rivage climb and inside the tunnel ---------------------------------------------------------
+      for (const [px, py] of [[360, 72], [545, 196]]) {
+        const i = pxIdx(px, py);
+        if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
+      }
+      return added;
     }
 
-    // Boost pads: Sainte Devote climb and inside the tunnel
-    for (const [sx, sy] of [[300, 390], [560, 508]]) {
-      const i = svgIdx(ctx, sx, sy);
-      if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
+  function mcHospitalityStand(ctx, added, idx, side, o = {}) {
+    const { THREE, scene, track, tex, lam, rand, disposeList } = ctx;
+    const { N, T, NR, WALL, Y, slope, at, clearOf } = track;
+    const len = o.len || 58, rows = 12, rise = 0.95, run = 1.3, y0 = 8.6, v0 = 12, depth = 36;
+    const i = ((idx % N) + N) % N, a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
+    let B = null;
+    for (let off = 3.4; off <= 14 && !B; off += 1) {      // push the block back until the whole footprint clears every strand
+      const b = at(i, side * (WALL + off)); let ok = true;
+      for (let u = -len / 2 - 3; u <= len / 2 + 3 && ok; u += 6) for (const v of [0, 10, 22, depth + 2]) if (clearOf(b[0] + fx * u + nx * v, b[1] + fz * u + nz * v) < WALL + 2.4) { ok = false; break; }
+      if (ok) B = b;
     }
-    return added;
+    if (!B) return null;
+    const g = new THREE.Group(); g.position.set(B[0], Y[i], B[1]);
+    g.rotation.order = 'YXZ'; g.rotation.y = -a + (side < 0 ? Math.PI : 0); g.rotation.z = (side < 0 ? -1 : 1) * Math.atan(slope[i]);
+    scene.add(g); added.push(g);
+    const put = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; g.add(m); disposeList.push(geo, mat); return m; };
+    const L = len / 2, yTop = y0 + 0.6 + (rows - 1) * rise;
+    // concrete: plinth sunk below the road, hospitality body, rear wall
+    put(mergeBoxes(THREE, [[0, -2, 2 + depth / 2, len, 4, depth], [0, y0 / 2, 7, len, y0, 10], [0, (yTop + 1.2 - 3) / 2, v0 + rows * run + 0.3, len, yTop + 4.2, 0.6]]), lam(0xc9ced3), 0, 0, 0);
+    // front facade: glazing bands, white fascia, sponsor panels along the base
+    const brands = o.brands || [['MSC CRUISES', '#0d3b7a', '#fff'], ['HEINEKEN', '#00843d', '#fff'], ['UBS', '#ffffff', '#e60000'], ['ROLEX', '#0a5c36', '#f3e3a3'], ['TAG HEUER', '#0e0e10', '#fff'], ['ZEPTER', '#f2f2f2', '#111'], ['PIRELLI', '#ffd400', '#111'], ['MONACO', '#d61f1f', '#fff']];
+    const fac = tex(1024, 160, (c, w, h) => {
+      c.fillStyle = '#d7dbde'; c.fillRect(0, 0, w, h);
+      for (const [p, q] of [[14, 60], [72, 114]]) {
+        const gr = c.createLinearGradient(0, p, 0, q); gr.addColorStop(0, '#47627b'); gr.addColorStop(1, '#1d2c3a');
+        c.fillStyle = gr; c.fillRect(0, p, w, q - p);
+        c.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 0; x < w; x += 70) c.fillRect(x + 18, p, 24, q - p);
+        c.fillStyle = '#eceff1'; for (let x = 0; x <= w; x += 32) c.fillRect(x - 1, p, 2, q - p);
+      }
+      c.fillStyle = '#d61f1f'; c.fillRect(0, 0, w, 24); c.fillStyle = '#f4f5f6'; c.fillRect(0, 60, w, 12); c.fillRect(0, 114, w, 6);
+      c.font = 'bold 22px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      brands.forEach(([t, bg, fg], k) => { c.fillStyle = bg; c.fillRect(k * 128 + 2, 122, 124, 36); c.fillStyle = fg; c.fillText(t, k * 128 + 64, 141); });
+    });
+    put(new THREE.PlaneGeometry(len, y0), new THREE.MeshBasicMaterial({ map: fac }), 0, y0 / 2, 1.97).rotation.y = Math.PI;
+    // stepped seating (treads + risers share the crowd texture) and the side plates
+    const crowd = tex(128, 64, (c, w, h) => {
+      c.fillStyle = '#3c4149'; c.fillRect(0, 0, w, h);
+      const cols = ['#f4f4f4', '#f4f4f4', '#e8e8e8', '#d8302f', '#f2c230', '#2f5fb0', '#20242c', '#8a8f98', '#e8631a', '#2fa66a'];
+      for (let r = 0; r < 2; r++) for (let k = 0; k < 17; k++) {
+        const x = k * 7.6 + rand() * 2 + 2, y = r * 32;
+        c.fillStyle = cols[Math.floor(rand() * cols.length)]; c.fillRect(x - 3, y + 14, 7, 16);
+        c.fillStyle = rand() < 0.5 ? '#e0b08a' : '#8a5a3a'; c.beginPath(); c.arc(x, y + 9, 3.2, 0, 6.3); c.fill();
+      }
+    }, 1, 1);
+    const sp = [], su = [], sn = [], ep = [], en = [];
+    const quad = (P, n, U, pa, ua, na) => { for (const k of [0, 1, 2, 0, 2, 3]) { pa.push(...P[k]); na.push(...n); if (ua) ua.push(...U[k]); } };
+    for (let r = 0; r < rows; r++) {
+      const h = y0 + 0.6 + r * rise, hl = r ? h - rise : y0, va = v0 + r * run, vb = va + run;
+      quad([[-L, h, va], [-L, h, vb], [L, h, vb], [L, h, va]], [0, 1, 0], [[0, 0], [0, 1], [len / 6, 1], [len / 6, 0]], sp, su, sn);
+      quad([[L, hl, va], [-L, hl, va], [-L, h, va], [L, h, va]], [0, 0, -1], [[len / 6, 0], [0, 0], [0, 1], [len / 6, 1]], sp, su, sn);
+      quad([[L, -2, va], [L, h, va], [L, h, vb], [L, -2, vb]], [1, 0, 0], null, ep, null, en);
+      quad([[-L, -2, vb], [-L, h, vb], [-L, h, va], [-L, -2, va]], [-1, 0, 0], null, ep, null, en);
+    }
+    const seatGeo = new THREE.BufferGeometry();
+    seatGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); seatGeo.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); seatGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3));
+    put(seatGeo, new THREE.MeshLambertMaterial({ map: crowd, side: THREE.DoubleSide }), 0, 0, 0);
+    const endGeo = new THREE.BufferGeometry();
+    endGeo.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3)); endGeo.setAttribute('normal', new THREE.Float32BufferAttribute(en, 3));
+    put(endGeo, new THREE.MeshLambertMaterial({ color: 0xb4babf, side: THREE.DoubleSide }), 0, 0, 0);
+    // canopy: tilted white roof over a darker truss deck, pillars front and back
+    const tilt = -Math.atan(4.5 / 28);
+    put(new THREE.BoxGeometry(len + 6, 0.8, 28), lam(0xeef0f1), 0, 24.75, 22, tilt);
+    put(new THREE.BoxGeometry(len + 4, 0.6, 26), lam(0x7b828a), 0, 24.0, 22, tilt);
+    const pil = [];
+    for (let k = 0; k < 6; k++) {
+      const u = -L + 3 + k * (len - 6) / 5;
+      pil.push([u, (y0 + 22.7) / 2, 9.5, 0.7, 22.7 - y0, 0.7], [u, (-3 + 25.9) / 2, 29, 0.9, 28.9, 0.9]);
+    }
+    put(mergeBoxes(THREE, pil), lam(0x9aa0a8), 0, 0, 0);
+    return { B, f: [fx, fz], n: [nx, nz], len, depth };
   }
 
-  // ---- Spa-Francorchamps builder -------------------------------------------
-  // ---- Spa helpers (opt-in; only buildSpa uses them, other maps are untouched) ----------------
-  // Bucket grid over the track samples. near(x, z) -> { d, i, y }; near.avgY(x, z) = Gaussian-weighted road height
+
   // (continuous, so the terrain never steps between two strands at different heights).
   function makeNearest(track, cs = 48) {
     const { N, P, Y, BX, BZ } = track, x0 = BX[0] - 10, z0 = BZ[0] - 10;
@@ -1799,7 +2211,7 @@ const APEX_MAPS = (() => {
     const sx = f(P[0][0] * k + ox), sz = f(P[0][1] * k + oz);
     return d + 'M' + (sx - 2.5) + ' ' + sz + 'a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z';
   }
-  
+
 
   // ---- Env builder registry -----------------------------------------------
   const BUILDERS = {
