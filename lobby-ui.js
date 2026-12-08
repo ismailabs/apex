@@ -1,11 +1,15 @@
 import {
   broadcastRoomControl,
+  clearPlayerDisconnected,
   createRoom,
+  DEFAULT_ICE_SERVERS,
   fetchRoomState,
+  fetchTurnIceServers,
   finalizeDnf,
   getRaceClock,
   getUser,
   joinRoom,
+  kickLobbyPlayer,
   leaveRoom,
   onAuth,
   reportPlayerDisconnected,
@@ -35,6 +39,7 @@ const mapHome = { parent: mapList.parentNode, next: mapList.nextSibling };
 
 let currentUser = null;
 let activeRoomCode = '';
+let currentRoomStatus = 'lobby';
 let unsubscribeRoom = null;
 let lobbyPollTimer = null;
 let lobbyPollInFlight = false;
@@ -44,8 +49,14 @@ let firstRoomUpdate = true;
 let lastMapSent = '';
 let operationPending = false;
 let peer = null;
+let peerInitPromise = null;
+let peerReconnectTimer = null;
+let peerReconnectAttempts = 0;
 let localPeerId = '';
 let peerIdPublished = false;
+let publishPeerRetryTimer = null;
+let iceHasTurn = false;
+let iceProvider = 'stun-only';
 let roomMessageBase = '';
 let roomPlayers = [];
 let onlineRaceActive = false;
@@ -53,6 +64,9 @@ let onlineRaceStartPending = false;
 let onlineRaceStartAttempted = false;
 let onlineRaceStartGeneration = 0;
 let onlineRaceEpoch = 0;
+let onlineClockOffsetMs = 0;
+let pendingLeaderRaceClock = null;
+let pendingReconnectClaim = false;
 let startRacePending = false;
 let readyPending = false;
 let signOutPending = false;
@@ -60,6 +74,8 @@ let externalSignOutPending = false;
 let realtimeSubscribed = false;
 let progressSaveTimer = null;
 let autoRejoinAttempted = false;
+let autoRejoinInFlight = false;
+let autoRejoinPromise = null;
 const peerLinks = new Map();
 const pendingConnections = new Map();
 const watchedPeerConnections = new WeakSet();
@@ -144,11 +160,14 @@ function packetShape(data) {
 }
 
 async function updateDebugIce(userId, connection) {
+  const pc = connection?.peerConnection;
+  if (!pc) return;
+  const entry = peerLinks.get(userId);
   const debug = debugRemote(userId);
-  if (!debug || !connection?.peerConnection) return;
-  const pc = connection.peerConnection;
-  debug.ice = pc.iceConnectionState || '—';
-  debug.rtc = pc.connectionState || '—';
+  if (debug) {
+    debug.ice = pc.iceConnectionState || '—';
+    debug.rtc = pc.connectionState || '—';
+  }
   try {
     const stats = await pc.getStats();
     let selected = null;
@@ -159,12 +178,26 @@ async function updateDebugIce(userId, connection) {
       }
       if (report.type === 'candidate-pair' && (report.selected || (report.nominated && report.state === 'succeeded'))) selected = report;
     }
-    if (!selected) { debug.candidate = '—'; return; }
+    if (!selected) {
+      if (debug) debug.candidate = '—';
+      return;
+    }
     const local = stats.get(selected.localCandidateId);
     const remote = stats.get(selected.remoteCandidateId);
-    debug.candidate = [local?.candidateType, remote?.candidateType].filter(Boolean).join('/') || '—';
+    const candLabel = [local?.candidateType, remote?.candidateType].filter(Boolean).join('/') || '—';
+    const rttMs = Number.isFinite(selected.currentRoundTripTime) ? Math.round(selected.currentRoundTripTime * 1000) : null;
+    if (entry) {
+      entry.candidateLabel = candLabel;
+      entry.isRelay = local?.candidateType === 'relay' || remote?.candidateType === 'relay';
+      entry.rttMs = rttMs;
+    }
+    if (debug) {
+      debug.candidate = candLabel;
+      debug.path = entry?.isRelay ? 'turn-relay' : 'p2p';
+      if (rttMs !== null) debug.rttMs = rttMs;
+    }
   } catch (_) {
-    debug.candidate = 'stats unavailable';
+    if (debug) debug.candidate = 'stats unavailable';
   }
 }
 
@@ -221,7 +254,8 @@ function scheduleRaceDisconnectDnf(userId) {
   if (!onlineRaceActive || !activeRoomCode || userId === currentUser?.id) return;
   const player = roomPlayers.find(p => p.user_id === userId);
   if (!player || player.finish_time_ms != null || player.dnf) return;
-  if (!reportedDisconnected.has(userId)) {
+  const localHealthy = Boolean(peer?.open && !peer.destroyed) && (typeof navigator === 'undefined' || navigator.onLine !== false);
+  if (localHealthy && !reportedDisconnected.has(userId)) {
     reportedDisconnected.add(userId);
     void reportPlayerDisconnected(userId).catch(() => {});
   }
@@ -230,6 +264,7 @@ function scheduleRaceDisconnectDnf(userId) {
   const timer = setTimeout(() => {
     disconnectTimers.delete(userId);
     if (roomCode !== activeRoomCode || !onlineRaceActive || peerLinkOpen(userId)) return;
+    if (!(peer?.open && !peer.destroyed)) return;
     gameUI.markRemoteDnf?.(userId);
     void finalizeDnf(userId).then(res => {
       if (res?.allDone) {
@@ -263,7 +298,9 @@ function watchPeer(player) {
     state.timer = null;
     if (roomCode !== activeRoomCode || !roomPlayers.some(item => item.user_id === player.user_id) || peerLinkOpen(player.user_id)) return;
     state.failed = true;
-    state.warning = `Can't connect to ${player.display_name || 'Racer'}. Their network may block direct STUN connections.`;
+    state.warning = iceHasTurn
+      ? `Still trying to reach ${player.display_name || 'Racer'} (relay fallback active)…`
+      : `Can't connect to ${player.display_name || 'Racer'}. Their network may block direct STUN connections.`;
     const debug = debugRemote(player.user_id);
     if (debug) { debug.connectionState = 'timed out'; debug.warning = state.warning; }
     renderRoomMessage();
@@ -281,9 +318,15 @@ function friendlyError(error) {
   if (normalized.includes('room not found')) return 'We couldn’t find that room. Check the four-digit code and try again.';
   if (normalized.includes('room full')) return 'That room is full. It already has 8 players.';
   if (normalized.includes('race already started')) return 'That race has already started.';
+  if (normalized.includes('not in an active lobby')) return 'The race has already started.';
+  if (normalized.includes('race still in progress')) return 'Other racers are still finishing. Wait for them or the 30s finish timer.';
+  if (normalized.includes('race not active')) return 'This race has already ended.';
   if (normalized.includes('all players must be ready')) return 'All players must be ready before starting.';
   if (normalized.includes('all players must be connected')) return 'All players must finish connecting before starting.';
   if (normalized.includes('not authenticated')) return 'Your sign-in expired. Please sign in again.';
+  if (normalized.includes('could not connect to peer') || normalized.includes('peer-unavailable')) {
+    return 'Peer is not reachable yet; retrying automatically…';
+  }
   if (normalized.includes('failed to fetch') || normalized.includes('540') || normalized.includes('paused')) {
     return 'Multiplayer server unreachable. If the free Supabase project is waking from inactivity, wait a few seconds and retry.';
   }
@@ -300,7 +343,17 @@ function refreshConnectionDots() {
       ? Boolean(peer?.open && !peer.destroyed)
       : Boolean(entry?.fast?.open);
     dot.classList.toggle('connected', connected);
-    dot.title = connected ? 'Connected' : 'Disconnected';
+    if (userId === currentUser?.id) {
+      dot.title = connected
+        ? `Signaling connected (${iceHasTurn ? `TURN: ${iceProvider}` : 'STUN only'})`
+        : 'Connecting signaling…';
+    } else if (connected) {
+      const via = entry?.isRelay ? 'Relay (TURN)' : 'Direct P2P';
+      const rtt = Number.isFinite(entry?.rttMs) ? ` · ${entry.rttMs}ms` : '';
+      dot.title = `Connected (${via}${rtt})`;
+    } else {
+      dot.title = peerWatch.get(userId)?.failed ? 'Connection timed out (retrying)' : 'Connecting…';
+    }
     dot.setAttribute('aria-label', dot.title);
     if (userId !== currentUser?.id && window.APEX_MULTIPLAYER_DEBUG) {
       const remote = debugRemote(userId);
@@ -310,7 +363,7 @@ function refreshConnectionDots() {
       const watched = peerWatch.get(userId);
       remote.connectionState = entry?.fast?.open ? 'open' : watched?.failed ? 'timed out' : entry?.fast ? 'connecting' : playerPeerIdMissing(userId) ? 'waiting for peer ID' : 'waiting';
       remote.warning = watched?.warning || '';
-      remote.path = 'p2p';
+      remote.path = entry?.isRelay ? 'turn-relay' : 'p2p';
     }
     if (userId !== currentUser?.id) {
       const player = roomPlayers.find(item => item.user_id === userId);
@@ -321,6 +374,7 @@ function refreshConnectionDots() {
   if (debug) {
     debug.peerOpen = Boolean(peer?.open && !peer.destroyed);
     debug.peerId = localPeerId || '—';
+    debug.iceProvider = iceProvider;
     let total = 0;
     let open = 0;
     for (const player of roomPlayers) {
@@ -335,20 +389,51 @@ function refreshConnectionDots() {
   updateLobbyActionButtons();
 }
 
-function watchIceConnectionState(connection) {
+function clearEntryTimers(entry) {
+  if (!entry) return;
+  if (entry.fastRetryTimer !== null) {
+    clearTimeout(entry.fastRetryTimer);
+    entry.fastRetryTimer = null;
+  }
+  if (entry.openTimer !== null) {
+    clearTimeout(entry.openTimer);
+    entry.openTimer = null;
+  }
+}
+
+function resetStalledConnection(userId, entry, conn) {
+  clearEntryTimers(entry);
+  if (peerLinks.get(userId) === entry && entry.fast === conn) entry.fast = null;
+  try { conn?.close(); } catch (_) {}
+  refreshConnectionDots();
+  schedulePeerRetry(userId);
+  if (onlineRaceActive) scheduleRaceDisconnectDnf(userId);
+}
+
+function watchIceConnectionState(userId, entry, connection) {
   const peerConnection = connection.peerConnection;
   if (!peerConnection || watchedPeerConnections.has(peerConnection)) return;
   watchedPeerConnections.add(peerConnection);
   const reportState = () => {
-    console.info('[peer] iceConnectionState', connection.peer, peerConnection.iceConnectionState);
-    for (const [userId, entry] of peerLinks) if (entry.fast === connection) {
-      const debug = debugRemote(userId);
-      if (debug) debug.ice = peerConnection.iceConnectionState || '—';
-      if (peerConnection.iceConnectionState === 'connected' || peerConnection.iceConnectionState === 'completed') void updateDebugIce(userId, connection);
-      break;
+    const iceState = peerConnection.iceConnectionState;
+    const rtcState = peerConnection.connectionState;
+    console.info('[peer] iceConnectionState', connection.peer, iceState, rtcState || '');
+    const debug = debugRemote(userId);
+    if (debug) {
+      debug.ice = iceState || '—';
+      debug.rtc = rtcState || '—';
+    }
+    if (iceState === 'connected' || iceState === 'completed') {
+      void updateDebugIce(userId, connection);
+      refreshConnectionDots();
+    } else if (iceState === 'failed' || rtcState === 'failed') {
+      if (peerLinks.get(userId) === entry && entry.fast === connection) {
+        resetStalledConnection(userId, entry, connection);
+      }
     }
   };
   peerConnection.addEventListener('iceconnectionstatechange', reportState);
+  peerConnection.addEventListener('connectionstatechange', reportState);
   reportState();
 }
 
@@ -361,15 +446,17 @@ function closePeerLink(userId) {
   if (!entry) return;
   peerLinks.delete(userId);
   window.APEX_MULTIPLAYER_NET?.links.delete(userId);
-  if (entry.fastRetryTimer !== null) clearTimeout(entry.fastRetryTimer);
-  entry.fast?.close();
+  clearEntryTimers(entry);
+  try { entry.fast?.close(); } catch (_) {}
   refreshConnectionDots();
 }
 
 function closePeerConnections() {
   for (const userId of peerLinks.keys()) closePeerLink(userId);
   for (const connections of pendingConnections.values()) {
-    for (const connection of connections) connection.close();
+    for (const connection of connections) {
+      try { connection.close(); } catch (_) {}
+    }
   }
   pendingConnections.clear();
   for (const userId of [...disconnectTimers.keys()]) clearDisconnectTimer(userId);
@@ -383,7 +470,10 @@ function peerLinkFor(userId, peerId) {
     entry = null;
   }
   if (!entry) {
-    entry = { peerId, fast: null, fastRetries: 0, fastRetryTimer: null };
+    entry = {
+      peerId, fast: null, fastRetries: 0, fastRetryTimer: null, openTimer: null,
+      candidateLabel: '—', isRelay: false, rttMs: null,
+    };
     peerLinks.set(userId, entry);
   }
   return entry;
@@ -392,15 +482,15 @@ function peerLinkFor(userId, peerId) {
 function schedulePeerRetry(userId) {
   if (!activeRoomCode || !currentUser?.id || currentUser.id >= userId) return;
   const entry = peerLinks.get(userId);
-  if (!entry) return;
-  if (entry.fastRetryTimer !== null || entry.fastRetries >= 3) return;
+  if (!entry || entry.fast?.open || entry.fastRetryTimer !== null) return;
   const retryNumber = ++entry.fastRetries;
+  const delayMs = Math.min(10000, 600 * (2 ** Math.min(retryNumber - 1, 4)));
   entry.fastRetryTimer = setTimeout(() => {
     entry.fastRetryTimer = null;
     const player = roomPlayers.find(item => item.user_id === userId);
     if (entry.fast || !player?.peer_id || !peer?.open || !peerIdPublished || peerLinks.get(userId) !== entry) return;
     connectPeerChannel(player);
-  }, retryNumber * 750);
+  }, delayMs);
 }
 
 function bindPeerConnection(userId, peerId, connection) {
@@ -414,11 +504,28 @@ function bindPeerConnection(userId, peerId, connection) {
   }
   const entry = peerLinkFor(userId, peerId);
   if (entry.fast && entry.fast !== connection) {
-    connection.close();
-    return;
+    if (entry.fast.open) {
+      connection.close();
+      return;
+    }
+    clearEntryTimers(entry);
+    try { entry.fast.close(); } catch (_) {}
+    entry.fast = null;
   }
   entry.fast = connection;
   window.APEX_MULTIPLAYER_NET?.links.set(userId, entry);
+
+  if (!connection.open) {
+    clearEntryTimers(entry);
+    entry.openTimer = setTimeout(() => {
+      entry.openTimer = null;
+      if (peerLinks.get(userId) === entry && entry.fast === connection && !connection.open) {
+        console.info('[conn] open timeout', connection.peer);
+        resetStalledConnection(userId, entry, connection);
+      }
+    }, 6000);
+  }
+
   connection.on('data', data => {
     const debug = window.APEX_MULTIPLAYER_DEBUG;
     const remote = debugRemote(userId);
@@ -435,21 +542,24 @@ function bindPeerConnection(userId, peerId, connection) {
     if (debug) debug.packetsReceived++;
     gameUI.receiveSnapshot(userId, f32);
   });
-  watchIceConnectionState(connection);
+  watchIceConnectionState(userId, entry, connection);
   connection.on('open', () => {
     console.info('[conn] open', connection.peer, 'fast');
+    clearEntryTimers(entry);
     const remote = debugRemote(userId);
     if (remote) remote.connOpen = true;
     entry.fastRetries = 0;
     clearDisconnectTimer(userId);
+    if (onlineRaceActive) void clearPlayerDisconnected(userId).catch(() => {});
     gameUI.resetRemoteSnapshots?.(userId);
-    watchIceConnectionState(connection);
-    void updateDebugIce(userId, connection);
+    watchIceConnectionState(userId, entry, connection);
+    void updateDebugIce(userId, connection).then(() => refreshConnectionDots());
     if (document.hidden) window.APEX_MULTIPLAYER_NET?.sendPaused(true);
     refreshConnectionDots();
   });
   connection.on('close', () => {
     console.info('[conn] close', connection.peer, 'fast');
+    clearEntryTimers(entry);
     const remote = debugRemote(userId);
     if (remote) remote.connOpen = false;
     if (peerLinks.get(userId) === entry && entry.fast === connection) entry.fast = null;
@@ -459,11 +569,11 @@ function bindPeerConnection(userId, peerId, connection) {
   });
   connection.on('error', error => {
     console.info('[conn] error', connection.peer, 'fast', friendlyError(error));
-    if (peerLinks.get(userId) === entry && entry.fast === connection) entry.fast = null;
-    connection.close();
-    refreshConnectionDots();
-    schedulePeerRetry(userId);
-    if (onlineRaceActive) scheduleRaceDisconnectDnf(userId);
+    if (peerLinks.get(userId) === entry && entry.fast === connection) {
+      resetStalledConnection(userId, entry, connection);
+    } else {
+      try { connection.close(); } catch (_) {}
+    }
     if (activeRoomCode) setRoomMessage(`Peer connection issue: ${friendlyError(error)}`);
   });
   refreshConnectionDots();
@@ -478,14 +588,21 @@ function handleIncomingConnection(connection) {
   if (!userId || userId === currentUser?.id) { connection.close(); return; }
   const player = roomPlayers.find(item => item.user_id === userId && item.user_id !== currentUser?.id);
   if (player) {
-    if (player.peer_id && player.peer_id !== connection.peer) { connection.close(); return; }
+    if (player.peer_id && player.peer_id !== connection.peer) {
+      player.peer_id = connection.peer;
+      void pollRoomState(activeRoomCode);
+    }
     bindPeerConnection(userId, connection.peer, connection);
     return;
   }
   let waiting = pendingConnections.get(userId);
   if (!waiting) pendingConnections.set(userId, waiting = []);
-  if (waiting.length >= 1) connection.close();
-  else waiting.push(connection);
+  if (waiting.length >= 1) {
+    try { waiting[0].close(); } catch (_) {}
+    waiting[0] = connection;
+  } else {
+    waiting.push(connection);
+  }
 }
 
 function connectPeerChannel(player) {
@@ -505,7 +622,7 @@ function reconcilePeerMesh(players) {
   roomPlayers = players;
   const participants = players.filter(player => player.user_id !== currentUser?.id);
 
-  for (const userId of peerLinks.keys()) {
+  for (const userId of [...peerLinks.keys()]) {
     const player = players.find(item => item.user_id === userId);
     if (!player?.peer_id || player.peer_id !== peerLinks.get(userId).peerId) closePeerLink(userId);
   }
@@ -515,8 +632,11 @@ function reconcilePeerMesh(players) {
     if (!player) continue;
     pendingConnections.delete(userId);
     for (const connection of connections) {
-      if (player.peer_id && player.peer_id !== connection.peer) connection.close();
-      else bindPeerConnection(userId, connection.peer, connection);
+      if (player.peer_id && player.peer_id !== connection.peer) {
+        player.peer_id = connection.peer;
+        void pollRoomState(activeRoomCode);
+      }
+      bindPeerConnection(userId, connection.peer, connection);
     }
   }
 
@@ -530,68 +650,169 @@ function reconcilePeerMesh(players) {
   refreshConnectionDots();
 }
 
-function ensurePeer() {
-  if (peer || !currentUser) return;
-  if (typeof window.Peer !== 'function') {
-    setLobbyMessage('PeerJS could not load. Check your connection and reload.');
-    return;
-  }
-  try {
-    const instance = new window.Peer(undefined, { config: { iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-    ] } });
-    peer = instance;
-    instance.on('open', async peerId => {
-      if (peer !== instance) return;
-      console.info('[peer] open', peerId);
-      localPeerId = peerId;
-      if (window.APEX_MULTIPLAYER_DEBUG) { window.APEX_MULTIPLAYER_DEBUG.peerOpen = true; window.APEX_MULTIPLAYER_DEBUG.peerId = peerId; }
-      try {
-        await updateMe(null, peerId);
-        peerIdPublished = true;
-      } catch (error) {
-        peerIdPublished = false;
-        if (activeRoomCode) setRoomMessage(friendlyError(error));
+function schedulePeerSignalingRecovery(delayMs = 1500) {
+  if (!currentUser || peerReconnectTimer !== null) return;
+  peerReconnectTimer = setTimeout(() => {
+    peerReconnectTimer = null;
+    if (!currentUser) return;
+    if (!peer || peer.destroyed) {
+      void ensurePeer();
+      return;
+    }
+    if (peer.disconnected) {
+      peerReconnectAttempts++;
+      if (peerReconnectAttempts > 3) {
+        destroyPeer();
+        void ensurePeer();
+        return;
       }
-      reconcilePeerMesh(roomPlayers);
-    });
-    instance.on('connection', handleIncomingConnection);
-    instance.on('disconnected', () => {
-      console.info('[peer] disconnected', localPeerId || '(no id)');
-      if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.peerOpen = false;
-      if (activeRoomCode) setRoomMessage('PeerJS signaling disconnected. Existing peer connections may remain open.');
-      refreshConnectionDots();
-      try { instance.reconnect(); } catch (error) { console.info('[peer] reconnect error', friendlyError(error)); }
-    });
-    instance.on('error', error => {
-      console.info('[peer] error', friendlyError(error));
-      if (activeRoomCode) setRoomMessage(`PeerJS connection issue: ${friendlyError(error)}`);
-      else setLobbyMessage(`PeerJS connection issue: ${friendlyError(error)}`);
-      refreshConnectionDots();
-    });
-    instance.on('close', () => {
-      console.info('[peer] close');
-      if (window.APEX_MULTIPLAYER_DEBUG) { window.APEX_MULTIPLAYER_DEBUG.peerOpen = false; window.APEX_MULTIPLAYER_DEBUG.peerId = '—'; }
-      if (peer !== instance) return;
-      peer = null;
-      localPeerId = '';
-      peerIdPublished = false;
-      closePeerConnections();
-    });
+      try {
+        peer.reconnect();
+      } catch (_) {
+        destroyPeer();
+        void ensurePeer();
+      }
+    }
+  }, delayMs);
+}
+
+async function publishPeerId(attempt = 0) {
+  if (publishPeerRetryTimer !== null) {
+    clearTimeout(publishPeerRetryTimer);
+    publishPeerRetryTimer = null;
+  }
+  if (!peer?.open || !localPeerId || !currentUser) return;
+  try {
+    await updateMe(null, localPeerId);
+    peerIdPublished = true;
+    reconcilePeerMesh(roomPlayers);
   } catch (error) {
-    setLobbyMessage(`PeerJS could not start: ${friendlyError(error)}`);
+    peerIdPublished = false;
+    if (activeRoomCode && attempt < 4) {
+      publishPeerRetryTimer = setTimeout(() => {
+        publishPeerRetryTimer = null;
+        void publishPeerId(attempt + 1);
+      }, 600 * (attempt + 1));
+    } else if (activeRoomCode) {
+      setRoomMessage(friendlyError(error));
+    }
   }
 }
 
-async function publishPeerId() {
-  if (peer?.open && localPeerId) {
-    await updateMe(null, localPeerId);
-    peerIdPublished = true;
+async function ensurePeer() {
+  if (peer && !peer.destroyed) return peer;
+  if (peerInitPromise) return peerInitPromise;
+  if (!currentUser) return null;
+  if (typeof window.Peer !== 'function') {
+    setLobbyMessage('PeerJS could not load. Check your connection and reload.');
+    return null;
   }
+  peerInitPromise = (async () => {
+    const iceInfo = await fetchTurnIceServers().catch(() => ({
+      iceServers: DEFAULT_ICE_SERVERS,
+      hasTurn: false,
+      provider: 'stun-fallback',
+    }));
+    if ((peer && !peer.destroyed) || !currentUser) return peer;
+    iceHasTurn = Boolean(iceInfo?.hasTurn);
+    iceProvider = String(iceInfo?.provider || 'stun-only');
+    const iceServers = Array.isArray(iceInfo?.iceServers) && iceInfo.iceServers.length
+      ? iceInfo.iceServers
+      : DEFAULT_ICE_SERVERS;
+    try {
+      const instance = new window.Peer(undefined, {
+        config: {
+          iceServers,
+          iceCandidatePoolSize: 2,
+        },
+      });
+      peer = instance;
+      instance.on('open', async peerId => {
+        if (peer !== instance) return;
+        console.info('[peer] open', peerId, `ice=${iceProvider}`);
+        peerReconnectAttempts = 0;
+        if (peerReconnectTimer !== null) {
+          clearTimeout(peerReconnectTimer);
+          peerReconnectTimer = null;
+        }
+        localPeerId = peerId;
+        if (window.APEX_MULTIPLAYER_DEBUG) {
+          window.APEX_MULTIPLAYER_DEBUG.peerOpen = true;
+          window.APEX_MULTIPLAYER_DEBUG.peerId = peerId;
+          window.APEX_MULTIPLAYER_DEBUG.iceProvider = iceProvider;
+        }
+        await publishPeerId();
+        if (onlineRaceActive && activeRoomCode) {
+          if (realtimeSubscribed) broadcastRoomControl({ t: 'reconnect_claim' });
+          else pendingReconnectClaim = true;
+        }
+        reconcilePeerMesh(roomPlayers);
+      });
+      instance.on('connection', handleIncomingConnection);
+      instance.on('disconnected', () => {
+        console.info('[peer] disconnected', localPeerId || '(no id)');
+        if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.peerOpen = false;
+        if (activeRoomCode) setRoomMessage('PeerJS signaling disconnected. Reconnecting…');
+        refreshConnectionDots();
+        try {
+          instance.reconnect();
+        } catch (error) {
+          console.info('[peer] reconnect error', friendlyError(error));
+        }
+        schedulePeerSignalingRecovery(1800);
+      });
+      instance.on('error', error => {
+        const errType = String(error?.type || '');
+        console.info('[peer] error', errType, friendlyError(error));
+        if (errType === 'peer-unavailable') {
+          const msg = String(error?.message || '');
+          let matched = false;
+          for (const [userId, entry] of peerLinks) {
+            if ((entry.peerId && msg.includes(entry.peerId)) || (entry.fast && !entry.fast.open)) {
+              matched = true;
+              resetStalledConnection(userId, entry, entry.fast);
+            }
+          }
+          if (activeRoomCode) void pollRoomState(activeRoomCode);
+          if (matched) return;
+        }
+        if (['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id', 'disconnected'].includes(errType)) {
+          schedulePeerSignalingRecovery(1500);
+        }
+        if (activeRoomCode) setRoomMessage(`PeerJS connection issue: ${friendlyError(error)}`);
+        else setLobbyMessage(`PeerJS connection issue: ${friendlyError(error)}`);
+        refreshConnectionDots();
+      });
+      instance.on('close', () => {
+        console.info('[peer] close');
+        if (window.APEX_MULTIPLAYER_DEBUG) { window.APEX_MULTIPLAYER_DEBUG.peerOpen = false; window.APEX_MULTIPLAYER_DEBUG.peerId = '—'; }
+        if (peer !== instance) return;
+        peer = null;
+        localPeerId = '';
+        peerIdPublished = false;
+        closePeerConnections();
+      });
+      return instance;
+    } catch (error) {
+      setLobbyMessage(`PeerJS could not start: ${friendlyError(error)}`);
+      return null;
+    }
+  })().finally(() => {
+    peerInitPromise = null;
+  });
+  return peerInitPromise;
 }
 
 function destroyPeer() {
+  if (peerReconnectTimer !== null) {
+    clearTimeout(peerReconnectTimer);
+    peerReconnectTimer = null;
+  }
+  if (publishPeerRetryTimer !== null) {
+    clearTimeout(publishPeerRetryTimer);
+    publishPeerRetryTimer = null;
+  }
+  peerReconnectAttempts = 0;
   const oldPeer = peer;
   peer = null;
   localPeerId = '';
@@ -666,8 +887,8 @@ function showRoomLobby() {
   lobbyHome.hidden = true;
   roomLobby.hidden = false;
   if (currentUser) updateSignedInBars(currentUser);
-  $('lobbyCarHost').append(carList);
-  $('lobbyMapHost').append(mapList);
+  if (carList.parentNode !== $('lobbyCarHost')) $('lobbyCarHost').append(carList);
+  if (mapList.parentNode !== $('lobbyMapHost')) $('lobbyMapHost').append(mapList);
 }
 
 function returnToMenu() {
@@ -687,13 +908,20 @@ function closeRoomView(clearStorage = true) {
   onlineRaceStartGeneration++;
   onlineRaceStartPending = false;
   onlineRaceStartAttempted = false;
+  pendingLeaderRaceClock = null;
+  pendingReconnectClaim = false;
   startRacePending = false;
   readyPending = false;
   realtimeSubscribed = false;
+  currentRoomStatus = 'lobby';
   if (unsubscribeRoom) unsubscribeRoom();
   unsubscribeRoom = null;
   activeRoomCode = '';
   setActiveRoomContext('', currentUser?.id || '');
+  if (publishPeerRetryTimer !== null) {
+    clearTimeout(publishPeerRetryTimer);
+    publishPeerRetryTimer = null;
+  }
   peerIdPublished = false;
   if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
   if (clearStorage) {
@@ -728,7 +956,7 @@ function stopLobbyPolling() {
 }
 
 async function pollRoomState(code) {
-  if (code !== activeRoomCode || onlineRaceActive || lobbyPollInFlight) return;
+  if (!code || code !== activeRoomCode || lobbyPollInFlight) return;
   lobbyPollInFlight = true;
   try {
     renderRoomState(code, await fetchRoomState(code));
@@ -739,9 +967,9 @@ async function pollRoomState(code) {
   }
 }
 
-function startLobbyPolling(code) {
+function startLobbyPolling(code, intervalMs = 4000) {
   if (lobbyPollTimer !== null) return;
-  lobbyPollTimer = setInterval(() => { void pollRoomState(code); }, 5000);
+  lobbyPollTimer = setInterval(() => { void pollRoomState(code); }, intervalMs);
 }
 
 function updateLobbyActionButtons() {
@@ -753,23 +981,29 @@ function updateLobbyActionButtons() {
 
   const me = roomPlayers.find(player => player.user_id === currentUser?.id);
   const myReady = Boolean(me?.ready);
-  readyBtn.textContent = myReady ? 'Not Ready' : 'Ready';
-  readyBtn.classList.toggle('go', myReady);
-  readyBtn.classList.toggle('sec', !myReady);
-  readyBtn.disabled = !activeRoomCode || readyPending || onlineRaceActive || onlineRaceStartPending;
+  readyBtn.textContent = readyPending ? 'Syncing…' : myReady ? 'Not Ready' : 'Ready';
+  readyBtn.classList.toggle('go', myReady && !readyPending);
+  readyBtn.classList.toggle('sec', !myReady || readyPending);
+  readyBtn.disabled = !activeRoomCode || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby';
 
   const localOpen = Boolean(peer?.open && !peer.destroyed);
   const anyUnconnected = !localOpen || roomPlayers.some(player => player.user_id !== currentUser?.id && !peerLinkOpen(player.user_id));
   retryBtn.hidden = !activeRoomCode || !anyUnconnected;
 
-  if (!isLeader || onlineRaceActive) {
+  if (!isLeader || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby') {
     startBtn.hidden = true;
     hint.hidden = true;
     return;
   }
-  const readiness = window.APEX_NET_CODEC.evaluateStartReadiness(roomPlayers, currentUser?.id, peerLinkOpen, localOpen);
+  const readiness = window.APEX_NET_CODEC.evaluateStartReadiness(
+    roomPlayers,
+    currentUser?.id,
+    peerLinkOpen,
+    localOpen,
+    { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
+  );
   startBtn.hidden = false;
-  startBtn.disabled = !readiness.canStart || startRacePending;
+  startBtn.disabled = !readiness.canStart;
   hint.hidden = readiness.canStart;
   if (!readiness.canStart) hint.textContent = readiness.reason;
 }
@@ -782,6 +1016,12 @@ function handleRoomBroadcast(payload) {
     if (player) {
       player.ready = Boolean(payload.ready);
       renderPlayers({ leader_id: currentRoomLeaderId }, roomPlayers);
+    }
+    return;
+  }
+  if (payload.t === 'race_started') {
+    if (!onlineRaceActive && !onlineRaceStartPending) {
+      void pollRoomState(activeRoomCode);
     }
     return;
   }
@@ -801,6 +1041,7 @@ function handleRoomBroadcast(payload) {
   }
   if (payload.t === 'reconnect_claim' && payload.userId) {
     clearDisconnectTimer(payload.userId);
+    void clearPlayerDisconnected(payload.userId).catch(() => {});
     gameUI.resetRemoteSnapshots?.(payload.userId);
     reconcilePeerMesh(roomPlayers);
     return;
@@ -830,8 +1071,19 @@ function claimOnlineRaceStart(status) {
 
 async function startOnlineRaceAfterPeers(code, room, players, generation) {
   try {
-    const raceClock = await getRaceClock();
+    let raceClock = null;
+    if (
+      pendingLeaderRaceClock &&
+      pendingLeaderRaceClock.code === code &&
+      (!room.race_epoch || pendingLeaderRaceClock.raceClock.raceEpoch === room.race_epoch)
+    ) {
+      raceClock = pendingLeaderRaceClock.raceClock;
+    }
+    pendingLeaderRaceClock = null;
+    if (!raceClock) raceClock = await getRaceClock();
     if (generation !== onlineRaceStartGeneration || code !== activeRoomCode) return;
+
+    onlineClockOffsetMs = Number.isFinite(raceClock.clockOffsetMs) ? raceClock.clockOffsetMs : 0;
     onlineRaceEpoch = raceClock.raceEpoch || room.race_epoch || 0;
     saveActiveRoomStorage(code, onlineRaceEpoch);
     const savedProgress = readRaceProgressStorage(code, onlineRaceEpoch);
@@ -852,17 +1104,33 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
         savedProgress,
         finishDeadlinePerf: raceClock.finishDeadlinePerf,
         raceEpoch: onlineRaceEpoch,
+        clockOffsetMs: onlineClockOffsetMs,
       },
     ));
     if (onlineRaceActive) {
       startProgressSaver(code);
-      if (isReconnect) broadcastRoomControl({ t: 'reconnect_claim' });
+      if (isReconnect) {
+        if (realtimeSubscribed) broadcastRoomControl({ t: 'reconnect_claim' });
+        else pendingReconnectClaim = true;
+      }
+      setRoomMessage('The race has started.');
+    } else {
+      onlineRaceStartAttempted = false;
+      setRoomMessage('Could not initialize the online race.');
     }
-    setRoomMessage(onlineRaceActive ? 'The race has started.' : 'Could not initialize the online race.');
   } catch (error) {
-    setRoomMessage(String(error?.message || error || 'Could not initialize the online race.'));
+    if (generation === onlineRaceStartGeneration && code === activeRoomCode) {
+      onlineRaceStartAttempted = false;
+      setRoomMessage(friendlyError(error));
+      setTimeout(() => {
+        if (code === activeRoomCode && currentRoomStatus === 'racing' && !onlineRaceActive && !onlineRaceStartPending) {
+          void pollRoomState(code);
+        }
+      }, 1500);
+    }
   } finally {
     onlineRaceStartPending = false;
+    updateLobbyActionButtons();
   }
 }
 
@@ -908,6 +1176,24 @@ function renderPlayers(room, players) {
         badge.textContent = 'Not Ready';
       }
       row.append(badge);
+      if (isLeader && currentRoomStatus === 'lobby' && player.user_id !== currentUser?.id) {
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.className = 'kick-btn';
+        kickBtn.textContent = 'Remove';
+        kickBtn.title = `Remove ${player.display_name || 'Racer'} from lobby`;
+        kickBtn.addEventListener('click', async () => {
+          kickBtn.disabled = true;
+          try {
+            await kickLobbyPlayer(player.user_id);
+            await pollRoomState(activeRoomCode);
+          } catch (error) {
+            kickBtn.disabled = false;
+            setRoomMessage(friendlyError(error));
+          }
+        });
+        row.append(kickBtn);
+      }
     }
     list.append(row);
   }
@@ -922,15 +1208,25 @@ function renderRoomState(code, state, error) {
   }
   if (!state?.room) {
     closeRoomView();
-    showLobbyHome(currentUser, 'This room has closed. You can create or join another room.');
+    showLobbyHome(currentUser, 'This room is no longer available (it closed or you were removed).');
     return;
   }
 
   const { room, players } = state;
-  if (room.status === 'lobby' && !realtimeSubscribed) startLobbyPolling(code);
-  else if (room.status !== 'lobby' || realtimeSubscribed) stopLobbyPolling();
+  currentRoomStatus = room.status;
+  if (!realtimeSubscribed) startLobbyPolling(code, 4000);
+  else stopLobbyPolling();
+
   currentRoomLeaderId = room.leader_id;
   isLeader = room.leader_id === currentUser?.id;
+
+  const amMember = players.some(player => player.user_id === currentUser?.id);
+  if (!amMember) {
+    closeRoomView();
+    showLobbyHome(currentUser, 'You were removed from the lobby.');
+    return;
+  }
+
   reconcilePeerMesh(players);
   $('roomCode').textContent = String(room.code).trim();
   $('roomMapName').textContent = gameUI.getMapName(room.map_id);
@@ -952,27 +1248,39 @@ function renderRoomState(code, state, error) {
       void startOnlineRaceAfterPeers(code, room, sortRoomPlayers(players), generation);
     } else if (onlineRaceActive) {
       gameUI.setOnlineLeader(isLeader);
-      const deadlinePerf = room.finish_deadline ? performance.now() + Math.max(0, Date.parse(room.finish_deadline) - Date.now()) : null;
+      const serverNowApprox = Date.now() + onlineClockOffsetMs;
+      const deadlinePerf = room.finish_deadline
+        ? performance.now() + Math.max(0, Date.parse(room.finish_deadline) - serverNowApprox)
+        : null;
       gameUI.syncRoomFinishState?.(players, deadlinePerf, false);
     }
   } else if (!gameUI.isOnlineEndScreen?.()) {
     onlineRaceStartGeneration++;
     onlineRaceStartPending = false;
     onlineRaceStartAttempted = false;
+    pendingLeaderRaceClock = null;
+    pendingReconnectClaim = false;
     stopProgressSaver();
     clearRaceProgressStorage();
     if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
-    showRoomLobby();
+    if (roomLobby.hidden || onlineScreen.hidden) showRoomLobby();
   }
   lastMapSent = room.map_id;
-  if (room.status !== 'racing') setRoomMessage('');
+  if (room.status !== 'racing' && !startRacePending) setRoomMessage('');
   else if (onlineRaceActive) setRoomMessage('The race has started.');
   else if (onlineRaceStartPending) setRoomMessage('Waiting for the shared start time…');
+  updateLobbyActionButtons();
 }
 
 async function openRoom(code) {
   const roomCode = String(code).trim();
+  if (activeRoomCode && activeRoomCode !== roomCode) closeRoomView(false);
+  else if (unsubscribeRoom) {
+    unsubscribeRoom();
+    unsubscribeRoom = null;
+  }
   activeRoomCode = roomCode;
+  currentRoomStatus = 'lobby';
   setActiveRoomContext(roomCode, currentUser?.id || '');
   saveActiveRoomStorage(roomCode, onlineRaceEpoch);
   firstRoomUpdate = true;
@@ -988,8 +1296,15 @@ async function openRoom(code) {
     handleRoomBroadcast,
     status => {
       realtimeSubscribed = status === 'SUBSCRIBED';
-      if (realtimeSubscribed) stopLobbyPolling();
-      else if (activeRoomCode === roomCode && !onlineRaceActive) startLobbyPolling(roomCode);
+      if (realtimeSubscribed) {
+        stopLobbyPolling();
+        if (pendingReconnectClaim && onlineRaceActive && activeRoomCode === roomCode) {
+          pendingReconnectClaim = false;
+          broadcastRoomControl({ t: 'reconnect_claim' });
+        }
+      } else if (activeRoomCode === roomCode) {
+        startLobbyPolling(roomCode, 4000);
+      }
     },
   );
   try {
@@ -1000,31 +1315,43 @@ async function openRoom(code) {
 }
 
 async function attemptReconnectSavedRoom(user) {
+  if (autoRejoinInFlight) return autoRejoinPromise;
   const saved = readActiveRoomStorage();
   if (!saved?.code || activeRoomCode || !user) return false;
-  try {
-    ensurePeer();
-    await joinRoom(saved.code, playerName(user), gameUI.getSelectedCarId());
-    await publishPeerId();
-    await openRoom(saved.code);
-    return true;
-  } catch (_) {
-    saveActiveRoomStorage('');
-    clearRaceProgressStorage();
-    return false;
-  }
+  autoRejoinInFlight = true;
+  autoRejoinPromise = (async () => {
+    try {
+      void ensurePeer();
+      await joinRoom(saved.code, playerName(user), gameUI.getSelectedCarId());
+      await publishPeerId();
+      await openRoom(saved.code);
+      return true;
+    } catch (_) {
+      saveActiveRoomStorage('');
+      clearRaceProgressStorage();
+      return false;
+    } finally {
+      autoRejoinInFlight = false;
+    }
+  })();
+  return autoRejoinPromise;
 }
 
 if (window.APEX_MULTIPLAYER_NET) {
   window.APEX_MULTIPLAYER_NET.backToLobbyFromEnd = async () => {
     try {
+      await finalizeDnf().catch(() => {});
       await returnToLobby();
     } catch (error) {
       setRoomMessage(friendlyError(error));
+      const msg = String(error?.message || '').toLowerCase();
+      if (msg.includes('race still in progress')) return;
     }
     onlineRaceStartGeneration++;
     onlineRaceStartPending = false;
     onlineRaceStartAttempted = false;
+    pendingLeaderRaceClock = null;
+    pendingReconnectClaim = false;
     stopProgressSaver();
     clearRaceProgressStorage();
     if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
@@ -1081,7 +1408,7 @@ onAuth((user, event, session) => {
     }
     return;
   }
-  ensurePeer();
+  void ensurePeer();
   let continueToLobby = false;
   try {
     continueToLobby = sessionStorage.getItem('apexOnlineSignIn') === '1';
@@ -1102,7 +1429,8 @@ onlineButton.addEventListener('click', async () => {
   try {
     currentUser = await getUser();
     if (currentUser) {
-      ensurePeer();
+      void ensurePeer();
+      autoRejoinAttempted = true;
       if (await attemptReconnectSavedRoom(currentUser)) return;
       showLobbyHome(currentUser);
     } else showSignIn();
@@ -1128,7 +1456,7 @@ $('createRoomBtn').addEventListener('click', () => runRoomAction(async () => {
   gameUI.prepareOnlineControls();
   currentUser = await getUser();
   if (!currentUser) { showSignIn(); return; }
-  ensurePeer();
+  void ensurePeer();
   setLobbyMessage('Creating room…');
   const code = await createRoom(playerName(currentUser), gameUI.getSelectedCarId(), gameUI.getSelectedMapId());
   await publishPeerId();
@@ -1146,7 +1474,7 @@ $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
   if (!isValidRoomCode(code)) return;
   currentUser = await getUser();
   if (!currentUser) { showSignIn(); return; }
-  ensurePeer();
+  void ensurePeer();
   setLobbyMessage('Joining room…');
   await joinRoom(code, playerName(currentUser), gameUI.getSelectedCarId());
   await publishPeerId();
@@ -1154,7 +1482,7 @@ $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
 }));
 
 carList.addEventListener('click', async event => {
-  if (!activeRoomCode || !event.target.closest('button')) return;
+  if (!activeRoomCode || currentRoomStatus !== 'lobby' || !event.target.closest('button')) return;
   try {
     await updateMe(gameUI.getSelectedCarId());
   } catch (error) {
@@ -1163,7 +1491,7 @@ carList.addEventListener('click', async event => {
 });
 
 mapList.addEventListener('click', async event => {
-  if (!activeRoomCode || !isLeader || !event.target.closest('button')) return;
+  if (!activeRoomCode || !isLeader || currentRoomStatus !== 'lobby' || !event.target.closest('button')) return;
   const mapId = gameUI.getSelectedMapId();
   if (mapId === lastMapSent) return;
   lastMapSent = mapId;
@@ -1176,19 +1504,20 @@ mapList.addEventListener('click', async event => {
 });
 
 $('readyBtn').addEventListener('click', async () => {
-  if (!activeRoomCode || !currentUser || readyPending || onlineRaceActive) return;
+  if (!activeRoomCode || !currentUser || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby') return;
   const me = roomPlayers.find(player => player.user_id === currentUser.id);
   const nextReady = !me?.ready;
   readyPending = true;
-  $('readyBtn').disabled = true;
-  if (me) me.ready = nextReady;
   updateLobbyActionButtons();
-  broadcastRoomControl({ t: 'ready', ready: nextReady });
   try {
-    await setReady(nextReady);
+    const confirmed = await setReady(nextReady);
+    const confirmedReady = confirmed ? Boolean(confirmed.ready) : nextReady;
+    if (me) me.ready = confirmedReady;
+    broadcastRoomControl({ t: 'ready', ready: confirmedReady });
+    void pollRoomState(activeRoomCode);
   } catch (error) {
-    if (me) me.ready = !nextReady;
     setRoomMessage(friendlyError(error));
+    void pollRoomState(activeRoomCode);
   } finally {
     readyPending = false;
     renderPlayers({ leader_id: currentRoomLeaderId }, roomPlayers);
@@ -1197,13 +1526,13 @@ $('readyBtn').addEventListener('click', async () => {
 
 $('retryPeersBtn').addEventListener('click', async () => {
   if (!activeRoomCode || !currentUser) return;
-  setRoomMessage('Retrying direct peer connections…');
+  setRoomMessage('Retrying peer connections…');
   if (!peer || peer.destroyed) {
-    ensurePeer();
+    await ensurePeer();
   } else if (peer.disconnected) {
-    try { peer.reconnect(); } catch (_) {}
+    try { peer.reconnect(); } catch (_) { destroyPeer(); await ensurePeer(); }
   } else if (localPeerId && !peerIdPublished) {
-    try { await publishPeerId(); } catch (_) {}
+    await publishPeerId();
   }
   for (const player of roomPlayers) {
     if (player.user_id === currentUser.id) continue;
@@ -1219,17 +1548,29 @@ $('retryPeersBtn').addEventListener('click', async () => {
 
 $('startRaceBtn').addEventListener('click', async () => {
   const readiness = window.APEX_NET_CODEC.evaluateStartReadiness(
-    roomPlayers, currentUser?.id, peerLinkOpen, Boolean(peer?.open && !peer.destroyed),
+    roomPlayers,
+    currentUser?.id,
+    peerLinkOpen,
+    Boolean(peer?.open && !peer.destroyed),
+    { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
-  if (!activeRoomCode || !isLeader || !readiness.canStart || startRacePending) return;
+  if (!activeRoomCode || !isLeader || !readiness.canStart) return;
   gameUI.prepareOnlineControls();
   startRacePending = true;
-  $('startRaceBtn').disabled = true;
+  updateLobbyActionButtons();
   setRoomMessage('Starting race…');
   try {
-    await startRace();
+    const code = activeRoomCode;
+    const raceClock = await startRace();
+    if (code === activeRoomCode) {
+      pendingLeaderRaceClock = { code, raceClock };
+      broadcastRoomControl({ t: 'race_started', raceEpoch: raceClock.raceEpoch }, code);
+      void pollRoomState(code);
+    }
   } catch (error) {
-    setRoomMessage(String(error?.message || error || 'Could not start the race.'));
+    pendingLeaderRaceClock = null;
+    setRoomMessage(friendlyError(error));
+    void pollRoomState(activeRoomCode);
   } finally {
     startRacePending = false;
     updateLobbyActionButtons();

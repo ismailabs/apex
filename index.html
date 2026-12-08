@@ -88,6 +88,9 @@ p{font-size:20px;color:var(--dim);margin:10px 0 18px}
 #roomPlayers .ready-pill.ready{color:#39d98a;border-color:rgba(57,217,138,.45);background:rgba(57,217,138,.12)}
 #roomPlayers .ready-pill.warn{color:#f5c542;border-color:rgba(245,197,66,.45);background:rgba(245,197,66,.12)}
 #roomPlayers .ready-pill.dnf{color:#ff6b6b;border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.12)}
+#roomPlayers .kick-btn{background:transparent;border:1px solid var(--line);color:var(--dim);font:700 13px 'Barlow Condensed','Arial Narrow',Arial,sans-serif;padding:2px 7px;border-radius:4px;cursor:pointer}
+#roomPlayers .kick-btn:hover:not(:disabled){color:#ff6b6b;border-color:rgba(255,107,107,.55)}
+#roomPlayers .kick-btn:disabled{opacity:.5;cursor:wait}
 #spectateBar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:45;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px 14px;background:rgba(15,18,24,.92);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.55);max-width:min(94vw,640px)}
 #spectateBar[hidden]{display:none!important}
 #spectateBar b{font-size:18px;letter-spacing:.3px}
@@ -1728,7 +1731,7 @@ function splitKeyboardInput(K,playerIdx){
  };
 }
 /*SPLIT-SCREEN-LOGIC-END*/
-let onlineRaceMode=false,onlineLocalSlot=0,onlineLeader=false,onlineNames=[],onlineRemoteCars=[],netAccumulator=0,netSeq=0,onlineStartAtPerf=0,onlineCountdownDuration=5,onlineInputPaused=false,onlineSpectating=false,onlineSpectateUserId='',onlineFinishDeadlinePerf=0,onlineFinalized=false,onlineRaceEpoch=0;
+let onlineRaceMode=false,onlineLocalSlot=0,onlineLeader=false,onlineNames=[],onlineRemoteCars=[],netAccumulator=0,netSeq=0,onlineStartAtPerf=0,onlineCountdownDuration=5,onlineInputPaused=false,onlineSpectating=false,onlineSpectateUserId='',onlineFinishDeadlinePerf=0,onlineFinalized=false,onlineRaceEpoch=0,onlineClockOffsetMs=0,lastSpectateStandingsAt=0;
 const onlinePausedUsers=new Map(),netPacket=APEX_NET_CODEC.createPacket();
 const K={},fmt=t=>{if(!isFinite(t))return'--';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0')},ord=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th','11th','12th','13th','14th','15th','16th'];
 const AI_SPEC=[ // 15 AI drivers, fastest first. pw/skill/apex/lane/wob/ph = racing character; agg/brk/err = personality (1 = neutral).
@@ -1833,7 +1836,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  const mapIndex=APEX_MAPS.LIST.findIndex(m=>m.id===mapId);if(mapIndex<0)return false;
  const sorted=players.slice(0,8);onlineLocalSlot=Math.max(0,sorted.findIndex(p=>p.user_id===localUserId));onlineLeader=localUserId===leaderId;
  onlineNames=sorted.map((p,slot)=>({id:p.user_id,name:p.display_name||'Racer',carId:p.car_id,finish:p.finish_time_ms!=null?p.finish_time_ms/1000:null,dnf:Boolean(p.dnf),laps:0,idx:gridIdx(slot)}));
- onlineRaceMode=true;onlineStartAtPerf=startAtPerf;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinalized=false;onlineRaceEpoch=options.raceEpoch||0;
+ onlineRaceMode=true;onlineStartAtPerf=startAtPerf;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinalized=false;onlineRaceEpoch=options.raceEpoch||0;onlineClockOffsetMs=Number.isFinite(options.clockOffsetMs)?options.clockOffsetMs:0;lastSpectateStandingsAt=0;
  onlineFinishDeadlinePerf=Number.isFinite(options.finishDeadlinePerf)?options.finishDeadlinePerf:0;
  const local=sorted[onlineLocalSlot];if(local){const ci=CARS.findIndex(c=>c.id===local.car_id);if(ci>=0)pick(ci)}
  pickMap(mapIndex);order=[];raceT=0;cd=Math.max(0,(onlineStartAtPerf-performance.now())/1000);onlineCountdownDuration=cd;lastN=null;S='count';parts=[];clearSkids();clearTimeout(goTimer);camSnap=true;wrongT=0;netAccumulator=0;netSeq=0;
@@ -1855,7 +1858,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  $('online').hidden=true;$('start').hidden=true;$('end').hidden=true;$('spectateBar').hidden=true;$('spectateStandingsPanel').hidden=true;$('hud').hidden=false;$('touchUI').hidden=!mobileUI;$('settingsPanel').hidden=true;$('msg').textContent='';$('lights').textContent='';$('homeBtn').hidden=true;
  $('rk').textContent=ord[onlineLocalSlot];$('lap').textContent=clamp(pl.laps,1,LAPS)+'/'+LAPS;$('lt').textContent=fmt(0);$('bt').textContent=fmt(pl.best);$('sp').textContent='0';$('gear').textContent='N';$('rev').firstChild.style.width='0';
  for(let slot=0;slot<sorted.length;slot++)if(slot!==onlineLocalSlot){
-  const entry=sorted[slot],idx=CARS.findIndex(c=>c.id===entry.car_id);if(idx<0)continue;
+  const entry=sorted[slot],rawIdx=CARS.findIndex(c=>c.id===entry.car_id),idx=rawIdx>=0?rawIdx:0;
   const model=CARS[idx].build();model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
   const marker=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xff3b30}));marker.position.y=3.1;marker.visible=false;model.group.add(marker);
   const name=entry.display_name||'Racer';onlineNames[slot].idx=gridIdx(slot);
@@ -1898,8 +1901,9 @@ function sortedOnlineRows(){
   return APEX_NET_CODEC.compareProgress(b.laps,b.idx,a.laps,a.idx);
  });
 }
-function renderSpectateStandings(){
- const list=$('spectateStandingsList');if(!list)return;
+function renderSpectateStandings(force=false){
+ const panel=$('spectateStandingsPanel'),list=$('spectateStandingsList');if(!list||(!force&&panel?.hidden))return;
+ lastSpectateStandingsAt=performance.now();
  const rows=sortedOnlineRows(),localId=onlineNames[onlineLocalSlot]?.id;
  list.replaceChildren(...rows.map((r,i)=>{
   const li=document.createElement('li'),rk=document.createElement('b'),nm=document.createElement('span'),tm=document.createElement('em');
@@ -1933,11 +1937,11 @@ function enterOnlineSpectate(){
  if(!onlineRaceMode||onlineSpectating)return;
  onlineSpectating=true;
  $('hud').hidden=true;$('touchUI').hidden=true;$('spectateBar').hidden=false;
- getSpectateTarget();renderSpectateStandings();
+ getSpectateTarget();renderSpectateStandings(true);
 }
 function setOnlineFinishDeadline(deadlineMs,serverNowMs){
  if(!onlineRaceMode||!Number.isFinite(deadlineMs))return;
- const baseNow=Number.isFinite(serverNowMs)?serverNowMs:Date.now();
+ const baseNow=Number.isFinite(serverNowMs)?serverNowMs:(Date.now()+onlineClockOffsetMs);
  const targetPerf=performance.now()+Math.max(0,deadlineMs-baseNow);
  if(!onlineFinishDeadlinePerf||targetPerf<onlineFinishDeadlinePerf){
   onlineFinishDeadlinePerf=targetPerf;
@@ -1967,16 +1971,25 @@ function finalizeOnlineRace(){
 function syncRoomFinishState(players,finishDeadlinePerf,forceEnd=false){
  if(!onlineRaceMode)return;
  if(Array.isArray(players)){
+  const activeIds=new Set();
   for(const p of players){
+   activeIds.add(p.user_id);
    const entry=onlineNames.find(v=>v.id===p.user_id);
    if(entry){
-    if(p.finish_time_ms!=null)entry.finish=p.finish_time_ms/1000;
+    if(p.finish_time_ms!=null){entry.finish=p.finish_time_ms/1000;entry.dnf=false}
     if(p.dnf)entry.dnf=true;
    }
    const remote=onlineRemoteCars.find(v=>v.id===p.user_id);
    if(remote){
     if(p.finish_time_ms!=null)remote.done=true;
     if(p.dnf){remote.dnf=true;remote.model.group.visible=false}
+   }
+  }
+  for(const entry of onlineNames){
+   if(!activeIds.has(entry.id)&&entry.finish==null&&!entry.dnf){
+    entry.dnf=true;
+    const remote=onlineRemoteCars.find(v=>v.id===entry.id);
+    if(remote){remote.dnf=true;remote.model.group.visible=false}
    }
   }
  }
@@ -2010,7 +2023,7 @@ function receiveOnlineFinish(userId,time,finishDeadlineMs=null,serverNowMs=null)
  if(S==='end')renderResults();
 }
 function endOnlineRace(){
- onlineRaceMode=false;onlineLeader=false;onlineStartAtPerf=0;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinishDeadlinePerf=0;onlineFinalized=false;onlineRaceEpoch=0;onlinePausedUsers.clear();for(const r of onlineRemoteCars)scene.remove(r.model.group);onlineRemoteCars=[];
+ onlineRaceMode=false;onlineLeader=false;onlineStartAtPerf=0;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinishDeadlinePerf=0;onlineFinalized=false;onlineRaceEpoch=0;onlineClockOffsetMs=0;onlinePausedUsers.clear();for(const r of onlineRemoteCars){r.model.group.traverse(o=>{if(o.geometry)o.geometry.dispose()});scene.remove(r.model.group)}onlineRemoteCars=[];
  for(const m of models)m.group.visible=true;
  $('spectateBar').hidden=true;$('spectateStandingsPanel').hidden=true;
  $('backToLobbyBtn').hidden=true;$('endLeaveBtn').hidden=true;$('homeBtn').hidden=false;$('podium').hidden=false;$('end').hidden=true;$('hud').hidden=true;$('touchUI').hidden=true;document.body.classList.remove('racing');S='menu';newGrid();
@@ -2117,16 +2130,25 @@ function lapEv(c){
     const me=onlineNames[onlineLocalSlot];if(me){me.finish=c.finishT;me.dnf=false}
     window.APEX_MULTIPLAYER_NET?.sendFinish(c.finishT);
     enterOnlineSpectate();
-    void window.APEX_MULTIPLAYER_NET?.recordFinish?.(Math.round(c.finishT*1000)).then(res=>{
-     if(!onlineRaceMode||!res)return;
-     if(res.allDone){
-      window.APEX_MULTIPLAYER_NET?.broadcastControl?.({t:'race_ended'});
-      finalizeOnlineRace();
-     }else if(res.finishDeadlinePerf){
-      if(!onlineFinishDeadlinePerf||res.finishDeadlinePerf<onlineFinishDeadlinePerf)onlineFinishDeadlinePerf=res.finishDeadlinePerf;
-      window.APEX_MULTIPLAYER_NET?.broadcastControl?.({t:'finish_timer',finishDeadlineMs:res.finishDeadlineMs,serverNowMs:Date.now()});
-     }
-    }).catch(()=>{});
+    const finishMs=Math.round(c.finishT*1000),epoch=onlineRaceEpoch;
+    const submitFinish=(attempt=0)=>{
+     const p=window.APEX_MULTIPLAYER_NET?.recordFinish?.(finishMs);
+     if(!p)return;
+     void p.then(res=>{
+      if(!onlineRaceMode||onlineRaceEpoch!==epoch||!res)return;
+      if(res.allDone){
+       window.APEX_MULTIPLAYER_NET?.broadcastControl?.({t:'race_ended'});
+       finalizeOnlineRace();
+      }else if(res.finishDeadlinePerf){
+       if(!onlineFinishDeadlinePerf||res.finishDeadlinePerf<onlineFinishDeadlinePerf)onlineFinishDeadlinePerf=res.finishDeadlinePerf;
+       window.APEX_MULTIPLAYER_NET?.broadcastControl?.({t:'finish_timer',finishDeadlineMs:res.finishDeadlineMs,serverNowMs:res.serverNowMs??(Date.now()+onlineClockOffsetMs)});
+      }
+     }).catch(()=>{
+      if(!onlineRaceMode||onlineRaceEpoch!==epoch||attempt>=4)return;
+      setTimeout(()=>submitFinish(attempt+1),700*(attempt+1));
+     });
+    };
+    submitFinish(0);
     checkOnlineAllDone();
    }else{endRace()}
   }else if(S==='end')renderResults()
@@ -3346,8 +3368,8 @@ function updateMultiplayerDebug(now){
  multiplayerDebug.receivedPerSecond=Math.round((multiplayerDebug.packetsReceived-debugReceivedStart)*1000/elapsed);
  debugSentStart=multiplayerDebug.packetsSent;debugReceivedStart=multiplayerDebug.packetsReceived;
  debugWindowStart=now;debugFrameCount=0;
- const lines=[`Peer: ${multiplayerDebug.peerOpen?'Y':'N'} ${multiplayerDebug.peerId} · Realtime: ${multiplayerDebug.realtime} · Peers open: ${multiplayerDebug.peersOpen}/${multiplayerDebug.peersTotal} · FPS: ${multiplayerDebug.fps}${Number.isFinite(multiplayerDebug.clockOffsetMs)?` · clock offset ${multiplayerDebug.clockOffsetMs} ms (RTT ${multiplayerDebug.clockRttMs} ms)`:''}`];
- for(const id of Object.keys(multiplayerDebug.remotes)){const r=multiplayerDebug.remotes[id],age=r.lastSnapshotAt?Math.round(now-r.lastSnapshotAt):'—';lines.push(`${id}: ${r.path||'p2p'} · state ${r.connectionState|| (r.connOpen?'open':'waiting')} · conn ${r.connOpen?'Y':'N'} · RTC ${r.rtc||'—'} · ICE ${r.ice||'—'} · candidate ${r.candidate||'—'} · tx/rx/rej ${r.txPerSecond}/${r.rxPerSecond}/${r.rejectPerSecond}/s · age ${age} ms${r.paused?' · paused':''}${r.lastReject?` · reject: ${r.lastReject}`:''}${r.warning?` · ${r.warning}`:''}`)}
+ const lines=[`Peer: ${multiplayerDebug.peerOpen?'Y':'N'} ${multiplayerDebug.peerId} (${multiplayerDebug.iceProvider||'stun'}) · Realtime: ${multiplayerDebug.realtime} · Peers open: ${multiplayerDebug.peersOpen}/${multiplayerDebug.peersTotal} · FPS: ${multiplayerDebug.fps}${Number.isFinite(multiplayerDebug.clockOffsetMs)?` · clock offset ${multiplayerDebug.clockOffsetMs} ms (RTT ${multiplayerDebug.clockRttMs} ms)`:''}`];
+ for(const id of Object.keys(multiplayerDebug.remotes)){const r=multiplayerDebug.remotes[id],age=r.lastSnapshotAt?Math.round(now-r.lastSnapshotAt):'—';lines.push(`${id}: ${r.path||'p2p'} · state ${r.connectionState|| (r.connOpen?'open':'waiting')} · conn ${r.connOpen?'Y':'N'} · RTC ${r.rtc||'—'} · ICE ${r.ice||'—'} · candidate ${r.candidate||'—'}${Number.isFinite(r.rttMs)?` · rtt ${r.rttMs} ms`:''} · tx/rx/rej ${r.txPerSecond}/${r.rxPerSecond}/${r.rejectPerSecond}/s · age ${age} ms${r.paused?' · paused':''}${r.lastReject?` · reject: ${r.lastReject}`:''}${r.warning?` · ${r.warning}`:''}`)}
  debugOverlay.textContent=lines.join('\n');
 }
 function frame(t){
@@ -3357,7 +3379,7 @@ function frame(t){
  if(!paused){
   acc+=dt;while(acc>=STEP){step(STEP);acc-=STEP}
   if(onlineRaceMode&&S==='race'&&!pl.done){netAccumulator+=dt;while(netAccumulator>=1/30){netAccumulator-=1/30;APEX_NET_CODEC.encodeInto(netPacket,netSeq++,pl.x,carY(pl),pl.z,pl.a,pl.spd,pl.st,pl.laps,pl.idx);window.APEX_MULTIPLAYER_NET?.sendSnapshot(netPacket.buffer)}}
-  if(onlineRaceMode){updateOnlineRemoteCars(performance.now(),(S==='race'||S==='end')?dt:0);if(onlineSpectating)renderSpectateStandings()}
+  if(onlineRaceMode){updateOnlineRemoteCars(performance.now(),(S==='race'||S==='end')?dt:0);if(onlineSpectating&&t-lastSpectateStandingsAt>=250)renderSpectateStandings()}
   for(const c of cars)syncModel(c,(S==='race'||S==='end')?dt:0);
   updateHUD();updateAudio();render(dt)}
  requestAnimationFrame(frame)}
@@ -3514,7 +3536,7 @@ window.APEX_MULTIPLAYER = Object.freeze({
  backToLobby:()=>window.APEX_MULTIPLAYER_NET?.backToLobbyFromEnd?.()
 });
 $('spectateNextBtn').addEventListener('click',cycleSpectateTarget);
-$('spectateStandingsBtn').addEventListener('click',()=>{const p=$('spectateStandingsPanel');p.hidden=!p.hidden;$('spectateStandingsBtn').textContent=p.hidden?'Live Standings':'Hide Standings';if(!p.hidden)renderSpectateStandings()});
+$('spectateStandingsBtn').addEventListener('click',()=>{const p=$('spectateStandingsPanel');p.hidden=!p.hidden;$('spectateStandingsBtn').textContent=p.hidden?'Live Standings':'Hide Standings';if(!p.hidden)renderSpectateStandings(true)});
 $('backToLobbyBtn').addEventListener('click',()=>{if(onlineRaceMode)void window.APEX_MULTIPLAYER_NET?.backToLobbyFromEnd?.()});
 $('endLeaveBtn').addEventListener('click',()=>{if(onlineRaceMode)void window.APEX_MULTIPLAYER_NET?.leaveAndClose?.()});
 requestAnimationFrame(frame);

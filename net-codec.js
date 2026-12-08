@@ -114,10 +114,12 @@
         const latest = head;
         if (count < 2) { copySample(latest, out); return true; }
         const before = (latest - 1 + capacity) % capacity;
-        const span = times[latest] - times[before];
+        const rawSpan = times[latest] - times[before];
         const extrapolation = Math.max(0, Math.min(maxExtrapolationMs, targetTime - times[latest]));
-        if (span <= 0 || extrapolation <= 0) { copySample(latest, out); return true; }
-        const fraction = extrapolation / span;
+        if (rawSpan <= 0 || extrapolation <= 0) { copySample(latest, out); return true; }
+        const seqDelta = Math.max(1, values[latest * SNAPSHOT_SIZE] - values[before * SNAPSHOT_SIZE]);
+        const span = rawSpan < 10 ? Math.max(rawSpan, seqDelta * (1000 / 30)) : rawSpan;
+        const fraction = Math.min(4, extrapolation / span);
         const av = before * SNAPSHOT_SIZE, bv = latest * SNAPSHOT_SIZE;
         for (let field = 0; field < SNAPSHOT_SIZE; field++) {
           if (field === 0 || field === 7 || field === 8) out[field] = values[bv + field];
@@ -153,7 +155,7 @@
   }
 
   function resolveCarCollision(localCar, remoteCar) {
-    if (!localCar || !remoteCar || localCar.done || remoteCar.done || remoteCar.dnf) {
+    if (!localCar || !remoteCar || localCar.done || remoteCar.done || remoteCar.dnf || remoteCar.paused || remoteCar.disconnected) {
       return { hit: false, relSpeed: 0 };
     }
     const dxCenter = localCar.x - remoteCar.x;
@@ -200,9 +202,18 @@
     return { hit: true, relSpeed: 0 };
   }
 
-  function evaluateStartReadiness(players, localUserId, isPeerOpen, localPeerOpen = true) {
+  function evaluateStartReadiness(players, localUserId, isPeerOpen, localPeerOpen = true, options = null) {
+    if (options?.roomStatus && options.roomStatus !== 'lobby') {
+      return { canStart: false, reason: 'Race is already starting…' };
+    }
     if (!Array.isArray(players) || players.length < 2) {
       return { canStart: false, reason: 'At least 2 players are required to start.' };
+    }
+    if (options?.readyPending) {
+      return { canStart: false, reason: 'Saving ready state…' };
+    }
+    if (options?.startPending) {
+      return { canStart: false, reason: 'Starting race…' };
     }
     if (!localPeerOpen) {
       return { canStart: false, reason: 'Connecting your peer link…' };

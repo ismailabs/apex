@@ -14,6 +14,7 @@
 <p>Standalone diagnostic. It uses PeerJS 1.5.5 and the game’s shared 9-float codec. The loopback sends at 30 Hz for 60 seconds and measures interpolation jitter and visual movement.</p>
 <section>
   <button id="loopback">Run 60-second loopback</button>
+  <button id="loopback5s">Run quick 5-second loopback</button>
 </section>
 <section>
   <button id="create">Create pair peer</button>
@@ -32,7 +33,6 @@ const peers = [];
 const write = message => { output.textContent += `\n${message}`; };
 const reset = message => { output.textContent = message; };
 
-const loopbackDurationMs = 60000;
 const loopbackRateHz = 30;
 function encodeSnapshot(packet, seq, sentAt) {
   // x follows a synthetic straight-line path; y carries same-page send time for latency measurement.
@@ -51,22 +51,26 @@ function createPeer() {
   peer.on('connection', conn => { write(`[conn] incoming from ${conn.peer}`); observeConnection(conn); });
   return peer;
 }
-function candidateType(conn) {
+function candidateDetails(conn) {
   const pc = conn.peerConnection;
-  if (!pc) return Promise.resolve('peer connection unavailable');
+  if (!pc) return Promise.resolve({ pair: 'peer connection unavailable', rttMs: null });
   return pc.getStats().then(stats => {
     let pair;
     for (const report of stats.values()) {
       if (report.type === 'transport' && report.selectedCandidatePairId) { pair = stats.get(report.selectedCandidatePairId); break; }
       if (report.type === 'candidate-pair' && (report.selected || (report.nominated && report.state === 'succeeded'))) pair = report;
     }
-    if (!pair) return 'not selected';
+    if (!pair) return { pair: 'not selected', rttMs: null };
     const local = stats.get(pair.localCandidateId), remote = stats.get(pair.remoteCandidateId);
-    return `${local?.candidateType || '?'}/${remote?.candidateType || '?'}`;
-  }).catch(error => `stats error: ${error.message}`);
+    const rttMs = Number.isFinite(pair.currentRoundTripTime) ? Math.round(pair.currentRoundTripTime * 1000) : null;
+    return { pair: `${local?.candidateType || '?'}/${remote?.candidateType || '?'}`, rttMs };
+  }).catch(error => ({ pair: `stats error: ${error.message}`, rttMs: null }));
 }
 function observeConnection(conn) {
-  conn.on('open', async () => write(`[conn] open ${conn.peer}; ICE ${conn.peerConnection?.iceConnectionState || '—'}; candidate ${await candidateType(conn)}`));
+  conn.on('open', async () => {
+    const info = await candidateDetails(conn);
+    write(`[conn] open ${conn.peer}; ICE ${conn.peerConnection?.iceConnectionState || '—'}; candidate ${info.pair}${info.rttMs !== null ? `; RTT ${info.rttMs} ms` : ''}`);
+  });
   conn.on('close', () => write(`[conn] close ${conn.peer}`));
   conn.on('error', error => write(`[conn] error ${error.type || error.message || error}`));
   conn.on('data', data => {
@@ -74,8 +78,8 @@ function observeConnection(conn) {
   });
 }
 
-document.querySelector('#loopback').onclick = () => {
-  reset('Starting two local PeerJS peers for a 60-second run…');
+function runLoopback(loopbackDurationMs) {
+  reset(`Starting two local PeerJS peers for a ${loopbackDurationMs / 1000}-second run…`);
   const a = createPeer(), b = createPeer();
   let received = 0, rejected = 0;
   const latencies = [];
@@ -85,7 +89,7 @@ document.querySelector('#loopback').onclick = () => {
   let finished = false, seq = 0, sender = null, visualFrame = null, endTimer = null;
   let lastVisualX = null, maxVisualJump = 0;
   let connectPoll = null;
-  const timeout = setTimeout(() => finish('timeout'), 90000);
+  const timeout = setTimeout(() => finish('timeout'), loopbackDurationMs + 30000);
   const measureVisual = () => {
     if (finished) return;
     if (ring.count && ring.sample(performance.now() - 100, renderPacket)) {
@@ -127,7 +131,7 @@ document.querySelector('#loopback').onclick = () => {
         sender = setInterval(() => {
           if (performance.now() - startAt >= loopbackDurationMs) {
             clearInterval(sender);
-            endTimer = setTimeout(() => finish('60-second window complete'), 3000);
+            endTimer = setTimeout(() => finish(`${loopbackDurationMs / 1000}-second window complete`), 1500);
             return;
           }
           const next = encodeSnapshot(packet, seq++, performance.now());
@@ -136,7 +140,10 @@ document.querySelector('#loopback').onclick = () => {
       });
     }
   }, 100);
-};
+}
+
+document.querySelector('#loopback').onclick = () => runLoopback(60000);
+document.querySelector('#loopback5s').onclick = () => runLoopback(5000);
 
 document.querySelector('#create').onclick = () => {
   const peer = createPeer();

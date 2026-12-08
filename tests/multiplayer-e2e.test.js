@@ -1,0 +1,965 @@
+// Run from the repo root: node tests/multiplayer-e2e.test.js
+// Launches real headless Microsoft Edge sessions over CDP, runs real PeerJS/WebRTC
+// P2P DataChannels and Three.js game loops against a stateful Supabase test coordinator.
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const EDGE_CANDIDATES = [
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+];
+const BROWSER_BIN = EDGE_CANDIDATES.find(p => fs.existsSync(p));
+if (!BROWSER_BIN) {
+  console.error('BLOCKED: Microsoft Edge or Chrome executable not found.');
+  process.exit(2);
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json',
+};
+
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ---------- Stateful Supabase SQL + Realtime + Edge Function Simulator ----------
+function createSupabaseCoordinator() {
+  const rooms = new Map(); // code -> room row
+  const playersByUser = new Map(); // userId -> player row
+  const sseClients = new Map(); // clientId -> { res, userId, channelTopic }
+  let nextClientId = 1;
+  let readyDelayMs = 0;
+  let rpcErrors = [];
+
+  function playersInRoom(code) {
+    return [...playersByUser.values()]
+      .filter(p => p.room_code === code)
+      .sort((a, b) => Date.parse(a.joined_at) - Date.parse(b.joined_at) || a.user_id.localeCompare(b.user_id));
+  }
+
+  function pushEvent(topic, eventName, payload, excludeClientId = null) {
+    const line = `data: ${JSON.stringify({ topic, event: eventName, payload })}\n\n`;
+    for (const [cid, client] of sseClients) {
+      if (cid === excludeClientId) continue;
+      if (client.topic === topic) {
+        try { client.res.write(line); } catch (_) {}
+      }
+    }
+  }
+
+  function notifyDbChange(code) {
+    pushEvent(`room:${code}`, 'postgres_changes', { code });
+  }
+
+  async function handleRpc(user, fnName, args) {
+    if (!user?.id) throw new Error('not authenticated');
+    if (fnName === 'create_room') {
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const existing = playersByUser.get(user.id);
+      if (existing) await handleRpc(user, 'leave_room', {});
+      rooms.set(code, {
+        code,
+        leader_id: user.id,
+        map_id: args.p_map || 'classic',
+        status: 'lobby',
+        race_seed: null,
+        start_at: null,
+        finish_deadline: null,
+        race_epoch: 0,
+        created_at: new Date().toISOString(),
+      });
+      playersByUser.set(user.id, {
+        room_code: code,
+        user_id: user.id,
+        display_name: String(args.p_name || 'Racer').slice(0, 20),
+        car_id: args.p_car || 'mp44',
+        peer_id: null,
+        joined_at: new Date().toISOString(),
+        ready: false,
+        finish_time_ms: null,
+        dnf: false,
+        disconnected_at: null,
+      });
+      notifyDbChange(code);
+      return code;
+    }
+
+    if (fnName === 'join_room') {
+      const code = String(args.p_code || '');
+      const room = rooms.get(code);
+      if (!room) throw new Error('room not found');
+      const existing = playersByUser.get(user.id);
+      if (existing && existing.room_code === code) {
+        if (room.status === 'racing') {
+          if (existing.dnf || (existing.disconnected_at && Date.now() - Date.parse(existing.disconnected_at) > 30000)) {
+            existing.dnf = true;
+          }
+          existing.disconnected_at = null;
+        } else {
+          existing.display_name = String(args.p_name || 'Racer').slice(0, 20);
+          existing.disconnected_at = null;
+        }
+        notifyDbChange(code);
+        return null;
+      }
+      if (room.status !== 'lobby') throw new Error('race already started');
+      if (playersInRoom(code).length >= 8) throw new Error('room full');
+      if (existing) await handleRpc(user, 'leave_room', {});
+      playersByUser.set(user.id, {
+        room_code: code,
+        user_id: user.id,
+        display_name: String(args.p_name || 'Racer').slice(0, 20),
+        car_id: args.p_car || 'mp44',
+        peer_id: null,
+        joined_at: new Date().toISOString(),
+        ready: false,
+        finish_time_ms: null,
+        dnf: false,
+        disconnected_at: null,
+      });
+      notifyDbChange(code);
+      return null;
+    }
+
+    if (fnName === 'leave_room') {
+      const me = playersByUser.get(user.id);
+      if (!me) return null;
+      const code = me.room_code;
+      playersByUser.delete(user.id);
+      const remaining = playersInRoom(code);
+      if (!remaining.length) {
+        rooms.delete(code);
+      } else {
+        const room = rooms.get(code);
+        if (room && room.leader_id === user.id) room.leader_id = remaining[0].user_id;
+        notifyDbChange(code);
+      }
+      return null;
+    }
+
+    if (fnName === 'update_me') {
+      const me = playersByUser.get(user.id);
+      if (!me) return null;
+      const room = rooms.get(me.room_code);
+      if (room?.status === 'lobby' && args.p_car) me.car_id = args.p_car;
+      if (args.p_peer) me.peer_id = args.p_peer;
+      me.disconnected_at = null;
+      notifyDbChange(me.room_code);
+      return null;
+    }
+
+    if (fnName === 'set_map') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.leader_id !== user.id || room.status !== 'lobby') {
+        throw new Error('not leader or race running');
+      }
+      room.map_id = args.p_map;
+      notifyDbChange(room.code);
+      return null;
+    }
+
+    if (fnName === 'set_ready') {
+      if (readyDelayMs > 0) await sleep(readyDelayMs);
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'lobby') throw new Error('not in an active lobby');
+      me.ready = Boolean(args.p_ready);
+      notifyDbChange(room.code);
+      return [{ user_id: me.user_id, ready: me.ready }];
+    }
+
+    if (fnName === 'kick_lobby_player') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.leader_id !== user.id || room.status !== 'lobby') {
+        throw new Error('not leader or race running');
+      }
+      if (!args.p_target_user_id || args.p_target_user_id === user.id) {
+        throw new Error('cannot kick yourself');
+      }
+      const target = playersByUser.get(args.p_target_user_id);
+      if (target && target.room_code === room.code) {
+        playersByUser.delete(target.user_id);
+        notifyDbChange(room.code);
+      }
+      return null;
+    }
+
+    if (fnName === 'start_race') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.leader_id !== user.id || room.status !== 'lobby') {
+        throw new Error('not leader or already racing');
+      }
+      const roster = playersInRoom(room.code);
+      if (roster.length < 2) throw new Error('at least 2 players required');
+      if (!roster.every(p => p.peer_id && p.peer_id.length > 0)) throw new Error('all players must be connected');
+      if (!roster.every(p => p.ready)) throw new Error('all players must be ready');
+      const now = Date.now();
+      const startAt = now + 2200; // fast 2.2s countdown for automated E2E speed
+      room.status = 'racing';
+      room.race_seed = Math.floor(Math.random() * 2147483647);
+      room.start_at = new Date(startAt).toISOString();
+      room.finish_deadline = null;
+      room.race_epoch += 1;
+      for (const p of roster) {
+        p.finish_time_ms = null;
+        p.dnf = false;
+        p.disconnected_at = null;
+      }
+      notifyDbChange(room.code);
+      return [{
+        server_now: new Date(now).toISOString(),
+        start_at: room.start_at,
+        race_epoch: room.race_epoch,
+      }];
+    }
+
+    if (fnName === 'get_race_clock') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'racing' || !room.start_at) {
+        throw new Error('race clock unavailable');
+      }
+      return [{
+        server_now: new Date().toISOString(),
+        start_at: room.start_at,
+        finish_deadline: room.finish_deadline,
+        race_epoch: room.race_epoch,
+      }];
+    }
+
+    if (fnName === 'record_finish') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'racing') throw new Error('race not active');
+      if (me.finish_time_ms == null) me.finish_time_ms = Math.max(0, Math.round(args.p_finish_ms));
+      me.dnf = false;
+      me.disconnected_at = null;
+      const now = Date.now();
+      if (!room.finish_deadline) room.finish_deadline = new Date(now + 30000).toISOString();
+      const allDone = playersInRoom(room.code).every(p => p.finish_time_ms != null || p.dnf);
+      notifyDbChange(room.code);
+      return [{
+        finish_deadline: room.finish_deadline,
+        server_now: new Date(now).toISOString(),
+        all_done: allDone,
+      }];
+    }
+
+    if (fnName === 'report_player_disconnected') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'racing') return null;
+      const target = playersByUser.get(args.p_target_user_id);
+      if (target && target.room_code === room.code && target.finish_time_ms == null && !target.dnf) {
+        if (!target.disconnected_at) target.disconnected_at = new Date().toISOString();
+      }
+      return null;
+    }
+
+    if (fnName === 'clear_player_disconnected') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'racing') return null;
+      const target = playersByUser.get(args.p_target_user_id);
+      if (target && target.room_code === room.code && target.finish_time_ms == null && !target.dnf) {
+        target.disconnected_at = null;
+      }
+      return null;
+    }
+
+    if (fnName === 'finalize_dnf') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'racing') return [{ all_done: true }];
+      const now = Date.now();
+      if (args.p_target_user_id) {
+        const target = playersByUser.get(args.p_target_user_id);
+        if (target && target.room_code === room.code && target.finish_time_ms == null && !target.dnf &&
+            target.disconnected_at && now - Date.parse(target.disconnected_at) >= 30000) {
+          target.dnf = true;
+          target.disconnected_at = null;
+        }
+      }
+      if (room.finish_deadline && now >= Date.parse(room.finish_deadline)) {
+        for (const p of playersInRoom(room.code)) {
+          if (p.finish_time_ms == null && !p.dnf) {
+            p.dnf = true;
+            p.disconnected_at = null;
+          }
+        }
+      }
+      const allDone = playersInRoom(room.code).every(p => p.finish_time_ms != null || p.dnf);
+      notifyDbChange(room.code);
+      return [{ all_done: allDone }];
+    }
+
+    if (fnName === 'return_to_lobby') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!room || room.status !== 'racing') return null;
+      const roster = playersInRoom(room.code);
+      const now = Date.now();
+      for (const p of roster) {
+        if (p.finish_time_ms == null && !p.dnf) {
+          if ((room.finish_deadline && now >= Date.parse(room.finish_deadline)) ||
+              (p.disconnected_at && now - Date.parse(p.disconnected_at) >= 30000)) {
+            p.dnf = true;
+            p.disconnected_at = null;
+          }
+        }
+      }
+      const allDone = roster.every(p => p.finish_time_ms != null || p.dnf);
+      if (!allDone && room.leader_id !== user.id) {
+        throw new Error('race still in progress');
+      }
+      room.status = 'lobby';
+      room.start_at = null;
+      room.finish_deadline = null;
+      for (const p of roster) {
+        p.ready = false;
+        p.finish_time_ms = null;
+        p.dnf = false;
+        p.disconnected_at = null;
+      }
+      notifyDbChange(room.code);
+      return null;
+    }
+
+    throw new Error(`Unknown RPC: ${fnName}`);
+  }
+
+  return {
+    rooms,
+    playersByUser,
+    playersInRoom,
+    setReadyDelay(ms) { readyDelayMs = ms; },
+    getRpcErrors() { return rpcErrors; },
+    closeAll() {
+      for (const client of sseClients.values()) {
+        try { client.res.end(); } catch (_) {}
+      }
+      sseClients.clear();
+    },
+    handleHttp(req, res, baseUrl) {
+      const url = new URL(req.url, baseUrl);
+      if (url.pathname === '/__supa/events') {
+        const clientId = String(nextClientId++);
+        const topic = url.searchParams.get('topic') || '';
+        const userId = url.searchParams.get('userId') || '';
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+        });
+        res.write(`data: ${JSON.stringify({ topic, event: 'system', payload: { clientId } })}\n\n`);
+        sseClients.set(clientId, { res, userId, topic });
+        req.on('close', () => sseClients.delete(clientId));
+        return true;
+      }
+
+      if (url.pathname.startsWith('/__supa/')) {
+        let body = '';
+        req.on('data', chunk => { body += chunk; });
+        req.on('end', async () => {
+          const json = body ? JSON.parse(body) : {};
+          const reply = (code, data) => {
+            res.writeHead(code, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(data));
+          };
+          try {
+            if (url.pathname === '/__supa/rpc') {
+              const data = await handleRpc(json.user, json.fn, json.args || {});
+              reply(200, { data, error: null });
+              return;
+            }
+            if (url.pathname === '/__supa/select') {
+              const user = json.user;
+              const me = playersByUser.get(user?.id);
+              const code = json.code;
+              if (!me || me.room_code !== code) {
+                reply(200, { data: json.table === 'rooms' ? null : [], error: null });
+                return;
+              }
+              if (json.table === 'rooms') {
+                reply(200, { data: rooms.get(code) || null, error: null });
+              } else {
+                reply(200, { data: playersInRoom(code), error: null });
+              }
+              return;
+            }
+            if (url.pathname === '/__supa/broadcast') {
+              pushEvent(json.topic, 'broadcast', json.payload, json.clientId || null);
+              reply(200, { ok: true });
+              return;
+            }
+            reply(404, { error: 'not found' });
+          } catch (err) {
+            rpcErrors.push({ fn: json.fn, message: err.message });
+            reply(200, { data: null, error: { message: err.message } });
+          }
+        });
+        return true;
+      }
+      return false;
+    },
+  };
+}
+
+function buildSupabaseShimScript(baseUrl) {
+  return `
+    (function() {
+      const BASE = ${JSON.stringify(baseUrl)};
+      window.__APEX_TEST_SUPA__ = {
+        user: null,
+        authListeners: new Set(),
+        channels: new Map(),
+        setTestUser(u) {
+          this.user = u;
+          sessionStorage.setItem('apexTestUser', JSON.stringify(u || null));
+          const session = u ? { user: u, access_token: 'test-jwt-' + u.id } : null;
+          for (const cb of this.authListeners) cb(u ? 'SIGNED_IN' : 'SIGNED_OUT', session);
+        },
+        triggerTokenRefresh() {
+          if (!this.user) return;
+          const session = { user: this.user, access_token: 'test-jwt-refreshed-' + this.user.id };
+          for (const cb of this.authListeners) cb('TOKEN_REFRESHED', session);
+        },
+        simulateChannelError(code) {
+          const ch = this.channels.get('room:' + code);
+          if (ch && ch._statusCb) ch._statusCb('CHANNEL_ERROR');
+        },
+      };
+      try {
+        const saved = sessionStorage.getItem('apexTestUser');
+        if (saved) window.__APEX_TEST_SUPA__.user = JSON.parse(saved);
+      } catch (_) {}
+
+      const realFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        const url = typeof input === 'string' ? input : input?.url || '';
+        if (url.includes('/functions/v1/turn-credentials')) {
+          return Promise.resolve(new Response(JSON.stringify({
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+            ],
+            hasTurn: false,
+            provider: 'stun-only',
+            ttlSeconds: 600,
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
+        return realFetch(input, init);
+      };
+
+      window.supabase = {
+        createClient() {
+          const state = window.__APEX_TEST_SUPA__;
+          const post = async (path, body) => {
+            const r = await realFetch(BASE + path, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...body, user: state.user }),
+            });
+            return r.json();
+          };
+          return {
+            auth: {
+              async getSession() {
+                const u = state.user;
+                return { data: { session: u ? { user: u, access_token: 'test-jwt-' + u.id } : null }, error: null };
+              },
+              onAuthStateChange(cb) {
+                state.authListeners.add(cb);
+                setTimeout(() => {
+                  const u = state.user;
+                  cb('INITIAL_SESSION', u ? { user: u, access_token: 'test-jwt-' + u.id } : null);
+                }, 0);
+                return { data: { subscription: { unsubscribe: () => state.authListeners.delete(cb) } } };
+              },
+              async signInWithOAuth() { return { error: null }; },
+              async signOut() { state.setTestUser(null); return { error: null }; },
+            },
+            realtime: {
+              async setAuth() {},
+            },
+            async rpc(fn, args) {
+              return post('/__supa/rpc', { fn, args });
+            },
+            from(table) {
+              let eqVal = '';
+              const query = {
+                select() { return query; },
+                eq(_col, val) { eqVal = val; return query; },
+                order() { return query; },
+                limit() { return post('/__supa/select', { table, code: eqVal }); },
+                maybeSingle() { return post('/__supa/select', { table, code: eqVal }); },
+              };
+              return query;
+            },
+            channel(topic) {
+              const pgHandlers = [];
+              const bcHandlers = [];
+              let es = null;
+              let clientId = null;
+              let closed = false;
+              const ch = {
+                _statusCb: null,
+                on(type, _filter, handler) {
+                  if (type === 'postgres_changes') pgHandlers.push(handler);
+                  if (type === 'broadcast') bcHandlers.push(handler);
+                  return ch;
+                },
+                subscribe(cb) {
+                  ch._statusCb = cb;
+                  state.channels.set(topic, ch);
+                  const uid = state.user?.id || '';
+                  es = new EventSource(BASE + '/__supa/events?topic=' + encodeURIComponent(topic) + '&userId=' + encodeURIComponent(uid));
+                  es.onmessage = ev => {
+                    if (closed) return;
+                    const msg = JSON.parse(ev.data);
+                    if (msg.event === 'system') {
+                      clientId = msg.payload.clientId;
+                      cb?.('SUBSCRIBED');
+                    } else if (msg.event === 'postgres_changes') {
+                      for (const h of pgHandlers) h(msg.payload);
+                    } else if (msg.event === 'broadcast') {
+                      for (const h of bcHandlers) h({ payload: msg.payload });
+                    }
+                  };
+                  return ch;
+                },
+                async send(msg) {
+                  await post('/__supa/broadcast', { topic, payload: msg.payload, clientId });
+                },
+                _close() {
+                  closed = true;
+                  if (es) es.close();
+                  if (state.channels.get(topic) === ch) state.channels.delete(topic);
+                },
+              };
+              return ch;
+            },
+            async removeChannel(ch) {
+              ch?._close?.();
+            },
+          };
+        },
+      };
+    })();
+  `;
+}
+
+// ---------- Minimal CDP Browser Controller ----------
+class CdpClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    this.openPromise = new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true });
+      this.ws.addEventListener('error', reject, { once: true });
+    });
+    this.ws.addEventListener('message', ev => {
+      const msg = JSON.parse(ev.data.toString());
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        const key = `${msg.sessionId || ''}:${msg.method}`;
+        for (const fn of this.listeners.get(key) || []) fn(msg.params);
+      }
+    });
+  }
+
+  async send(method, params = {}, sessionId = undefined) {
+    await this.openPromise;
+    const id = this.nextId++;
+    const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify(payload));
+    });
+  }
+
+  on(method, fn, sessionId = '') {
+    const key = `${sessionId}:${method}`;
+    if (!this.listeners.has(key)) this.listeners.set(key, new Set());
+    this.listeners.get(key).add(fn);
+  }
+
+  close() {
+    try { this.ws.close(); } catch (_) {}
+  }
+}
+
+async function launchBrowser(windowSize = '640,360') {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-e2e-'));
+  const edge = spawn(BROWSER_BIN, [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--autoplay-policy=no-user-gesture-required',
+    `--window-size=${windowSize}`,
+    '--enable-webgl',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    `--user-data-dir=${userDataDir}`,
+    'about:blank',
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+  const wsUrl = await new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new Error(`Edge failed to start: ${buf}`)), 12000);
+    const onChunk = d => {
+      buf += d.toString();
+      const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) { clearTimeout(timer); resolve(m[1]); }
+    };
+    edge.stdout.on('data', onChunk);
+    edge.stderr.on('data', onChunk);
+  });
+  const cdp = new CdpClient(wsUrl);
+  return {
+    cdp,
+    async close() {
+      try { await cdp.send('Browser.close'); } catch (_) {}
+      cdp.close();
+      try { edge.kill(); } catch (_) {}
+      await sleep(400);
+      try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
+    },
+  };
+}
+
+async function createIsolatedPage(cdp, shimScript, label) {
+  const { browserContextId } = await cdp.send('Target.createBrowserContext');
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  const errors = [];
+  const consoleLogs = [];
+
+  await cdp.send('Page.enable', {}, sessionId);
+  await cdp.send('Runtime.enable', {}, sessionId);
+  await cdp.send('Fetch.enable', {
+    patterns: [{ urlPattern: '*supabase-js*', requestStage: 'Request' }],
+  }, sessionId);
+
+  cdp.on('Fetch.requestPaused', async params => {
+    try {
+      await cdp.send('Fetch.fulfillRequest', {
+        requestId: params.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/javascript; charset=utf-8' }],
+        body: Buffer.from(shimScript, 'utf8').toString('base64'),
+      }, sessionId);
+    } catch (_) {}
+  }, sessionId);
+
+  cdp.on('Runtime.exceptionThrown', params => {
+    const text = params.exceptionDetails?.exception?.description || params.exceptionDetails?.text || 'Uncaught error';
+    errors.push(`[${label} pageerror] ${text}`);
+  }, sessionId);
+
+  cdp.on('Runtime.consoleAPICalled', params => {
+    const msg = (params.args || []).map(a => a.value ?? a.description ?? '').join(' ');
+    consoleLogs.push(`[${label} ${params.type}] ${msg}`);
+    if (params.type === 'error' && !msg.includes('PeerJS')) errors.push(`[${label} console.error] ${msg}`);
+  }, sessionId);
+
+  const evalFn = async expr => {
+    const res = await cdp.send('Runtime.evaluate', {
+      expression: expr,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId);
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval failed');
+    }
+    return res.result?.value;
+  };
+
+  const navigate = async url => {
+    await cdp.send('Page.navigate', { url }, sessionId);
+    await waitFor(() => evalFn('document.readyState === "complete"'), 60000, `${label} load`, 400);
+  };
+
+  const closeTarget = async () => {
+    try { await cdp.send('Target.closeTarget', { targetId }); } catch (_) {}
+  };
+
+  return { browserContextId, targetId, sessionId, evalFn, navigate, closeTarget, errors, consoleLogs };
+}
+
+async function waitFor(predicate, timeoutMs, label, intervalMs = 120) {
+  const start = Date.now();
+  let lastErr = null;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const val = await predicate();
+      if (val) return val;
+    } catch (err) {
+      lastErr = err;
+    }
+    await sleep(intervalMs);
+  }
+  throw new Error(`Timed out after ${timeoutMs}ms waiting for ${label}${lastErr ? ` (${lastErr.message})` : ''}`);
+}
+
+async function runTests() {
+  const coordinator = createSupabaseCoordinator();
+  const server = http.createServer((req, res) => {
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    if (coordinator.handleHttp(req, res, baseUrl)) return;
+    const reqPath = new URL(req.url, baseUrl).pathname;
+    const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+    const filePath = path.join(ROOT, rel);
+    if (!filePath.startsWith(ROOT) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+    const ext = path.extname(filePath);
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const shimScript = buildSupabaseShimScript(baseUrl);
+
+  const browsers = [];
+  try {
+    // 1. PeerJS 5-second Loopback Test in real Edge
+    console.log('[E2E 1/4] Running tests/peer-loopback.html (5s WebRTC loopback)...');
+    const hostBrowser = await launchBrowser('640,360');
+    browsers.push(hostBrowser);
+    const loopPage = await createIsolatedPage(hostBrowser.cdp, shimScript, 'loopback');
+    await loopPage.navigate(`${baseUrl}/tests/peer-loopback.html`);
+    await loopPage.evalFn(`document.querySelector('#loopback5s').click()`);
+    const loopOutput = await waitFor(async () => {
+      const txt = await loopPage.evalFn(`document.querySelector('#output').textContent`);
+      return txt.includes('RESULT (') ? txt : false;
+    }, 25000, 'peer-loopback 5s result');
+    const recMatch = loopOutput.match(/received=(\d+); rejected=(\d+)/);
+    assert(recMatch && Number(recMatch[1]) >= 80, `loopback received too few packets: ${loopOutput}`);
+    assert.strictEqual(Number(recMatch[2]), 0, `loopback rejected packets: ${loopOutput}`);
+    console.log('  -> ' + loopOutput.split('\n').find(l => l.startsWith('RESULT')));
+    assert.strictEqual(loopPage.errors.length, 0, `loopback errors: ${loopPage.errors.join('; ')}`);
+    await loopPage.closeTarget();
+
+    // 2. Full 2-Player Online Multiplayer Lifecycle across 2 Separate Browser Processes
+    console.log('[E2E 2/4] Launching Host & Guest separate Edge processes...');
+    const guestBrowser = await launchBrowser('640,360');
+    browsers.push(guestBrowser);
+    const host = await createIsolatedPage(hostBrowser.cdp, shimScript, 'host');
+    const guest = await createIsolatedPage(guestBrowser.cdp, shimScript, 'guest');
+    await Promise.all([
+      host.navigate(`${baseUrl}/?debug=1`),
+      guest.navigate(`${baseUrl}/?debug=1`),
+    ]);
+    console.log('  -> Both pages loaded.');
+
+    await waitFor(() => host.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET)'), 10000, 'host boot');
+    await waitFor(() => guest.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET)'), 10000, 'guest boot');
+
+    // Sign in both players with distinct UUIDs
+    await host.evalFn(`window.__APEX_TEST_SUPA__.setTestUser({ id: '00000000-0000-4000-8000-000000000001', email: 'host@test.local', user_metadata: { full_name: 'HostRacer' } })`);
+    await guest.evalFn(`window.__APEX_TEST_SUPA__.setTestUser({ id: '00000000-0000-4000-8000-000000000002', email: 'guest@test.local', user_metadata: { full_name: 'GuestRacer' } })`);
+
+    await host.evalFn(`document.getElementById('onlineBtn').click()`);
+    await guest.evalFn(`document.getElementById('onlineBtn').click()`);
+    try {
+      await waitFor(() => host.evalFn(`!document.getElementById('lobbyHome').hidden`), 5000, 'host lobbyHome');
+    } catch (e) {
+      const diag = await host.evalFn(`({ onlineHidden: $('online').hidden, signInHidden: $('onlineSignIn').hidden, lobbyHidden: $('lobbyHome').hidden, err: $('onlineError').textContent, user: Boolean(window.__APEX_TEST_SUPA__?.user) })`);
+      console.error('HOST LOBBY DIAG:', diag, 'HOST ERRORS:', host.errors, 'HOST LOGS:', host.consoleLogs.slice(-10));
+      throw e;
+    }
+    await waitFor(() => guest.evalFn(`!document.getElementById('lobbyHome').hidden`), 5000, 'guest lobbyHome');
+
+    // Host creates room
+    await host.evalFn(`document.getElementById('createRoomBtn').click()`);
+    const roomCode = await waitFor(async () => {
+      const code = await host.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim()`);
+      return /^\d{4}$/.test(code) ? code : false;
+    }, 10000, 'host room code');
+    console.log(`  -> Room created: ${roomCode}`);
+
+    // Guest joins room
+    await guest.evalFn(`
+      const inp = document.getElementById('roomCodeInput');
+      inp.value = ${JSON.stringify(roomCode)};
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('joinRoomBtn').click();
+    `);
+    await waitFor(() => guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim() === ${JSON.stringify(roomCode)}`), 10000, 'guest in roomLobby');
+
+    // Wait for real WebRTC PeerJS connection between Host and Guest
+    await waitFor(async () => {
+      const h = await host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && window.APEX_MULTIPLAYER_DEBUG?.peersTotal === 1`);
+      const g = await guest.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && window.APEX_MULTIPLAYER_DEBUG?.peersTotal === 1`);
+      return h && g;
+    }, 20000, 'WebRTC P2P mesh open');
+    console.log('  -> Real PeerJS WebRTC DataChannel open on both Host and Guest.');
+
+    // Ready -> Start Race race-condition test (400ms DB delay on set_ready)
+    coordinator.setReadyDelay(450);
+    await host.evalFn(`document.getElementById('readyBtn').click()`);
+    await waitFor(() => host.evalFn(`document.getElementById('readyBtn').textContent === 'Not Ready'`), 5000, 'host ready committed');
+
+    await guest.evalFn(`document.getElementById('readyBtn').click()`);
+    // Immediately while Guest's set_ready is still delayed in DB, Host's Start Race MUST stay disabled!
+    const hostStartDisabledDuringPending = await host.evalFn(`document.getElementById('startRaceBtn').disabled`);
+    assert.strictEqual(hostStartDisabledDuringPending, true, 'Start Race must remain disabled while Guest ready is not DB-committed');
+
+    // Once Guest DB commit completes, Host Start Race enables
+    await waitFor(() => host.evalFn(`!document.getElementById('startRaceBtn').disabled`), 6000, 'host startRaceBtn enabled');
+    coordinator.setReadyDelay(0);
+
+    // Token refresh & Realtime channel resilience check
+    await host.evalFn(`window.__APEX_TEST_SUPA__.triggerTokenRefresh()`);
+    await sleep(100);
+
+    // Host starts Race #1
+    await host.evalFn(`document.getElementById('startRaceBtn').click()`);
+    await waitFor(async () => {
+      const hs = await host.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
+      const gs = await guest.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
+      return hs && gs;
+    }, 10000, 'race countdown HUD');
+
+    // Wait for countdown -> live racing and drive both cars until >= 20 snapshots exchanged each way
+    await waitFor(() => host.evalFn(`S === 'race'`) && guest.evalFn(`S === 'race'`), 8000, 'race state GO');
+    await Promise.all([
+      host.evalFn(`K.KeyW = 1;`),
+      guest.evalFn(`K.KeyW = 1;`),
+    ]);
+    await waitFor(async () => {
+      const hOk = await host.evalFn(`APEX_MULTIPLAYER_DEBUG.packetsSent >= 20 && APEX_MULTIPLAYER_DEBUG.packetsReceived >= 20 && pl.spd > 5 && onlineRemoteCars[0]?.hasSnapshot`);
+      const gOk = await guest.evalFn(`APEX_MULTIPLAYER_DEBUG.packetsSent >= 20 && APEX_MULTIPLAYER_DEBUG.packetsReceived >= 20 && pl.spd > 5 && onlineRemoteCars[0]?.hasSnapshot`);
+      return hOk && gOk;
+    }, 10000, 'live 30Hz snapshot exchange');
+
+    // Verify 30 Hz snapshots & movement
+    const telemetry = await Promise.all([
+      host.evalFn(`({ sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived, x: pl.x, z: pl.z, spd: pl.spd, remoteCount: onlineRemoteCars.length, rx: onlineRemoteCars[0]?.x, rz: onlineRemoteCars[0]?.z, rejected: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rejected || 0, candidate: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.candidate })`),
+      guest.evalFn(`({ sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived, x: pl.x, z: pl.z, spd: pl.spd, remoteCount: onlineRemoteCars.length, rx: onlineRemoteCars[0]?.x, rz: onlineRemoteCars[0]?.z, rejected: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rejected || 0 })`),
+    ]);
+    console.log('  -> Telemetry Race #1:', JSON.stringify(telemetry));
+    assert(telemetry[0].sent >= 20 && telemetry[0].rec >= 20, 'host sent/received snapshots');
+    assert(telemetry[1].sent >= 20 && telemetry[1].rec >= 20, 'guest sent/received snapshots');
+    assert.strictEqual(telemetry[0].rejected, 0, 'host had 0 rejected packets');
+    assert.strictEqual(telemetry[1].rejected, 0, 'guest had 0 rejected packets');
+    assert(telemetry[0].spd > 5 && telemetry[1].spd > 5, 'both cars accelerated on track');
+
+    // Verify live car-to-car physical collision calculation with real remote snapshot
+    const collisionCheck = await host.evalFn(`(() => {
+      const r = onlineRemoteCars[0];
+      if (!r) return null;
+      const probe = { x: r.x + 1.0, z: r.z, a: r.a, vx: -15, vz: 0, spd: 15, done: false };
+      return APEX_NET_CODEC.resolveCarCollision(probe, r);
+    })()`);
+    assert(collisionCheck && collisionCheck.hit === true, 'online collision check triggers against live remote car');
+
+    // Test temporary Realtime CHANNEL_ERROR recovery mid-race
+    await host.evalFn(`window.__APEX_TEST_SUPA__.simulateChannelError(${JSON.stringify(roomCode)})`);
+    await sleep(200);
+
+    // Test temporary PeerJS link disconnect & automatic recovery mid-race
+    await guest.evalFn(`window.APEX_MULTIPLAYER_NET.links.get('00000000-0000-4000-8000-000000000001')?.fast?.close()`);
+    await waitFor(() => host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1`), 15000, 'PeerJS auto-reconnected mid-race');
+    console.log('  -> Mid-race PeerJS disconnect recovered automatically.');
+
+    // Finish Race #1: place Host and Guest just before finish line on lap LAPS and drive across
+    await host.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
+    await waitFor(() => host.evalFn(`Boolean(pl.done && !document.getElementById('spectateBar').hidden)`), 8000, 'host finished & spectating');
+    await waitFor(() => guest.evalFn(`onlineNames.some(n => n.finish != null)`), 8000, 'guest observed host finish');
+
+    await guest.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
+    await waitFor(async () => {
+      const he = await host.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);
+      const ge = await guest.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);
+      return he && ge;
+    }, 10000, 'both on results screen');
+    console.log('  -> Race #1 finished; both players on Results screen.');
+
+    // Return to Lobby & Race Again (Rematch)
+    await host.evalFn(`document.getElementById('backToLobbyBtn').click()`);
+    await guest.evalFn(`document.getElementById('backToLobbyBtn').click()`);
+    await waitFor(async () => {
+      const hl = await host.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('readyBtn').textContent === 'Ready'`);
+      const gl = await guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('readyBtn').textContent === 'Ready'`);
+      return hl && gl;
+    }, 10000, 'both returned to lobby');
+
+    await host.evalFn(`document.getElementById('readyBtn').click()`);
+    await guest.evalFn(`document.getElementById('readyBtn').click()`);
+    await waitFor(() => host.evalFn(`!document.getElementById('startRaceBtn').disabled`), 6000, 'host ready for Race #2');
+    await host.evalFn(`document.getElementById('startRaceBtn').click()`);
+    await waitFor(() => host.evalFn(`S === 'race'`) && guest.evalFn(`S === 'race'`), 10000, 'Race #2 started');
+    console.log('  -> Race #2 (rematch) started cleanly!');
+
+    // Verify leader can return to lobby and kick Guest in lobby cleanly
+    await host.evalFn(`window.APEX_MULTIPLAYER_NET.backToLobbyFromEnd()`);
+    await waitFor(() => host.evalFn(`!document.getElementById('roomLobby').hidden`) && guest.evalFn(`!document.getElementById('roomLobby').hidden`), 8000, 'returned to lobby from Race #2');
+    await host.evalFn(`document.querySelector('#roomPlayers .kick-btn')?.click()`);
+    await waitFor(() => guest.evalFn(`!document.getElementById('lobbyHome').hidden && document.getElementById('roomLobby').hidden && document.getElementById('lobbyMessage').textContent.includes('removed')`), 8000, 'guest removed by leader kick');
+    console.log('  -> Leader lobby kick verified.');
+
+    // Verify 0 RPC errors like 'all players must be ready'
+    assert.strictEqual(coordinator.getRpcErrors().length, 0, `unexpected RPC errors: ${JSON.stringify(coordinator.getRpcErrors())}`);
+    assert.strictEqual(host.errors.length, 0, `host page/console errors: ${host.errors.join('; ')}`);
+    assert.strictEqual(guest.errors.length, 0, `guest page/console errors: ${guest.errors.join('; ')}`);
+
+    // 3. Single-player & Split-screen regression smoke test in real Edge
+    console.log('[E2E 3/4] Checking single-player and split-screen modes...');
+    await guest.closeTarget();
+    await host.closeTarget();
+    await guestBrowser.close();
+    const solo = await createIsolatedPage(hostBrowser.cdp, shimScript, 'solo');
+    await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, solo.sessionId);
+    await solo.navigate(`${baseUrl}/`);
+    await waitFor(() => solo.evalFn(`typeof init === 'function'`), 10000, 'solo load');
+    await solo.evalFn(`document.getElementById('goBtn').click()`);
+    await waitFor(() => solo.evalFn(`S === 'count' || S === 'race'`), 5000, 'single-player race start');
+    await solo.evalFn(`quitToHome()`);
+    await solo.evalFn(`document.getElementById('modeSplitBtn').click(); document.getElementById('goBtn').click()`);
+    await waitFor(() => solo.evalFn(`splitRace === true && (S === 'count' || S === 'race') && Boolean(pl2)`), 5000, 'split-screen race start');
+    assert.strictEqual(solo.errors.length, 0, `solo/split errors: ${solo.errors.join('; ')}`);
+
+    console.log('[E2E 4/4] All multiplayer E2E & regression checks PASSED!');
+  } finally {
+    coordinator.closeAll();
+    server.closeAllConnections?.();
+    server.close();
+    await Promise.all(browsers.map(b => b.close()));
+  }
+}
+
+runTests().then(() => process.exit(0)).catch(err => {
+  console.error('MULTIPLAYER E2E FAILED:', err);
+  process.exit(1);
+});

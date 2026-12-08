@@ -108,10 +108,17 @@ yawRing.push(sample(0, 0, Math.PI - 0.1), 0);
 yawRing.push(sample(1, 0, -Math.PI + 0.1), 100);
 yawRing.sample(50, rendered);
 assert(Math.abs(Math.abs(rendered[4]) - Math.PI) < 1e-5, 'yaw interpolation follows shortest angle');
-assert(ring.sample(1150, rendered));
+assert.strictEqual(ring.sample(1150, rendered), true);
 assert.strictEqual(rendered[1], 115);
-assert(ring.sample(1300, rendered));
+assert.strictEqual(ring.sample(1300, rendered), true);
 assert.strictEqual(rendered[1], 125);
+
+// Burst arrival guard: packets arriving < 1ms apart must not teleport extrapolation
+const burstRing = codec.createSnapshotBuffer(10);
+burstRing.push(sample(0, 100, 0), 1000.0);
+burstRing.push(sample(1, 102.5, 0), 1000.1);
+assert.strictEqual(burstRing.sample(1150, rendered), true);
+assert(rendered[1] >= 102.5 && rendered[1] <= 115, `burst extrapolation must stay bounded (got ${rendered[1]})`);
 
 // 5. Physical online car-to-car collisions behavior
 const vel = codec.computeRemoteVelocity(20, 0);
@@ -125,10 +132,12 @@ assert(hitRes.relSpeed > 0, 'approaching cars produce positive impact relative s
 assert(localCar.x <= -1.0 + 1e-5, 'local car is pushed clear of overlap');
 assert(localCar.vx < 25, 'local car receives collision impulse');
 
-// Finished or DNF remote cars do not physically block local car
+// Finished, DNF, paused, or disconnected remote cars do not physically block local car
 const carClear = { x: 0, z: 0, a: 0, vx: 25, vz: 0, spd: 25, done: false };
 assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: true, dnf: false }).hit, false);
 assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: false, dnf: true }).hit, false);
+assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: false, dnf: false, paused: true }).hit, false);
+assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: false, dnf: false, disconnected: true }).hit, false);
 assert.strictEqual(codec.resolveCarCollision(carClear, { x: 20, z: 0, a: 0, vx: 0, vz: 0, done: false, dnf: false }).hit, false);
 
 // 6. Ready & P2P start gate validation
@@ -144,6 +153,15 @@ assert.strictEqual(codec.evaluateStartReadiness([
 assert.strictEqual(codec.evaluateStartReadiness([
   { user_id: 'u1', ready: true }, { user_id: 'u2', ready: true },
 ], 'u1', openAll, false).canStart, false, 'blocks when local peer is closed');
+assert.strictEqual(codec.evaluateStartReadiness([
+  { user_id: 'u1', ready: true }, { user_id: 'u2', ready: true },
+], 'u1', openAll, true, { readyPending: true }).canStart, false, 'blocks while readyPending is true');
+assert.strictEqual(codec.evaluateStartReadiness([
+  { user_id: 'u1', ready: true }, { user_id: 'u2', ready: true },
+], 'u1', openAll, true, { startPending: true }).canStart, false, 'blocks while startPending is true');
+assert.strictEqual(codec.evaluateStartReadiness([
+  { user_id: 'u1', ready: true }, { user_id: 'u2', ready: true },
+], 'u1', openAll, true, { roomStatus: 'racing' }).canStart, false, 'blocks when room is not in lobby');
 const eightPlayers = Array.from({ length: 8 }, (_, i) => ({ user_id: `u${i}`, ready: true, display_name: `P${i}` }));
 assert.strictEqual(codec.evaluateStartReadiness(eightPlayers, 'u0', openAll, true).canStart, true, 'allows start for 8 ready & connected players');
 
@@ -193,5 +211,33 @@ assert.strictEqual(guard.claim('racing'), true);
 assert.strictEqual(guard.claim('racing'), false, 'duplicate racing updates cannot launch a second countdown');
 guard.reset();
 assert.strictEqual(guard.claim('racing'), true, 'a later race can start after returning to lobby');
+
+// 9. Ready flow contract: never broadcast ready before DB confirmation & check mid-race leave DNF
+assert(lobby.indexOf('await setReady(nextReady)') < lobby.indexOf("broadcastRoomControl({ t: 'ready'"),
+  'ready handler must persist to DB before broadcasting ready');
+assert(net.includes("export async function fetchTurnIceServers"), 'net.js exports TURN credential fetcher');
+assert(net.includes("export async function kickLobbyPlayer"), 'net.js exports lobby kick RPC');
+assert(net.includes("export async function clearPlayerDisconnected"), 'net.js exports disconnect clear RPC');
+
+const syncStart = html.indexOf('function syncRoomFinishState(');
+const syncEnd = html.indexOf('function receiveOnlineSnapshot(', syncStart);
+assert(syncStart >= 0 && syncEnd > syncStart, 'syncRoomFinishState exists');
+const syncNames = [
+  { id: 'u1', finish: null, dnf: false },
+  { id: 'u2', finish: null, dnf: false },
+];
+const syncRemotes = [{ id: 'u2', done: false, dnf: false, model: { group: { visible: true } } }];
+let syncFinalized = false;
+const syncRoomFinishState = new Function(
+  'onlineRaceMode', 'onlineNames', 'onlineRemoteCars', 'onlineFinishDeadlinePerf', 'checkOnlineAllDone', 'finalizeOnlineRace', 'renderResults', 'S',
+  `${html.slice(syncStart, syncEnd)}; return syncRoomFinishState;`,
+)(true, syncNames, syncRemotes, 0, () => {
+  if (syncNames.every(n => n.finish != null || n.dnf)) syncFinalized = true;
+}, () => { syncFinalized = true; }, () => {}, 'race');
+syncRoomFinishState([{ user_id: 'u1', finish_time_ms: 42000, dnf: false }], null, false);
+assert.strictEqual(syncNames[0].finish, 42);
+assert.strictEqual(syncNames[1].dnf, true, 'player removed from room mid-race is marked DNF');
+assert.strictEqual(syncRemotes[0].model.group.visible, false);
+assert.strictEqual(syncFinalized, true, 'race finalizes once remaining player finished and departed player is DNF');
 
 console.log('net tests passed');

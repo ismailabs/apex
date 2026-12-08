@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v3';
+const CACHE_NAME = 'apex-v4';
 const PRECACHE = [
   '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',
@@ -63,6 +63,26 @@ self.addEventListener('fetch', event => {
         }
       }catch(_){}
       return Response.error();
+    })());
+    return;
+  }
+
+  const isAppScript = /^\/(?:lobby-ui|net|net-codec|maps)\.js$/.test(url.pathname);
+  if (isAppScript) {
+    event.respondWith((async () => {
+      let cache = null;
+      try { cache = await caches.open(CACHE_NAME); } catch (_) {}
+      try {
+        const response = await fetch(request);
+        if (response.ok && cache) try { await cache.put(request, response.clone()); } catch (_) {}
+        return response;
+      } catch (_) {
+        if (cache) {
+          const cached = await cache.match(request);
+          if (cached) return cached;
+        }
+        return Response.error();
+      }
     })());
     return;
   }

@@ -17,6 +17,62 @@ const roomSubscriptions = new Set();
 const roomChannels = new Map();
 let activeCode = '';
 let activeUserId = '';
+let iceCache = null;
+
+export const DEFAULT_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+];
+
+export async function fetchTurnIceServers(forceRefresh = false) {
+  if (!forceRefresh && iceCache && Date.now() < iceCache.expiresAt) {
+    return iceCache.value;
+  }
+  try {
+    const { data: sessionData } = await client.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) {
+      return { iceServers: DEFAULT_ICE_SERVERS, hasTurn: false, provider: 'stun-only' };
+    }
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+    try {
+      const resp = await fetch(`${SUPABASE_URL}/functions/v1/turn-credentials`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+        signal: controller?.signal,
+      });
+      if (!resp.ok) throw new Error(`ICE config HTTP ${resp.status}`);
+      const payload = await resp.json();
+      const servers = Array.isArray(payload?.iceServers) && payload.iceServers.length
+        ? payload.iceServers
+        : DEFAULT_ICE_SERVERS;
+      const ttlMs = Math.max(60, Number(payload?.ttlSeconds) || 300) * 1000;
+      const value = {
+        iceServers: servers,
+        hasTurn: Boolean(payload?.hasTurn),
+        provider: String(payload?.provider || 'stun-only'),
+        warning: payload?.warning || '',
+      };
+      iceCache = { value, expiresAt: Date.now() + Math.max(30_000, ttlMs - 30_000) };
+      return value;
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
+  } catch (error) {
+    return {
+      iceServers: DEFAULT_ICE_SERVERS,
+      hasTurn: false,
+      provider: 'stun-fallback',
+      warning: error?.message || 'ICE lookup failed',
+    };
+  }
+}
 
 export async function signInGoogle() {
   const { error } = await client.auth.signInWithOAuth({
@@ -47,7 +103,7 @@ export function onAuth(cb) {
 export async function setRealtimeAuth(accessToken) {
   if (!accessToken) return;
   await client.realtime.setAuth(accessToken);
-  for (const subscription of roomSubscriptions) subscription.resubscribe();
+  for (const subscription of roomSubscriptions) subscription.resubscribeIfNeeded?.();
 }
 
 export async function createRoom(name, car, map) {
@@ -85,7 +141,21 @@ export async function setMap(map) {
 }
 
 export async function setReady(ready) {
-  const { error } = await client.rpc('set_ready', { p_ready: !!ready });
+  const { data, error } = await client.rpc('set_ready', { p_ready: !!ready });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return row ? { userId: row.user_id, ready: Boolean(row.ready) } : { ready: !!ready };
+}
+
+export async function kickLobbyPlayer(targetUserId) {
+  if (!targetUserId) return;
+  const { error } = await client.rpc('kick_lobby_player', { p_target_user_id: targetUserId });
+  if (error) throw error;
+}
+
+export async function clearPlayerDisconnected(targetUserId) {
+  if (!targetUserId) return;
+  const { error } = await client.rpc('clear_player_disconnected', { p_target_user_id: targetUserId });
   if (error) throw error;
 }
 
@@ -102,6 +172,7 @@ export async function recordFinish(finishMs) {
   const perfMidpoint = (perfBefore + perfAfter) / 2;
   return {
     allDone: Boolean(row?.all_done),
+    serverNowMs: Number.isFinite(serverNowMs) ? serverNowMs : null,
     finishDeadlineMs: Number.isFinite(deadlineMs) ? deadlineMs : null,
     finishDeadlinePerf: Number.isFinite(serverNowMs) && Number.isFinite(deadlineMs)
       ? perfMidpoint + (deadlineMs - serverNowMs)
@@ -182,7 +253,7 @@ export function broadcastRoomControl(payload, code = activeCode) {
 
 const fastSend = (userId, buffer) => {
   const connection = window.APEX_MULTIPLAYER_NET?.links?.get(userId)?.fast;
-  if (!connection?.open || !connection.dataChannel || connection.dataChannel.bufferedAmount > 8 * 1024 * 1024 - 32) return;
+  if (!connection?.open || !connection.dataChannel || connection.dataChannel.bufferedAmount > 64 * 1024) return;
   try {
     connection.send(buffer.slice(0));
     const debug = window.APEX_MULTIPLAYER_DEBUG;
@@ -233,6 +304,24 @@ export function subscribeRoom(code, cb, onBroadcast = null, onStatus = null) {
   let channel = null;
   let channelGeneration = 0;
   let closed = false;
+  let currentStatus = 'JOINING';
+  let reconnectTimer = null;
+  let reconnectAttempt = 0;
+  const clearReconnect = () => {
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
+  const scheduleReconnect = () => {
+    if (closed || reconnectTimer !== null) return;
+    const delayMs = Math.min(15000, 1000 * (2 ** Math.min(reconnectAttempt, 4)));
+    reconnectAttempt++;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (!closed && currentStatus !== 'SUBSCRIBED') subscription.resubscribe();
+    }, delayMs);
+  };
   const refetch = async () => {
     if (closed) return;
     if (fetching) {
@@ -255,6 +344,7 @@ export function subscribeRoom(code, cb, onBroadcast = null, onStatus = null) {
   const attach = () => {
     if (closed) return;
     const generation = ++channelGeneration;
+    currentStatus = 'JOINING';
     const nextChannel = client.channel(`room:${code}`, { config: { broadcast: { self: false } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, refetch)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${code}` }, refetch)
@@ -265,21 +355,31 @@ export function subscribeRoom(code, cb, onBroadcast = null, onStatus = null) {
         console.info('[net] realtime', status);
         if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.realtime = status;
         if (closed || generation !== channelGeneration) return;
+        currentStatus = status;
         onStatus?.(status);
-        if (status === 'SUBSCRIBED') refetch();
-        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          cb(null, new Error(`Realtime subscription ${status.toLowerCase()}.`));
+        if (status === 'SUBSCRIBED') {
+          reconnectAttempt = 0;
+          clearReconnect();
+          refetch();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          scheduleReconnect();
+          if (status !== 'CLOSED') cb(null, new Error(`Realtime subscription ${status.toLowerCase()}.`));
         }
       });
     channel = nextChannel;
     roomChannels.set(code, nextChannel);
   };
   const subscription = {
+    resubscribeIfNeeded() {
+      if (!closed && currentStatus !== 'SUBSCRIBED') subscription.resubscribe();
+    },
     resubscribe() {
       if (closed) return;
+      clearReconnect();
       const generation = ++channelGeneration;
       const previous = channel;
       channel = null;
+      currentStatus = 'JOINING';
       if (roomChannels.get(code) === previous) roomChannels.delete(code);
       const removed = previous ? client.removeChannel(previous) : Promise.resolve();
       void removed.finally(() => {
@@ -292,6 +392,7 @@ export function subscribeRoom(code, cb, onBroadcast = null, onStatus = null) {
   return () => {
     if (closed) return;
     closed = true;
+    clearReconnect();
     channelGeneration++;
     roomSubscriptions.delete(subscription);
     if (roomChannels.get(code) === channel) roomChannels.delete(code);
