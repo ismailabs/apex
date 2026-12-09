@@ -61,6 +61,8 @@ canvas#g{display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 h1{font-size:clamp(56px,12vw,104px);font-weight:800;margin:0;line-height:.9;letter-spacing:-1px}
 p{font-size:20px;color:var(--dim);margin:10px 0 18px}
 .lvLabel{font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);margin:0 0 6px}
+.lapSetting{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:18px;font-weight:700;color:var(--dim)}
+.lapSetting select{min-width:110px;background:var(--card);border:2px solid var(--line);border-radius:4px;color:var(--ink);font:700 18px 'Barlow Condensed','Arial Narrow',Arial,sans-serif;padding:6px 10px}
 .lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .lv button{flex:1;min-width:0;background:var(--card);border:2px solid var(--line);color:var(--ink);font:700 18px/1.1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;padding:6px 4px;cursor:pointer;border-radius:4px;text-align:center}
 .lv button.on{border-color:var(--c,var(--acc));background:#232a35;box-shadow:0 0 0 1px var(--c,var(--acc))}
@@ -321,6 +323,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
   <button type="button" id="modeSingleBtn" class="on" aria-pressed="true">Single Player</button>
   <button type="button" id="modeSplitBtn" aria-pressed="false">Split Screen</button>
  </div>
+ <label class="lapSetting" for="lapCount">Race laps <select id="lapCount" aria-label="Race laps"></select></label>
  <p id="splitWarn" class="splitWarn" role="status" aria-live="polite" hidden></p>
  <div id="splitSetup" hidden>
   <div class="splitRow">
@@ -376,6 +379,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
  </div>
  <div class="box" id="roomLobby" hidden>
   <h1>Lobby</h1><span id="roomCode"></span>
+  <label class="lapSetting" for="roomLapCount">Race laps <select id="roomLapCount" aria-label="Race laps"></select></label>
   <div class="accountBar"><span id="roomLobbySignedIn"></span><span aria-hidden="true">·</span><button type="button" id="roomLobbySignOut">Sign out</button></div>
   <p id="roomMapLine" hidden>Map: <b id="roomMapName"></b></p>
   <ol id="roomPlayers" aria-label="Room players"></ol>
@@ -544,7 +548,14 @@ const dA=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; // fixed seed: same scenery every load
 
 /* ================= TRACK DATA ================= */
-const HW=8,CURB=1.5,WALL=14,LAPS=3;
+const HW=8,CURB=1.5,WALL=14,MAX_LAPS=20,DEFAULT_LAPS=3;
+let LAPS=DEFAULT_LAPS;
+const normalizeLapCount=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=MAX_LAPS?n:DEFAULT_LAPS};
+for(const id of ['lapCount','roomLapCount']){
+ const select=$(id);
+ for(let count=1;count<=MAX_LAPS;count++){const option=document.createElement('option');option.value=String(count);option.textContent=String(count);select.appendChild(option)}
+ select.value=String(DEFAULT_LAPS);
+}
 let P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt;
 function applyTrack(td){({P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt}=td)}
 function carY(c){const i=c.idx,j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],l2=dx*dx+dz*dz||1;const f=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/l2,0,1);return yAt(i,f)}
@@ -1834,6 +1845,7 @@ function newGrid(){
 function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,options={}){
  hideInstallNotice();
  const mapIndex=APEX_MAPS.LIST.findIndex(m=>m.id===mapId);if(mapIndex<0)return false;
+ LAPS=normalizeLapCount(options.lapCount);
  const sorted=players.slice(0,8);onlineLocalSlot=Math.max(0,sorted.findIndex(p=>p.user_id===localUserId));onlineLeader=localUserId===leaderId;
  onlineNames=sorted.map((p,slot)=>({id:p.user_id,name:p.display_name||'Racer',carId:p.car_id,finish:p.finish_time_ms!=null?p.finish_time_ms/1000:null,dnf:Boolean(p.dnf),laps:0,idx:gridIdx(slot)}));
  onlineRaceMode=true;onlineStartAtPerf=startAtPerf;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinalized=false;onlineRaceEpoch=options.raceEpoch||0;onlineClockOffsetMs=Number.isFinite(options.clockOffsetMs)?options.clockOffsetMs:0;lastSpectateStandingsAt=0;
@@ -3312,7 +3324,7 @@ $('gyroAssist').onchange=e=>{GYRO.assist=Number(e.target.value);GYRO.savePrefs()
 $('gyroAuto').onchange=e=>{GYRO.autoGas=e.target.checked;GYRO.savePrefs();GYRO.syncUI()};
 
 // Ask for motion access first: iOS only allows the prompt directly from a tap.
-const startRace=()=>{hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();if(mobileUI)enterFullscreen();init()};
+const startRace=()=>{LAPS=normalizeLapCount($('lapCount').value);hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();if(mobileUI)enterFullscreen();init()};
 $('goBtn').onclick=startRace;
 $('homeBtn').onclick=()=>{S='menu';splitRace=false;splitNoAiRace=false;assignGrid(false);newGrid();$('end').hidden=true;$('start').hidden=false;syncViewportRestrictions();scheduleInstallNotice()};
 

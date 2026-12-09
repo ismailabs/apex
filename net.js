@@ -140,6 +140,14 @@ export async function setMap(map) {
   if (error) throw error;
 }
 
+export async function setRaceLaps(lapCount) {
+  if (!Number.isInteger(lapCount) || lapCount < 1 || lapCount > 20) {
+    throw new RangeError('Lap count must be between 1 and 20.');
+  }
+  const { error } = await client.rpc('set_race_laps', { p_lap_count: lapCount });
+  if (error) throw error;
+}
+
 export async function setReady(ready) {
   const { data, error } = await client.rpc('set_ready', { p_ready: !!ready });
   if (error) throw error;
@@ -273,6 +281,7 @@ const fastSend = (userId, buffer) => {
 window.APEX_MULTIPLAYER_NET = {
   links: new Map(),
   endRace,
+  setRaceLaps,
   returnToLobby,
   recordFinish,
   reportPlayerDisconnected,

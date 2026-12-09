@@ -16,6 +16,7 @@ import {
   returnToLobby,
   setActiveRoomContext,
   setMap,
+  setRaceLaps,
   setReady,
   setRealtimeAuth,
   signInGoogle,
@@ -1104,6 +1105,7 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
         savedProgress,
         finishDeadlinePerf: raceClock.finishDeadlinePerf,
         raceEpoch: onlineRaceEpoch,
+        lapCount: room.lap_count,
         clockOffsetMs: onlineClockOffsetMs,
       },
     ));
@@ -1229,6 +1231,9 @@ function renderRoomState(code, state, error) {
 
   reconcilePeerMesh(players);
   $('roomCode').textContent = String(room.code).trim();
+  const lapCount = Number.isInteger(room.lap_count) && room.lap_count >= 1 && room.lap_count <= 20 ? room.lap_count : 3;
+  $('roomLapCount').value = String(lapCount);
+  $('roomLapCount').disabled = !isLeader || room.status !== 'lobby';
   $('roomMapName').textContent = gameUI.getMapName(room.map_id);
   $('roomMapLine').hidden = false;
   $('lobbyMapPicker').hidden = !isLeader || room.status !== 'lobby';
@@ -1595,6 +1600,22 @@ $('onlineBack').addEventListener('click', returnToMenu);
 $('lobbyBack').addEventListener('click', returnToMenu);
 $('lobbyHomeSignOut').addEventListener('click', signOutFromOnline);
 $('roomLobbySignOut').addEventListener('click', signOutFromOnline);
+
+$('roomLapCount').addEventListener('change', async event => {
+  const select = event.currentTarget;
+  const lapCount = Number(select.value);
+  select.disabled = true;
+  setRoomMessage('Updating race laps…');
+  try {
+    await setRaceLaps(lapCount);
+    setRoomMessage('');
+  } catch (error) {
+    setRoomMessage(friendlyError(error));
+    void pollRoomState(activeRoomCode);
+  } finally {
+    select.disabled = !isLeader || currentRoomStatus !== 'lobby';
+  }
+});
 
 document.addEventListener('visibilitychange', () => {
   if (activeRoomCode) window.APEX_MULTIPLAYER_NET?.sendPaused(document.hidden);

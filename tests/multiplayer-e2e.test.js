@@ -76,6 +76,7 @@ function createSupabaseCoordinator() {
         code,
         leader_id: user.id,
         map_id: args.p_map || 'classic',
+        lap_count: 3,
         status: 'lobby',
         race_seed: null,
         start_at: null,
@@ -170,6 +171,20 @@ function createSupabaseCoordinator() {
         throw new Error('not leader or race running');
       }
       room.map_id = args.p_map;
+      notifyDbChange(room.code);
+      return null;
+    }
+
+    if (fnName === 'set_race_laps') {
+      const me = playersByUser.get(user.id);
+      const room = me ? rooms.get(me.room_code) : null;
+      if (!Number.isInteger(args.p_lap_count) || args.p_lap_count < 1 || args.p_lap_count > 20) {
+        throw new Error('lap count must be between 1 and 20');
+      }
+      if (!room || room.leader_id !== user.id || room.status !== 'lobby') {
+        throw new Error('not leader or race running');
+      }
+      room.lap_count = args.p_lap_count;
       notifyDbChange(room.code);
       return null;
     }
@@ -352,6 +367,7 @@ function createSupabaseCoordinator() {
     playersInRoom,
     setReadyDelay(ms) { readyDelayMs = ms; },
     getRpcErrors() { return rpcErrors; },
+    clearRpcErrors() { rpcErrors = []; },
     closeAll() {
       for (const client of sseClients.values()) {
         try { client.res.end(); } catch (_) {}
@@ -431,6 +447,14 @@ function buildSupabaseShimScript(baseUrl) {
         user: null,
         authListeners: new Set(),
         channels: new Map(),
+        async rpc(fn, args = {}) {
+          const response = await fetch(BASE + '/__supa/rpc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user: this.user, fn, args }),
+          });
+          return response.json();
+        },
         setTestUser(u) {
           this.user = u;
           sessionStorage.setItem('apexTestUser', JSON.stringify(u || null));
@@ -807,6 +831,8 @@ async function runTests() {
       return /^\d{4}$/.test(code) ? code : false;
     }, 10000, 'host room code');
     console.log(`  -> Room created: ${roomCode}`);
+    const defaultLapCount = await host.evalFn("document.getElementById('roomLapCount').value");
+    assert.strictEqual(defaultLapCount, '3', 'online rooms default to 3 laps');
 
     // Guest joins room
     await guest.evalFn(`
@@ -816,6 +842,17 @@ async function runTests() {
       document.getElementById('joinRoomBtn').click();
     `);
     await waitFor(() => guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim() === ${JSON.stringify(roomCode)}`), 10000, 'guest in roomLobby');
+    await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').disabled"), 5000, 'guest lap setting becomes read-only');
+    assert.strictEqual(await guest.evalFn("document.getElementById('roomLapCount').disabled"), true, 'guests cannot change race laps');
+    const invalidLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 0 })");
+    assert.match(invalidLapResult.error?.message || '', /between 1 and 20/, 'database rejects lap counts below 1');
+    const excessiveLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 21 })");
+    assert.match(excessiveLapResult.error?.message || '', /between 1 and 20/, 'database rejects lap counts above 20');
+    await host.evalFn("document.getElementById('roomLapCount').value = '1'; document.getElementById('roomLapCount').dispatchEvent(new Event('change', { bubbles: true }))");
+    await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').value === '1'"), 5000, 'guest sees host lap selection');
+    const guestLapResult = await guest.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 5 })");
+    assert.match(guestLapResult.error?.message || '', /not leader/, 'database rejects lap changes from guests');
+    coordinator.clearRpcErrors();
 
     // Wait for real WebRTC PeerJS connection between Host and Guest
     await waitFor(async () => {
@@ -850,6 +887,11 @@ async function runTests() {
       const gs = await guest.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
       return hs && gs;
     }, 10000, 'race countdown HUD');
+    assert.strictEqual(await host.evalFn('LAPS'), 1, 'host race uses selected lap count');
+    assert.strictEqual(await guest.evalFn('LAPS'), 1, 'guest race uses selected lap count');
+    const racingLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 3 })");
+    assert.match(racingLapResult.error?.message || '', /race running/, 'database rejects lap changes after a race starts');
+    coordinator.clearRpcErrors();
 
     // Wait for countdown -> live racing and drive both cars until >= 20 snapshots exchanged each way
     await waitFor(() => host.evalFn(`S === 'race'`) && guest.evalFn(`S === 'race'`), 8000, 'race state GO');
@@ -943,11 +985,22 @@ async function runTests() {
     await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, solo.sessionId);
     await solo.navigate(`${baseUrl}/`);
     await waitFor(() => solo.evalFn(`typeof init === 'function'`), 10000, 'solo load');
-    await solo.evalFn(`document.getElementById('goBtn').click()`);
-    await waitFor(() => solo.evalFn(`S === 'count' || S === 'race'`), 5000, 'single-player race start');
-    await solo.evalFn(`quitToHome()`);
-    await solo.evalFn(`document.getElementById('modeSplitBtn').click(); document.getElementById('goBtn').click()`);
-    await waitFor(() => solo.evalFn(`splitRace === true && (S === 'count' || S === 'race') && Boolean(pl2)`), 5000, 'split-screen race start');
+    for (const count of [1, 3, 20]) {
+      await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");
+      await waitFor(() => solo.evalFn("S === 'count' || S === 'race'"), 5000, 'single-player ' + count + '-lap race start');
+      assert.strictEqual(await solo.evalFn('LAPS'), count, 'single-player uses ' + count + ' laps');
+      assert.strictEqual(await solo.evalFn("document.getElementById('lap').textContent"), '1/' + count);
+      await solo.evalFn('quitToHome()');
+    }
+    await solo.evalFn("document.getElementById('modeSplitBtn').click()");
+    for (const count of [1, 3, 20]) {
+      await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");
+      await waitFor(() => solo.evalFn("splitRace === true && (S === 'count' || S === 'race') && Boolean(pl2)"), 5000, 'split-screen ' + count + '-lap race start');
+      assert.strictEqual(await solo.evalFn('LAPS'), count, 'split-screen uses ' + count + ' laps');
+      assert.strictEqual(await solo.evalFn("document.getElementById('lap').textContent"), '1/' + count);
+      assert.strictEqual(await solo.evalFn("document.getElementById('lap2').textContent"), '1/' + count);
+      await solo.evalFn('quitToHome()');
+    }
     assert.strictEqual(solo.errors.length, 0, `solo/split errors: ${solo.errors.join('; ')}`);
 
     console.log('[E2E 4/4] All multiplayer E2E & regression checks PASSED!');
