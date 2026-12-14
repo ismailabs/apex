@@ -11,8 +11,15 @@
   section { margin: 18px 0 }
 </style>
 <h1>APEX PeerJS loopback</h1>
-<p>Standalone diagnostic. It uses PeerJS 1.5.5 and the game’s shared 9-float codec. The loopback sends at 30 Hz for 60 seconds and measures interpolation jitter and visual movement.</p>
+<p>Standalone diagnostic. It uses PeerJS 1.5.5 and the game’s shared 9-float codec. Supports 30 / 60 / 120 Hz Web Worker-paced loopback and measures throughput, bufferedAmount, jitter, and visual movement.</p>
 <section>
+  <label>Rate:
+    <select id="rateSelect">
+      <option value="30">30 Hz</option>
+      <option value="60">60 Hz</option>
+      <option value="120" selected>120 Hz</option>
+    </select>
+  </label>
   <button id="loopback">Run 60-second loopback</button>
   <button id="loopback5s">Run quick 5-second loopback</button>
 </section>
@@ -33,12 +40,23 @@ const peers = [];
 const write = message => { output.textContent += `\n${message}`; };
 const reset = message => { output.textContent = message; };
 
-const loopbackRateHz = 30;
+const getRateHz = () => Number(document.querySelector('#rateSelect')?.value) || 120;
 function encodeSnapshot(packet, seq, sentAt) {
   // x follows a synthetic straight-line path; y carries same-page send time for latency measurement.
-  return APEX_NET_CODEC.encodeInto(packet, seq, seq * 0.25, sentAt, 0, 0, 7.5, 0, 0, seq % 1000);
+  return APEX_NET_CODEC.encodeInto(packet, seq, seq * (7.5 / getRateHz()), sentAt, 0, 0, 7.5, 0, 0, seq % 1000);
 }
 function createPeer() {
+  const proto = window.RTCPeerConnection?.prototype;
+  if (proto && !proto.__apexFastPatched) {
+    const orig = proto.createDataChannel;
+    proto.createDataChannel = function (label, options) {
+      if (label === 'fast' && options && options.ordered === false && options.maxRetransmits === undefined && options.maxPacketLifeTime === undefined) {
+        return orig.call(this, label, { ...options, ordered: false, maxRetransmits: 0 });
+      }
+      return orig.call(this, label, options);
+    };
+    proto.__apexFastPatched = true;
+  }
   const peer = new Peer(undefined, { config: { iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -79,36 +97,44 @@ function observeConnection(conn) {
 }
 
 function runLoopback(loopbackDurationMs) {
-  reset(`Starting two local PeerJS peers for a ${loopbackDurationMs / 1000}-second run…`);
+  const loopbackRateHz = getRateHz();
+  reset(`Starting two local PeerJS peers for a ${loopbackDurationMs / 1000}-second run at ${loopbackRateHz} Hz…`);
   const a = createPeer(), b = createPeer();
-  let received = 0, rejected = 0;
+  let received = 0, rejected = 0, dropped = 0, bytesSent = 0, bytesReceived = 0, maxBuffered = 0;
   const latencies = [];
   const arrivals = [];
-  const ring = APEX_NET_CODEC.createSnapshotBuffer(10);
+  const ring = APEX_NET_CODEC.createSnapshotBuffer(48, { tickMs: 1000 / loopbackRateHz });
   const renderPacket = APEX_NET_CODEC.createPacket();
-  let finished = false, seq = 0, sender = null, visualFrame = null, endTimer = null;
+  let finished = false, seq = 0, senderWorker = null, senderUrl = '', visualFrame = null, endTimer = null;
   let lastVisualX = null, maxVisualJump = 0;
   let connectPoll = null;
   const timeout = setTimeout(() => finish('timeout'), loopbackDurationMs + 30000);
   const measureVisual = () => {
     if (finished) return;
-    if (ring.count && ring.sample(performance.now() - 100, renderPacket)) {
+    const delay = ring.count ? ring.recommendedDelayMs : 40;
+    if (ring.count && ring.sample(performance.now() - delay, renderPacket)) {
       if (lastVisualX !== null) maxVisualJump = Math.max(maxVisualJump, Math.abs(renderPacket[1] - lastVisualX));
       lastVisualX = renderPacket[1];
     }
     visualFrame = requestAnimationFrame(measureVisual);
   };
   visualFrame = requestAnimationFrame(measureVisual);
+  const stopSender = () => {
+    if (senderWorker) { clearInterval(senderWorker); senderWorker = null; }
+  };
   const finish = reason => {
     if (finished) return;
-    finished = true; clearTimeout(timeout); clearInterval(sender); clearInterval(connectPoll);
+    finished = true; clearTimeout(timeout); stopSender(); clearInterval(connectPoll);
     clearTimeout(endTimer); cancelAnimationFrame(visualFrame);
     latencies.sort((x, y) => x - y);
     const percentile = p => latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil(p * latencies.length) - 1)].toFixed(2) : '—';
     const jitterValues = arrivals.slice(1).map((time, index) => time - arrivals[index]);
     const mean = jitterValues.length ? jitterValues.reduce((sum, value) => sum + value, 0) / jitterValues.length : 0;
     const jitter = jitterValues.length ? Math.sqrt(jitterValues.reduce((sum, value) => sum + (value - mean) ** 2, 0) / jitterValues.length) : 0;
-    write(`RESULT (${reason}): sent=${seq}; received=${received}; rejected=${rejected}; median latency=${percentile(.5)} ms; p95 latency=${percentile(.95)} ms; interarrival jitter σ=${jitter.toFixed(2)} ms; max visual jump=${maxVisualJump.toFixed(3)} m; duration=${loopbackDurationMs / 1000}s at ${loopbackRateHz} Hz`);
+    const secs = loopbackDurationMs / 1000;
+    const txHz = (seq / secs).toFixed(1), rxHz = (received / secs).toFixed(1);
+    const txKBps = (bytesSent / 1024 / secs).toFixed(2), rxKBps = (bytesReceived / 1024 / secs).toFixed(2);
+    write(`RESULT (${reason}): sent=${seq} (${txHz} Hz); received=${received} (${rxHz} Hz); dropped=${dropped}; rejected=${rejected}; txKBps=${txKBps}; rxKBps=${rxKBps}; maxBuffered=${maxBuffered}B; median latency=${percentile(.5)} ms; p95 latency=${percentile(.95)} ms; interarrival jitter σ=${jitter.toFixed(2)} ms; max visual jump=${maxVisualJump.toFixed(3)} m; duration=${secs}s at ${loopbackRateHz} Hz`);
     for (const peer of [a, b]) peer.destroy();
   };
   b.on('connection', conn => {
@@ -116,27 +142,43 @@ function runLoopback(loopbackDurationMs) {
       const packet = APEX_NET_CODEC.toSnapshot(data);
       const arrivedAt = performance.now();
       if (!packet || !ring.push(packet, arrivedAt)) { rejected++; return; }
-      received++; arrivals.push(arrivedAt); latencies.push(arrivedAt - packet[2]);
+      received++; bytesReceived += packet.byteLength; arrivals.push(arrivedAt); latencies.push(arrivedAt - packet[2]);
     };
   });
   connectPoll = setInterval(() => {
-    if (a.open && b.open && !sender) {
+    if (a.open && b.open && !senderWorker) {
       clearInterval(connectPoll);
       write(`[loopback] peers ready ${a.id} → ${b.id}`);
       const conn = a.connect(b.id, { label: 'fast', reliable: false, serialization: 'raw' });
       observeConnection(conn);
       conn.on('open', () => {
+        const dc = conn.dataChannel;
+        write(`[dc] ordered=${dc?.ordered}; maxRetransmits=${dc?.maxRetransmits}; maxPacketLifeTime=${dc?.maxPacketLifeTime}`);
         const startAt = performance.now();
+        let nextAt = startAt;
         const packet = APEX_NET_CODEC.createPacket();
-        sender = setInterval(() => {
-          if (performance.now() - startAt >= loopbackDurationMs) {
-            clearInterval(sender);
+        const iv = 1000 / loopbackRateHz;
+        senderWorker = setInterval(() => {
+          const now = performance.now();
+          if (now - startAt >= loopbackDurationMs) {
+            stopSender();
             endTimer = setTimeout(() => finish(`${loopbackDurationMs / 1000}-second window complete`), 1500);
             return;
           }
-          const next = encodeSnapshot(packet, seq++, performance.now());
-          conn.send(next.buffer.slice(0));
-        }, 1000 / loopbackRateHz);
+          let sentThisTick = 0;
+          while (now >= nextAt && sentThisTick < 2) {
+            nextAt += iv;
+            if (nextAt < now - iv * 3) nextAt = now;
+            sentThisTick++;
+            const buf = dc?.bufferedAmount || 0;
+            if (buf > maxBuffered) maxBuffered = buf;
+            if (buf > 4096) { dropped++; continue; }
+            const next = encodeSnapshot(packet, seq++, now);
+            const copy = next.buffer.slice(0);
+            conn.send(copy);
+            bytesSent += copy.byteLength;
+          }
+        }, 1);
       });
     }
   }, 100);

@@ -44,7 +44,8 @@ assert.strictEqual(codec.toSnapshot([1, 2, 3]), null, 'unsupported input types a
 // 2. Single PeerJS fast channel only (no ctrl DataConnection)
 assert(!lobby.includes("label: 'ctrl'"), 'PeerJS uses only one fast DataConnection per peer');
 assert(lobby.includes("label: 'fast', reliable: false, serialization: 'raw'"), 'PeerJS fast channel is unreliable raw');
-assert(net.includes('connection.send(buffer.slice(0))'), 'send path copies reused snapshot buffer');
+assert(net.includes('copySnapshotToPool(buffer)') && net.includes('connection.send(packetBuffer)'), 'send path copies reused snapshot buffer via zero-alloc pool');
+assert(net.includes('rateController.bufferDropBytes'), 'send path checks tight bufferedAmount drop threshold');
 
 // 3. Production snapshot receiver + reconnect reset() behavior
 const receiverStart = html.indexOf('function receiveOnlineSnapshot(');
@@ -119,6 +120,75 @@ burstRing.push(sample(0, 100, 0), 1000.0);
 burstRing.push(sample(1, 102.5, 0), 1000.1);
 assert.strictEqual(burstRing.sample(1150, rendered), true);
 assert(rendered[1] >= 102.5 && rendered[1] <= 115, `burst extrapolation must stay bounded (got ${rendered[1]})`);
+
+// 4b. 120 Hz 48-slot jitter-smoothed buffer & adaptive rate transitions (120 -> 60 -> 30 Hz)
+const defaultRing = codec.createSnapshotBuffer();
+assert.strictEqual(defaultRing.capacity, 48, 'default snapshot buffer holds 48 samples (400ms at 120 Hz)');
+const tickMs = 1000 / 120;
+const ring120 = codec.createSnapshotBuffer(48, { tickMs });
+const jitterOffsets = [0, 5.5, -1.0, 7.2, 0.5, 4.8, -0.5, 6.0, 1.2, 3.3, 0.0, 2.0];
+for (let seq = 1; seq <= 12; seq++) {
+  const arrival = 1000 + seq * tickMs + jitterOffsets[seq - 1];
+  assert.strictEqual(ring120.push(sample(seq, seq * 0.5, 0), arrival), true);
+}
+assert(ring120.recommendedDelayMs >= 32 && ring120.recommendedDelayMs <= 130, 'recommended playout delay stays in [32, 130]ms');
+assert.strictEqual(ring120.effectiveHz, 120, 'effectiveHz estimates 120 Hz from tick deltas');
+// Verify timeline spacing between samples 5 and 6 is smooth (~8.33ms) despite arrival jitter
+const span56 = ring120.times[5] - ring120.times[4];
+assert(Math.abs(span56 - tickMs) < 1.5, `jitter-smoothed timeline preserves ~8.33ms spacing (got ${span56})`);
+// Step down to 60 Hz (+2 ticks) and 30 Hz (+4 ticks) cleanly on same stream
+ring120.push(sample(14, 7.0, 0), 1000 + 14 * tickMs);
+ring120.push(sample(16, 8.0, 0), 1000 + 16 * tickMs);
+assert(ring120.sample(ring120.times[11] + tickMs, rendered), 'samples across 120->60Hz transition');
+assert(Math.abs(rendered[1] - 6.5) < 0.05, `interpolates smoothly across 120->60Hz transition (got ${rendered[1]})`);
+assert(ring120.sample(ring120.times[12] + tickMs, rendered), 'samples 60Hz midpoint');
+assert(Math.abs(rendered[1] - 7.5) < 0.05, `interpolates smoothly at 60Hz midpoint (got ${rendered[1]})`);
+
+// Loss ratio stays near 0% under jittery ~60Hz cadence (1,3,1,3) and accurately detects ~10% real loss at 120Hz
+const jitterNoLoss = codec.createSnapshotBuffer(48, { tickMs });
+let jSeq = 1;
+for (let i = 0; i < 60; i++) {
+  jSeq += (i % 2 === 0 ? 1 : 3);
+  jitterNoLoss.push(sample(jSeq, jSeq, 0), 1000 + jSeq * tickMs);
+}
+assert(jitterNoLoss.getStats().lossRatio < 0.02, `jittery cadence with 0% loss should not report phantom loss (got ${jitterNoLoss.getStats().lossRatio})`);
+const realLoss = codec.createSnapshotBuffer(48, { tickMs });
+for (let seq = 1; seq <= 100; seq++) {
+  if (seq % 10 === 0) continue; // 10% packet loss
+  realLoss.push(sample(seq, seq, 0), 1000 + seq * tickMs);
+}
+const realLossRatio = realLoss.getStats().lossRatio;
+assert(realLossRatio >= 0.08 && realLossRatio <= 0.13, `10% dropped packets should report ~10% loss (got ${realLossRatio})`);
+
+// 4c. Adaptive Rate Controller state machine (step-down, hysteresis cooldown, recovery, CPU cap)
+const rc = codec.createAdaptiveRateController({ bufferDropBytes: 4096, bufferWarnBytes: 1536, baseCooldownMs: 4000 });
+assert.strictEqual(rc.getEffectiveHz('p1'), 120, 'peers start at 120 Hz');
+assert.strictEqual(rc.shouldSend('p1', 1), true);
+assert.strictEqual(rc.shouldSend('p1', 2), true);
+// Repeated drops trigger step-down to 60 Hz
+rc.recordDrop('p1', 1000, 5000);
+rc.recordDrop('p1', 1100, 5000);
+assert.strictEqual(rc.recordDrop('p1', 1200, 5000), true, '3 drops trigger 120->60 step-down');
+assert.strictEqual(rc.getEffectiveHz('p1'), 60);
+assert.strictEqual(rc.shouldSend('p1', 1), false, '60 Hz skips odd ticks');
+assert.strictEqual(rc.shouldSend('p1', 2), true, '60 Hz sends even ticks');
+// High RTT steps 60 -> 30 Hz
+assert.strictEqual(rc.updatePeerMetrics('p1', { bufferedAmount: 0, rttMs: 320, isRelay: false }, 2000), true, 'high RTT triggers 60->30 step-down');
+assert.strictEqual(rc.getEffectiveHz('p1'), 30);
+assert.strictEqual(rc.shouldSend('p1', 2), false);
+assert.strictEqual(rc.shouldSend('p1', 4), true, '30 Hz sends every 4th tick');
+// Does not oscillate immediately when RTT improves
+assert.strictEqual(rc.updatePeerMetrics('p1', { bufferedAmount: 0, rttMs: 40, isRelay: false }, 3000), false, 'respects cooldown before stepping up');
+// Recovers 30 -> 60 after sustained healthy cooldown, then 60 -> 120
+assert.strictEqual(rc.updatePeerMetrics('p1', { bufferedAmount: 0, rttMs: 40, isRelay: false }, 7000), true, 'recovers 30->60 after healthy cooldown');
+assert.strictEqual(rc.getEffectiveHz('p1'), 60);
+assert.strictEqual(rc.updatePeerMetrics('p1', { bufferedAmount: 0, rttMs: 40, isRelay: false }, 12000), true, 'recovers 60->120 after second healthy cooldown');
+assert.strictEqual(rc.getEffectiveHz('p1'), 120);
+// Global CPU cap overrides without mutating peer target
+rc.setGlobalMaxHz(60);
+assert.strictEqual(rc.getEffectiveHz('p1'), 60);
+rc.setGlobalMaxHz(120);
+assert.strictEqual(rc.getEffectiveHz('p1'), 120);
 
 // 5. Physical online car-to-car collisions behavior
 const vel = codec.computeRemoteVelocity(20, 0);

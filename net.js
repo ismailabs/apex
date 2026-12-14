@@ -259,27 +259,70 @@ export function broadcastRoomControl(payload, code = activeCode) {
   }).catch(() => {});
 }
 
-const fastSend = (userId, buffer) => {
-  const connection = window.APEX_MULTIPLAYER_NET?.links?.get(userId)?.fast;
-  if (!connection?.open || !connection.dataChannel || connection.dataChannel.bufferedAmount > 64 * 1024) return;
+const snapshotBytes = (window.APEX_NET_CODEC?.SNAPSHOT_SIZE || 9) * Float32Array.BYTES_PER_ELEMENT;
+const sendPool = Array.from({ length: 8 }, () => new Uint8Array(snapshotBytes));
+let sendPoolIdx = 0;
+let fallbackSendTick = 0;
+const rateController = window.APEX_NET_CODEC?.createAdaptiveRateController
+  ? window.APEX_NET_CODEC.createAdaptiveRateController({ bufferDropBytes: 4096, bufferWarnBytes: 1536 })
+  : null;
+
+function copySnapshotToPool(buffer) {
+  const dst = sendPool[sendPoolIdx];
+  sendPoolIdx = (sendPoolIdx + 1) & 7;
+  const src = buffer instanceof Uint8Array
+    ? new Uint8Array(buffer.buffer, buffer.byteOffset, Math.min(snapshotBytes, buffer.byteLength))
+    : new Uint8Array(buffer, 0, Math.min(snapshotBytes, buffer.byteLength));
+  dst.set(src);
+  return dst.buffer;
+}
+
+const fastSend = (userId, packetBuffer, now) => {
+  const entry = window.APEX_MULTIPLAYER_NET?.links?.get(userId);
+  const connection = entry?.fast;
+  const dc = connection?.dataChannel;
+  if (!connection?.open || !dc || dc.readyState !== 'open') return;
+  const buffered = dc.bufferedAmount || 0;
+  const dropLimit = rateController ? rateController.bufferDropBytes : 4096;
+  const debug = window.APEX_MULTIPLAYER_DEBUG;
+  if (buffered > dropLimit) {
+    rateController?.recordDrop(userId, now, buffered);
+    if (debug) {
+      debug.packetsDropped = (debug.packetsDropped || 0) + 1;
+      const remote = debug.remotes[userId];
+      if (remote) {
+        remote.dropped = (remote.dropped || 0) + 1;
+        remote.bufferedAmount = buffered;
+        remote.targetHz = rateController?.getEffectiveHz(userId) || 120;
+      }
+    }
+    return;
+  }
   try {
-    connection.send(buffer.slice(0));
-    const debug = window.APEX_MULTIPLAYER_DEBUG;
+    connection.send(packetBuffer);
     if (debug) {
       debug.packetsSent++;
+      debug.bytesSent = (debug.bytesSent || 0) + packetBuffer.byteLength;
       const remote = debug.remotes[userId] || (debug.remotes[userId] = {
-        sent: 0, received: 0, rejected: 0, lastSnapshotAt: 0,
-        txPerSecond: 0, rxPerSecond: 0, rejectPerSecond: 0,
+        sent: 0, received: 0, rejected: 0, dropped: 0, bytesSent: 0, bytesReceived: 0, lastSnapshotAt: 0,
+        txPerSecond: 0, rxPerSecond: 0, rejectPerSecond: 0, txKBps: 0, rxKBps: 0,
         connOpen: Boolean(connection.open), ice: '—', candidate: '—',
+        targetHz: rateController?.getEffectiveHz(userId) || 120, bufferedAmount: buffered,
       });
       remote.sent++;
+      remote.bytesSent = (remote.bytesSent || 0) + packetBuffer.byteLength;
+      remote.bufferedAmount = buffered;
+      remote.targetHz = rateController?.getEffectiveHz(userId) || 120;
       remote.connOpen = Boolean(connection.open);
     }
-  } catch (_) {}
+  } catch (_) {
+    rateController?.recordDrop(userId, now, buffered);
+  }
 };
 
 window.APEX_MULTIPLAYER_NET = {
   links: new Map(),
+  rateController,
   endRace,
   setRaceLaps,
   returnToLobby,
@@ -287,7 +330,37 @@ window.APEX_MULTIPLAYER_NET = {
   reportPlayerDisconnected,
   finalizeDnf,
   broadcastControl: broadcastRoomControl,
-  sendSnapshot(buffer) { for (const id of this.links.keys()) fastSend(id, buffer); },
+  setRateMode(mode) {
+    rateController?.setMode(mode);
+  },
+  setGlobalMaxHz(hz) {
+    rateController?.setGlobalMaxHz(hz);
+    if (window.APEX_MULTIPLAYER_DEBUG) window.APEX_MULTIPLAYER_DEBUG.globalMaxHz = rateController?.getGlobalMaxHz() || 120;
+  },
+  updatePeerNetworkStats(userId, metrics, now = performance.now()) {
+    rateController?.updatePeerMetrics(userId, metrics, now);
+    const remote = window.APEX_MULTIPLAYER_DEBUG?.remotes?.[userId];
+    if (remote && rateController) {
+      remote.targetHz = rateController.getEffectiveHz(userId);
+      if (Number.isFinite(metrics?.bufferedAmount)) remote.bufferedAmount = metrics.bufferedAmount;
+    }
+  },
+  removePeerRateState(userId) {
+    rateController?.removePeer(userId);
+  },
+  sendSnapshot(buffer, tickIndex = null, prevTickIndex = null) {
+    const links = this.links;
+    if (!links.size) return;
+    const tick = Number.isFinite(tickIndex) ? tickIndex : fallbackSendTick++;
+    const prev = Number.isFinite(prevTickIndex) ? prevTickIndex : (tick - 1);
+    const now = performance.now();
+    let pooled = null;
+    for (const id of links.keys()) {
+      if (rateController && !rateController.shouldSend(id, tick, prev)) continue;
+      if (!pooled) pooled = copySnapshotToPool(buffer);
+      fastSend(id, pooled, now);
+    }
+  },
   sendPaused(paused) {
     broadcastRoomControl({ t: 'paused', paused: !!paused });
   },

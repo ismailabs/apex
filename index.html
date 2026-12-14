@@ -537,7 +537,7 @@ const $=id=>document.getElementById(id);
 const multiplayerDebugEnabled=new URLSearchParams(location.search).get('debug')==='1';
 let multiplayerDebug=null,debugOverlay=null,debugWindowStart=0,debugFrameCount=0,debugSentStart=0,debugReceivedStart=0;
 if(multiplayerDebugEnabled){
- multiplayerDebug=window.APEX_MULTIPLAYER_DEBUG={realtime:'waiting',peerOpen:false,peerId:'—',peersOpen:0,peersTotal:0,packetsSent:0,packetsReceived:0,sentPerSecond:0,receivedPerSecond:0,fps:0,remotes:Object.create(null)};
+ multiplayerDebug=window.APEX_MULTIPLAYER_DEBUG={realtime:'waiting',peerOpen:false,peerId:'—',peersOpen:0,peersTotal:0,packetsSent:0,packetsReceived:0,packetsDropped:0,bytesSent:0,bytesReceived:0,sentPerSecond:0,receivedPerSecond:0,txKBps:0,rxKBps:0,globalMaxHz:120,cpuStepMs:0,fps:0,remotes:Object.create(null)};
  debugOverlay=document.createElement('div');debugOverlay.id='apexNetDebug';
  debugOverlay.style.cssText='position:fixed;z-index:1000;top:8px;left:8px;max-width:calc(100vw - 16px);padding:6px 9px;background:rgba(0,0,0,.82);color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre-wrap';
  document.body.appendChild(debugOverlay);
@@ -1743,6 +1743,7 @@ function splitKeyboardInput(K,playerIdx){
 }
 /*SPLIT-SCREEN-LOGIC-END*/
 let onlineRaceMode=false,onlineLocalSlot=0,onlineLeader=false,onlineNames=[],onlineRemoteCars=[],netAccumulator=0,netSeq=0,onlineStartAtPerf=0,onlineCountdownDuration=5,onlineInputPaused=false,onlineSpectating=false,onlineSpectateUserId='',onlineFinishDeadlinePerf=0,onlineFinalized=false,onlineRaceEpoch=0,onlineClockOffsetMs=0,lastSpectateStandingsAt=0;
+let onlineTickerWorker=null,onlineTickerTimer=null,onlineTickerUrl='',onlineTickerActive=false,onlineTickerGen=0,onlineTickLastAt=0,onlineTickAcc=0,onlineCpuStepMs=0,onlineCpuWindowAt=0,onlineCpuMaxHz=120,onlineCpuLastSwitchAt=0,onlineCpuSlowCount=0;
 const onlinePausedUsers=new Map(),netPacket=APEX_NET_CODEC.createPacket();
 const K={},fmt=t=>{if(!isFinite(t))return'--';const ms=Math.round(t*1000);return Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0')},ord=['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th','11th','12th','13th','14th','15th','16th'];
 const AI_SPEC=[ // 15 AI drivers, fastest first. pw/skill/apex/lane/wob/ph = racing character; agg/brk/err = personality (1 = neutral).
@@ -1874,23 +1875,110 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
   const model=CARS[idx].build();model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
   const marker=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xff3b30}));marker.position.y=3.1;marker.visible=false;model.group.add(marker);
   const name=entry.display_name||'Racer';onlineNames[slot].idx=gridIdx(slot);
-  onlineRemoteCars.push({id:entry.user_id,name,color:CARS[idx].liv.m,model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(10),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
+  onlineRemoteCars.push({id:entry.user_id,name,color:CARS[idx].liv.m,model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
  }
+ startOnlineTicker();
  if(local?.dnf){pl.done=true;pl.dnf=true;enterOnlineSpectate()}
  else if(local?.finish_time_ms!=null){pl.done=true;pl.finishT=local.finish_time_ms/1000;enterOnlineSpectate()}
  $('backToLobbyBtn').hidden=false;$('endLeaveBtn').hidden=false;return true;
 }
-function updateOnlineRemoteCars(now,dt=0){
+function stopOnlineTicker(){
+ onlineTickerGen++;onlineTickerActive=false;
+ if(onlineTickerWorker){try{onlineTickerWorker.postMessage('stop');onlineTickerWorker.terminate()}catch(_){}onlineTickerWorker=null}
+ if(onlineTickerUrl){try{URL.revokeObjectURL(onlineTickerUrl)}catch(_){}onlineTickerUrl=''}
+ if(onlineTickerTimer!==null){clearInterval(onlineTickerTimer);clearTimeout(onlineTickerTimer);onlineTickerTimer=null}
+}
+function runOnlineTick(){
+ if(!onlineRaceMode||!onlineTickerActive)return;
+ const now=performance.now();
+ if(document.hidden||paused){onlineTickLastAt=now;onlineTickAcc=0;return}
+ const dt=Math.min(.08,Math.max(0,(now-onlineTickLastAt)/1000));
+ onlineTickLastAt=now;onlineTickAcc+=dt;
+ if(onlineTickAcc<STEP)return;
+ const t0=performance.now();
+ const prevSentSeq=netSeq;
+ let steps=0,shouldTransmit=false;
+ while(onlineTickAcc>=STEP&&steps<8){
+  onlineTickAcc-=STEP;steps++;
+  if(S==='race'&&!pl.done&&onlineRemoteCars.length)syncOnlineRemoteCollisionState(performance.now());
+  step(STEP);
+  if(S==='race'&&!pl.done){netSeq++;shouldTransmit=true}
+ }
+ if(onlineTickAcc>=STEP)onlineTickAcc%=STEP;
+ if(shouldTransmit){
+  APEX_NET_CODEC.encodeInto(netPacket,netSeq,pl.x,carY(pl),pl.z,pl.a,pl.spd,pl.st,pl.laps,pl.idx);
+  window.APEX_MULTIPLAYER_NET?.sendSnapshot(netPacket.buffer,netSeq,prevSentSeq);
+ }
+ const cpuMs=(performance.now()-t0)/Math.max(1,steps);
+ onlineCpuStepMs=onlineCpuStepMs?onlineCpuStepMs+(cpuMs-onlineCpuStepMs)*.1:Math.min(2.5,cpuMs);
+ if(now-onlineCpuWindowAt>=500){
+  onlineCpuWindowAt=now;
+  if(S==='race'&&raceT>1){
+   let nextCap=onlineCpuMaxHz;
+   if(onlineCpuStepMs>4.5){
+    onlineCpuSlowCount++;
+    if(onlineCpuSlowCount>=2)nextCap=onlineCpuStepMs>6.5?30:60;
+   }else{
+    onlineCpuSlowCount=0;
+    if(onlineCpuStepMs<3.0&&now-onlineCpuLastSwitchAt>=4000)nextCap=120;
+   }
+   if(nextCap!==onlineCpuMaxHz){
+    onlineCpuMaxHz=nextCap;onlineCpuLastSwitchAt=now;onlineCpuSlowCount=0;
+    window.APEX_MULTIPLAYER_NET?.setGlobalMaxHz?.(nextCap);
+   }
+  }
+  if(multiplayerDebug)multiplayerDebug.cpuStepMs=Number(onlineCpuStepMs.toFixed(2));
+ }
+}
+function startOnlineTicker(){
+ stopOnlineTicker();
+ const gen=onlineTickerGen;
+ onlineTickerActive=true;onlineTickLastAt=performance.now();onlineTickAcc=0;
+ onlineCpuStepMs=0;onlineCpuWindowAt=onlineTickLastAt;onlineCpuMaxHz=120;onlineCpuLastSwitchAt=onlineTickLastAt;onlineCpuSlowCount=0;
+ window.APEX_MULTIPLAYER_NET?.setGlobalMaxHz?.(120);
+ onlineTickerTimer=setInterval(()=>{
+  if(gen!==onlineTickerGen||!onlineTickerActive){clearInterval(onlineTickerTimer);return}
+  runOnlineTick();
+ },1);
+}
+function syncOnlineRemoteCollisionState(now){
  for(let ri=0;ri<onlineRemoteCars.length;ri++){const r=onlineRemoteCars[ri];
-  const stale=!r.paused&&!r.done&&!r.dnf&&S==='race'&&(r.lastPacket?now-r.lastPacket>3000:raceT>3);
-  if(stale!==r.disconnected){r.disconnected=stale;r.marker.visible=stale}
-  if(!r.snapshots.count||!r.snapshots.sample(now-100,r.renderData))continue;
+  if(!r.snapshots.count||!r.snapshots.sample(now-r.playoutDelayMs,r.renderData))continue;
   r.hasSnapshot=true;
   r.x=r.renderData[1];r.z=r.renderData[3];r.a=r.renderData[4];r.spd=r.renderData[5];r.st=r.renderData[6];
   const vel=APEX_NET_CODEC.computeRemoteVelocity(r.spd,r.a);r.vx=vel.vx;r.vz=vel.vz;
-  r.position.set(r.x,r.renderData[2],r.z);r.quaternion.setFromAxisAngle(r.axis,-r.a);r.model.group.position.copy(r.position);r.model.group.quaternion.copy(r.quaternion);
+ }
+}
+function updateOnlineRemoteCars(now,dt=0){
+ const maxDelaySlew=Math.max(.5,dt*15);
+ for(let ri=0;ri<onlineRemoteCars.length;ri++){const r=onlineRemoteCars[ri];
+  const stale=!r.paused&&!r.done&&!r.dnf&&S==='race'&&(r.lastPacket?now-r.lastPacket>3000:raceT>3);
+  if(stale!==r.disconnected){r.disconnected=stale;r.marker.visible=stale}
+  if(r.snapshots.count){
+   const targetDelay=r.snapshots.recommendedDelayMs;
+   const diff=targetDelay-r.playoutDelayMs;
+   r.playoutDelayMs+=Math.abs(diff)<=maxDelaySlew?diff:Math.sign(diff)*maxDelaySlew;
+  }
+  if(!r.snapshots.count||!r.snapshots.sample(now-r.playoutDelayMs,r.renderData))continue;
+  const wasInit=r.hasSnapshot;
+  r.hasSnapshot=true;
+  r.x=r.renderData[1];r.z=r.renderData[3];r.a=r.renderData[4];r.spd=r.renderData[5];r.st=r.renderData[6];
+  const vel=APEX_NET_CODEC.computeRemoteVelocity(r.spd,r.a);r.vx=vel.vx;r.vz=vel.vz;
+  const ty=r.renderData[2];
+  if(!wasInit||dt<=0||Math.hypot(r.x-r.visX,r.z-r.visZ)>4){
+   r.visX=r.x;r.visY=ty;r.visZ=r.z;r.visA=r.a;
+  }else{
+   const k=damp(45,dt);
+   r.visX+=(r.x-r.visX)*k;r.visY+=(ty-r.visY)*k;r.visZ+=(r.z-r.visZ)*k;
+   r.visA+=dA(r.a,r.visA)*k;
+  }
+  r.position.set(r.visX,r.visY,r.visZ);r.quaternion.setFromAxisAngle(r.axis,-r.visA);r.model.group.position.copy(r.position);r.model.group.quaternion.copy(r.quaternion);
   if(dt>0&&r.model.wheels){for(const w of r.model.wheels)w.rotation.z-=r.spd/w.userData.r*dt}
   if(r.model.pivots){const stA=-r.st*(.42-Math.min(r.spd,70)*.0032);for(const p of r.model.pivots)p.rotation.y=stA}
+  if(multiplayerDebug){
+   const dr=multiplayerDebug.remotes[r.id];
+   if(dr){dr.jitterMs=Number(r.snapshots.jitterMs.toFixed(1));dr.playoutDelayMs=Math.round(r.playoutDelayMs)}
+  }
  }
 }
 function collideOnlineCars(){
@@ -2023,7 +2111,7 @@ function receiveOnlineSnapshot(userId,data){
 function resetRemoteSnapshots(userId){
  const r=onlineRemoteCars.find(entry=>entry.id===userId);
  if(!r)return;
- r.snapshots.reset();r.lastPacket=performance.now();r.disconnected=false;r.marker.visible=false;
+ r.snapshots.reset();r.lastPacket=performance.now();r.disconnected=false;r.marker.visible=false;r.hasSnapshot=false;if(Number.isFinite(r.playoutDelayMs))r.playoutDelayMs=40;
 }
 function setOnlineRemotePaused(userId,paused){onlinePausedUsers.set(userId,!!paused);const remote=onlineRemoteCars.find(entry=>entry.id===userId);if(remote){remote.paused=!!paused;if(paused){remote.disconnected=false;remote.marker.visible=false}}}
 function setOnlineConnectionWarning(message){if(S==='count'||S==='race')$('msg').textContent=message||''}
@@ -2035,6 +2123,7 @@ function receiveOnlineFinish(userId,time,finishDeadlineMs=null,serverNowMs=null)
  if(S==='end')renderResults();
 }
 function endOnlineRace(){
+ stopOnlineTicker();
  onlineRaceMode=false;onlineLeader=false;onlineStartAtPerf=0;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinishDeadlinePerf=0;onlineFinalized=false;onlineRaceEpoch=0;onlineClockOffsetMs=0;onlinePausedUsers.clear();for(const r of onlineRemoteCars){r.model.group.traverse(o=>{if(o.geometry)o.geometry.dispose()});scene.remove(r.model.group)}onlineRemoteCars=[];
  for(const m of models)m.group.visible=true;
  $('spectateBar').hidden=true;$('spectateStandingsPanel').hidden=true;
@@ -2762,7 +2851,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyM')setMute(!muted)});
 addEventListener('keyup',e=>{K[e.code]=0;if(driving()&&e.code==='Space')e.preventDefault()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;clearTouch();GYRO.resetMotion();GAMEPAD.resetState()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();GYRO.resetMotion();GAMEPAD.resetState()}if(!AC)return;document.hidden?AC.suspend():AC.resume()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();GYRO.resetMotion();GAMEPAD.resetState()}else{onlineTickLastAt=performance.now();onlineTickAcc=0}if(!AC)return;document.hidden?AC.suspend():AC.resume()});
 function pick(i){
  selected=i;
  document.querySelectorAll('#carList button').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',k===i)});
@@ -3369,7 +3458,7 @@ function render(dt){
   drawMirrors(dt);
  }
  drawMap()}
-let last=0,acc=0;const STEP=1/120;
+let last=0,acc=0,debugBytesSentStart=0,debugBytesReceivedStart=0;const STEP=1/120;
 function updateMultiplayerDebug(now){
  if(debugWindowStart===0){debugWindowStart=now;return}
  debugFrameCount++;
@@ -3378,10 +3467,13 @@ function updateMultiplayerDebug(now){
  multiplayerDebug.fps=Math.round(debugFrameCount*1000/elapsed);
  multiplayerDebug.sentPerSecond=Math.round((multiplayerDebug.packetsSent-debugSentStart)*1000/elapsed);
  multiplayerDebug.receivedPerSecond=Math.round((multiplayerDebug.packetsReceived-debugReceivedStart)*1000/elapsed);
+ multiplayerDebug.txKBps=Number((((multiplayerDebug.bytesSent||0)-debugBytesSentStart)/1024*1000/elapsed).toFixed(2));
+ multiplayerDebug.rxKBps=Number((((multiplayerDebug.bytesReceived||0)-debugBytesReceivedStart)/1024*1000/elapsed).toFixed(2));
  debugSentStart=multiplayerDebug.packetsSent;debugReceivedStart=multiplayerDebug.packetsReceived;
+ debugBytesSentStart=multiplayerDebug.bytesSent||0;debugBytesReceivedStart=multiplayerDebug.bytesReceived||0;
  debugWindowStart=now;debugFrameCount=0;
- const lines=[`Peer: ${multiplayerDebug.peerOpen?'Y':'N'} ${multiplayerDebug.peerId} (${multiplayerDebug.iceProvider||'stun'}) · Realtime: ${multiplayerDebug.realtime} · Peers open: ${multiplayerDebug.peersOpen}/${multiplayerDebug.peersTotal} · FPS: ${multiplayerDebug.fps}${Number.isFinite(multiplayerDebug.clockOffsetMs)?` · clock offset ${multiplayerDebug.clockOffsetMs} ms (RTT ${multiplayerDebug.clockRttMs} ms)`:''}`];
- for(const id of Object.keys(multiplayerDebug.remotes)){const r=multiplayerDebug.remotes[id],age=r.lastSnapshotAt?Math.round(now-r.lastSnapshotAt):'—';lines.push(`${id}: ${r.path||'p2p'} · state ${r.connectionState|| (r.connOpen?'open':'waiting')} · conn ${r.connOpen?'Y':'N'} · RTC ${r.rtc||'—'} · ICE ${r.ice||'—'} · candidate ${r.candidate||'—'}${Number.isFinite(r.rttMs)?` · rtt ${r.rttMs} ms`:''} · tx/rx/rej ${r.txPerSecond}/${r.rxPerSecond}/${r.rejectPerSecond}/s · age ${age} ms${r.paused?' · paused':''}${r.lastReject?` · reject: ${r.lastReject}`:''}${r.warning?` · ${r.warning}`:''}`)}
+ const lines=[`Peer: ${multiplayerDebug.peerOpen?'Y':'N'} ${multiplayerDebug.peerId} (${multiplayerDebug.iceProvider||'stun'}) · Realtime: ${multiplayerDebug.realtime} · Peers open: ${multiplayerDebug.peersOpen}/${multiplayerDebug.peersTotal} · FPS: ${multiplayerDebug.fps} · Cap: ${multiplayerDebug.globalMaxHz||120}Hz · CPU: ${multiplayerDebug.cpuStepMs||0}ms · BW: ${multiplayerDebug.txKBps}/${multiplayerDebug.rxKBps} KB/s${Number.isFinite(multiplayerDebug.clockOffsetMs)?` · clock offset ${multiplayerDebug.clockOffsetMs} ms (RTT ${multiplayerDebug.clockRttMs} ms)`:''}`];
+ for(const id of Object.keys(multiplayerDebug.remotes)){const r=multiplayerDebug.remotes[id],age=r.lastSnapshotAt?Math.round(now-r.lastSnapshotAt):'—';lines.push(`${id}: ${r.path||'p2p'} · state ${r.connectionState|| (r.connOpen?'open':'waiting')} · conn ${r.connOpen?'Y':'N'} · RTC ${r.rtc||'—'} · ICE ${r.ice||'—'} · candidate ${r.candidate||'—'}${Number.isFinite(r.rttMs)?` · rtt ${r.rttMs} ms`:''} · ${r.targetHz||120}Hz · tx/rx/drop/rej ${r.txPerSecond}/${r.rxPerSecond}/${r.dropped||0}/${r.rejectPerSecond}/s · buf ${r.bufferedAmount||0}B · jit ${r.jitterMs||0}ms · dly ${r.playoutDelayMs||0}ms · age ${age} ms${r.paused?' · paused':''}${r.lastReject?` · reject: ${r.lastReject}`:''}${r.warning?` · ${r.warning}`:''}`)}
  debugOverlay.textContent=lines.join('\n');
 }
 function frame(t){
@@ -3389,9 +3481,16 @@ function frame(t){
  if(multiplayerDebug)updateMultiplayerDebug(t);
  GAMEPAD.poll(dt);
  if(!paused){
-  acc+=dt;while(acc>=STEP){step(STEP);acc-=STEP}
-  if(onlineRaceMode&&S==='race'&&!pl.done){netAccumulator+=dt;while(netAccumulator>=1/30){netAccumulator-=1/30;APEX_NET_CODEC.encodeInto(netPacket,netSeq++,pl.x,carY(pl),pl.z,pl.a,pl.spd,pl.st,pl.laps,pl.idx);window.APEX_MULTIPLAYER_NET?.sendSnapshot(netPacket.buffer)}}
-  if(onlineRaceMode){updateOnlineRemoteCars(performance.now(),(S==='race'||S==='end')?dt:0);if(onlineSpectating&&t-lastSpectateStandingsAt>=250)renderSpectateStandings()}
+  if(onlineRaceMode){
+   if(!onlineTickerActive){
+    acc+=dt;while(acc>=STEP){step(STEP);acc-=STEP}
+    if(S==='race'&&!pl.done){netAccumulator+=dt;while(netAccumulator>=1/120){netAccumulator-=1/120;netSeq++;APEX_NET_CODEC.encodeInto(netPacket,netSeq,pl.x,carY(pl),pl.z,pl.a,pl.spd,pl.st,pl.laps,pl.idx);window.APEX_MULTIPLAYER_NET?.sendSnapshot(netPacket.buffer,netSeq)}}
+   }
+   updateOnlineRemoteCars(performance.now(),(S==='race'||S==='end')?dt:0);
+   if(onlineSpectating&&t-lastSpectateStandingsAt>=250)renderSpectateStandings();
+  }else{
+   acc+=dt;while(acc>=STEP){step(STEP);acc-=STEP}
+  }
   for(const c of cars)syncModel(c,(S==='race'||S==='end')?dt:0);
   updateHUD();updateAudio();render(dt)}
  requestAnimationFrame(frame)}

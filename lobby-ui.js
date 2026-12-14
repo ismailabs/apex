@@ -44,6 +44,7 @@ let currentRoomStatus = 'lobby';
 let unsubscribeRoom = null;
 let lobbyPollTimer = null;
 let lobbyPollInFlight = false;
+let roomStateGeneration = 0;
 let isLeader = false;
 let currentRoomLeaderId = '';
 let firstRoomUpdate = true;
@@ -146,8 +147,11 @@ function debugRemote(userId) {
   const debug = window.APEX_MULTIPLAYER_DEBUG;
   if (!debug) return null;
   return debug.remotes[userId] || (debug.remotes[userId] = {
-    sent: 0, received: 0, rejected: 0, lastSnapshotAt: 0,
+    sent: 0, received: 0, rejected: 0, dropped: 0,
+    bytesSent: 0, bytesReceived: 0, lastSnapshotAt: 0,
     txPerSecond: 0, rxPerSecond: 0, rejectPerSecond: 0,
+    txKBps: 0, rxKBps: 0, targetHz: 120, bufferedAmount: 0,
+    jitterMs: 0, playoutDelayMs: 40, ordered: null, maxRetransmits: null,
     connOpen: false, connectionState: 'waiting', ice: '—', candidate: '—', warning: '', path: 'p2p',
   });
 }
@@ -164,10 +168,17 @@ async function updateDebugIce(userId, connection) {
   const pc = connection?.peerConnection;
   if (!pc) return;
   const entry = peerLinks.get(userId);
+  const dc = connection?.dataChannel;
+  const bufferedAmount = dc?.bufferedAmount ?? 0;
   const debug = debugRemote(userId);
   if (debug) {
     debug.ice = pc.iceConnectionState || '—';
     debug.rtc = pc.connectionState || '—';
+    debug.bufferedAmount = bufferedAmount;
+    if (dc) {
+      debug.ordered = dc.ordered;
+      debug.maxRetransmits = dc.maxRetransmits;
+    }
   }
   try {
     const stats = await pc.getStats();
@@ -181,46 +192,67 @@ async function updateDebugIce(userId, connection) {
     }
     if (!selected) {
       if (debug) debug.candidate = '—';
+      window.APEX_MULTIPLAYER_NET?.updatePeerNetworkStats?.(userId, { bufferedAmount });
       return;
     }
     const local = stats.get(selected.localCandidateId);
     const remote = stats.get(selected.remoteCandidateId);
     const candLabel = [local?.candidateType, remote?.candidateType].filter(Boolean).join('/') || '—';
     const rttMs = Number.isFinite(selected.currentRoundTripTime) ? Math.round(selected.currentRoundTripTime * 1000) : null;
+    const isRelay = local?.candidateType === 'relay' || remote?.candidateType === 'relay';
     if (entry) {
       entry.candidateLabel = candLabel;
-      entry.isRelay = local?.candidateType === 'relay' || remote?.candidateType === 'relay';
+      entry.isRelay = isRelay;
       entry.rttMs = rttMs;
     }
+    window.APEX_MULTIPLAYER_NET?.updatePeerNetworkStats?.(userId, { bufferedAmount, rttMs, isRelay });
     if (debug) {
       debug.candidate = candLabel;
       debug.path = entry?.isRelay ? 'turn-relay' : 'p2p';
       if (rttMs !== null) debug.rttMs = rttMs;
     }
   } catch (_) {
+    window.APEX_MULTIPLAYER_NET?.updatePeerNetworkStats?.(userId, { bufferedAmount });
     if (debug) debug.candidate = 'stats unavailable';
   }
 }
 
-if (window.APEX_MULTIPLAYER_DEBUG) {
+{
   let previousAt = performance.now();
+  let lastStatsPollAt = 0;
   setInterval(() => {
-    const debug = window.APEX_MULTIPLAYER_DEBUG;
     const now = performance.now();
+    const debug = window.APEX_MULTIPLAYER_DEBUG;
     const elapsed = now - previousAt;
-    if (elapsed > 0) for (const [userId, remote] of Object.entries(debug.remotes)) {
-      remote.txPerSecond = Math.round((remote.sent - (remote.previousSent || 0)) * 1000 / elapsed);
-      remote.rxPerSecond = Math.round((remote.received - (remote.previousReceived || 0)) * 1000 / elapsed);
-      remote.rejectPerSecond = Math.round((remote.rejected - (remote.previousRejected || 0)) * 1000 / elapsed);
-      remote.previousSent = remote.sent;
-      remote.previousReceived = remote.received;
-      remote.previousRejected = remote.rejected;
-      const connection = peerLinks.get(userId)?.fast;
-      remote.connOpen = Boolean(connection?.open);
-      if (connection?.peerConnection) void updateDebugIce(userId, connection);
+    if (debug && elapsed >= 900) {
+      for (const [userId, remote] of Object.entries(debug.remotes)) {
+        remote.txPerSecond = Math.round((remote.sent - (remote.previousSent || 0)) * 1000 / elapsed);
+        remote.rxPerSecond = Math.round((remote.received - (remote.previousReceived || 0)) * 1000 / elapsed);
+        remote.rejectPerSecond = Math.round((remote.rejected - (remote.previousRejected || 0)) * 1000 / elapsed);
+        remote.txKBps = Number((((remote.bytesSent || 0) - (remote.previousBytesSent || 0)) / 1024 * 1000 / elapsed).toFixed(2));
+        remote.rxKBps = Number((((remote.bytesReceived || 0) - (remote.previousBytesReceived || 0)) / 1024 * 1000 / elapsed).toFixed(2));
+        remote.previousSent = remote.sent;
+        remote.previousReceived = remote.received;
+        remote.previousRejected = remote.rejected;
+        remote.previousBytesSent = remote.bytesSent || 0;
+        remote.previousBytesReceived = remote.bytesReceived || 0;
+        const connection = peerLinks.get(userId)?.fast;
+        remote.connOpen = Boolean(connection?.open);
+        remote.bufferedAmount = connection?.dataChannel?.bufferedAmount ?? 0;
+      }
+      previousAt = now;
     }
-    previousAt = now;
-  }, 1000);
+    const pollIntervalMs = onlineRaceActive ? 450 : 1000;
+    if (peerLinks.size && now - lastStatsPollAt >= pollIntervalMs) {
+      lastStatsPollAt = now;
+      for (const [userId, entry] of peerLinks) {
+        const connection = entry?.fast;
+        if (connection?.open && connection.peerConnection) {
+          void updateDebugIce(userId, connection);
+        }
+      }
+    }
+  }, 500);
 }
 
 function setRoomMessage(message = '') {
@@ -447,6 +479,7 @@ function closePeerLink(userId) {
   if (!entry) return;
   peerLinks.delete(userId);
   window.APEX_MULTIPLAYER_NET?.links.delete(userId);
+  window.APEX_MULTIPLAYER_NET?.removePeerRateState?.(userId);
   clearEntryTimers(entry);
   try { entry.fast?.close(); } catch (_) {}
   refreshConnectionDots();
@@ -540,7 +573,11 @@ function bindPeerConnection(userId, peerId, connection) {
       if (remote) { remote.rejected++; remote.lastReject = 'payload shape/alignment/length'; }
       return;
     }
-    if (debug) debug.packetsReceived++;
+    if (debug) {
+      debug.packetsReceived++;
+      debug.bytesReceived = (debug.bytesReceived || 0) + f32.byteLength;
+    }
+    if (remote) remote.bytesReceived = (remote.bytesReceived || 0) + f32.byteLength;
     gameUI.receiveSnapshot(userId, f32);
   });
   watchIceConnectionState(userId, entry, connection);
@@ -700,7 +737,22 @@ async function publishPeerId(attempt = 0) {
   }
 }
 
+function ensureFastDataChannelDefaults() {
+  const proto = typeof window !== 'undefined' && window.RTCPeerConnection?.prototype;
+  if (!proto || proto.__apexFastPatched) return;
+  const origCreate = proto.createDataChannel;
+  if (typeof origCreate !== 'function') return;
+  proto.createDataChannel = function createDataChannel(label, options) {
+    if (label === 'fast' && options && options.ordered === false && options.maxRetransmits === undefined && options.maxPacketLifeTime === undefined) {
+      return origCreate.call(this, label, { ...options, ordered: false, maxRetransmits: 0 });
+    }
+    return origCreate.call(this, label, options);
+  };
+  proto.__apexFastPatched = true;
+}
+
 async function ensurePeer() {
+  ensureFastDataChannelDefaults();
   if (peer && !peer.destroyed) return peer;
   if (peerInitPromise) return peerInitPromise;
   if (!currentUser) return null;
@@ -959,10 +1011,12 @@ function stopLobbyPolling() {
 async function pollRoomState(code) {
   if (!code || code !== activeRoomCode || lobbyPollInFlight) return;
   lobbyPollInFlight = true;
+  const gen = ++roomStateGeneration;
   try {
-    renderRoomState(code, await fetchRoomState(code));
+    const state = await fetchRoomState(code);
+    if (gen === roomStateGeneration) renderRoomState(code, state);
   } catch (error) {
-    renderRoomState(code, null, error);
+    if (gen === roomStateGeneration) renderRoomState(code, null, error);
   } finally {
     lobbyPollInFlight = false;
   }
@@ -1297,7 +1351,10 @@ async function openRoom(code) {
   showRoomLobby();
   unsubscribeRoom = subscribeRoom(
     roomCode,
-    (state, error) => renderRoomState(roomCode, state, error),
+    (state, error) => {
+      roomStateGeneration++;
+      renderRoomState(roomCode, state, error);
+    },
     handleRoomBroadcast,
     status => {
       realtimeSubscribed = status === 'SUBSCRIBED';

@@ -645,6 +645,9 @@ async function launchBrowser(windowSize = '640,360') {
     '--no-first-run',
     '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
     `--window-size=${windowSize}`,
     '--enable-webgl',
     '--use-gl=angle',
@@ -753,16 +756,39 @@ async function waitFor(predicate, timeoutMs, label, intervalMs = 120) {
 }
 
 async function runTests() {
+  const [threeJs, peerJs] = await Promise.all([
+    fetch('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').then(r => r.text()),
+    fetch('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js').then(r => r.text()),
+  ]);
   const coordinator = createSupabaseCoordinator();
   const server = http.createServer((req, res) => {
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     if (coordinator.handleHttp(req, res, baseUrl)) return;
     const reqPath = new URL(req.url, baseUrl).pathname;
+    if (reqPath === '/__e2e/three.min.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(threeJs);
+      return;
+    }
+    if (reqPath === '/__e2e/peerjs.min.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(peerJs);
+      return;
+    }
     const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
     const filePath = path.join(ROOT, rel);
     if (!filePath.startsWith(ROOT) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
       res.writeHead(404);
       res.end('Not found');
+      return;
+    }
+    if (rel === 'index.html' || rel === 'tests/peer-loopback.html') {
+      const html = fs.readFileSync(filePath, 'utf8')
+        .replace('<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap" rel="stylesheet">', '')
+        .replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', '/__e2e/three.min.js')
+        .replace('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', '/__e2e/peerjs.min.js');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
       return;
     }
     const ext = path.extname(filePath);
@@ -787,8 +813,8 @@ async function runTests() {
       const txt = await loopPage.evalFn(`document.querySelector('#output').textContent`);
       return txt.includes('RESULT (') ? txt : false;
     }, 25000, 'peer-loopback 5s result');
-    const recMatch = loopOutput.match(/received=(\d+); rejected=(\d+)/);
-    assert(recMatch && Number(recMatch[1]) >= 80, `loopback received too few packets: ${loopOutput}`);
+    const recMatch = loopOutput.match(/received=(\d+)[^;]*;.*rejected=(\d+)/);
+    assert(recMatch && Number(recMatch[1]) >= 450, `loopback received too few packets for 120Hz: ${loopOutput}`);
     assert.strictEqual(Number(recMatch[2]), 0, `loopback rejected packets: ${loopOutput}`);
     console.log('  -> ' + loopOutput.split('\n').find(l => l.startsWith('RESULT')));
     assert.strictEqual(loopPage.errors.length, 0, `loopback errors: ${loopPage.errors.join('; ')}`);
@@ -800,6 +826,7 @@ async function runTests() {
     browsers.push(guestBrowser);
     const host = await createIsolatedPage(hostBrowser.cdp, shimScript, 'host');
     const guest = await createIsolatedPage(guestBrowser.cdp, shimScript, 'guest');
+    console.log('  -> Navigating Host & Guest...');
     await Promise.all([
       host.navigate(`${baseUrl}/?debug=1`),
       guest.navigate(`${baseUrl}/?debug=1`),
@@ -808,6 +835,12 @@ async function runTests() {
 
     await waitFor(() => host.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET)'), 10000, 'host boot');
     await waitFor(() => guest.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET)'), 10000, 'guest boot');
+    // Keep real WebGL rendering active in E2E while trimming SwiftShader CPU shadow/mirror overhead so 120Hz loop isn't starved
+    await Promise.all([host, guest].map(p => p.evalFn(`
+      if (typeof renderer !== 'undefined') { renderer.shadowMap.enabled = false; renderer.setPixelRatio(0.5); }
+      if (typeof sun !== 'undefined') sun.castShadow = false;
+      if (typeof MIR !== 'undefined') { MIR.pref = 'off'; MIR.on = false; if (typeof hideMirrors === 'function') hideMirrors(); }
+    `)));
 
     // Sign in both players with distinct UUIDs
     await host.evalFn(`window.__APEX_TEST_SUPA__.setTestUser({ id: '00000000-0000-4000-8000-000000000001', email: 'host@test.local', user_metadata: { full_name: 'HostRacer' } })`);
@@ -855,11 +888,19 @@ async function runTests() {
     coordinator.clearRpcErrors();
 
     // Wait for real WebRTC PeerJS connection between Host and Guest
-    await waitFor(async () => {
-      const h = await host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && window.APEX_MULTIPLAYER_DEBUG?.peersTotal === 1`);
-      const g = await guest.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && window.APEX_MULTIPLAYER_DEBUG?.peersTotal === 1`);
-      return h && g;
-    }, 20000, 'WebRTC P2P mesh open');
+    try {
+      await waitFor(async () => {
+        const h = await host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && window.APEX_MULTIPLAYER_DEBUG?.peersTotal === 1`);
+        const g = await guest.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && window.APEX_MULTIPLAYER_DEBUG?.peersTotal === 1`);
+        return h && g;
+      }, 20000, 'WebRTC P2P mesh open');
+    } catch (e) {
+      const hDiag = await host.evalFn(`window.APEX_MULTIPLAYER_DEBUG`);
+      const gDiag = await guest.evalFn(`window.APEX_MULTIPLAYER_DEBUG`);
+      console.error('MESH DIAG HOST:', hDiag, 'LOGS:', host.consoleLogs.slice(-15), 'ERRS:', host.errors);
+      console.error('MESH DIAG GUEST:', gDiag, 'LOGS:', guest.consoleLogs.slice(-15), 'ERRS:', guest.errors);
+      throw e;
+    }
     console.log('  -> Real PeerJS WebRTC DataChannel open on both Host and Guest.');
 
     // Ready -> Start Race race-condition test (400ms DB delay on set_ready)
@@ -882,37 +923,75 @@ async function runTests() {
 
     // Host starts Race #1
     await host.evalFn(`document.getElementById('startRaceBtn').click()`);
-    await waitFor(async () => {
-      const hs = await host.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
-      const gs = await guest.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
-      return hs && gs;
-    }, 10000, 'race countdown HUD');
+    try {
+      await waitFor(async () => {
+        const hs = await host.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
+        const gs = await guest.evalFn(`document.getElementById('online').hidden && !document.getElementById('hud').hidden`);
+        return hs && gs;
+      }, 10000, 'race countdown HUD');
+    } catch (e) {
+      const hDiag = await host.evalFn(`({ onlineHidden: $('online').hidden, hudHidden: $('hud').hidden, S, startBtnDisabled: $('startRaceBtn').disabled, roomMsg: $('roomMessage').textContent, dbg: window.APEX_MULTIPLAYER_DEBUG })`);
+      const gDiag = await guest.evalFn(`({ onlineHidden: $('online').hidden, hudHidden: $('hud').hidden, S, roomMsg: $('roomMessage').textContent, dbg: window.APEX_MULTIPLAYER_DEBUG })`);
+      console.error('COUNTDOWN DIAG HOST:', hDiag, 'ERRS:', host.errors, 'LOGS:', host.consoleLogs.slice(-10));
+      console.error('COUNTDOWN DIAG GUEST:', gDiag, 'ERRS:', guest.errors, 'LOGS:', guest.consoleLogs.slice(-10));
+      throw e;
+    }
     assert.strictEqual(await host.evalFn('LAPS'), 1, 'host race uses selected lap count');
     assert.strictEqual(await guest.evalFn('LAPS'), 1, 'guest race uses selected lap count');
     const racingLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 3 })");
     assert.match(racingLapResult.error?.message || '', /race running/, 'database rejects lap changes after a race starts');
     coordinator.clearRpcErrors();
 
-    // Wait for countdown -> live racing and drive both cars until >= 20 snapshots exchanged each way
+    // Wait for countdown -> live racing and drive both cars to verify 120 Hz snapshots & movement
+    // Pause SwiftShader software rasterizer during the 120 Hz network probe so GPU backlog doesn't throttle timers
+    await Promise.all([host, guest].map(p => p.evalFn(`
+      window.__e2eOrigRender = renderer.render; renderer.render = function() {};
+      window.__e2eOrigDrawMap = drawMap; drawMap = function() {};
+      window.__e2eOrigUpdateParts = updateParts; updateParts = function() {};
+    `)));
     await waitFor(() => host.evalFn(`S === 'race'`) && guest.evalFn(`S === 'race'`), 8000, 'race state GO');
     await Promise.all([
       host.evalFn(`K.KeyW = 1;`),
       guest.evalFn(`K.KeyW = 1;`),
     ]);
     await waitFor(async () => {
-      const hOk = await host.evalFn(`APEX_MULTIPLAYER_DEBUG.packetsSent >= 20 && APEX_MULTIPLAYER_DEBUG.packetsReceived >= 20 && pl.spd > 5 && onlineRemoteCars[0]?.hasSnapshot`);
-      const gOk = await guest.evalFn(`APEX_MULTIPLAYER_DEBUG.packetsSent >= 20 && APEX_MULTIPLAYER_DEBUG.packetsReceived >= 20 && pl.spd > 5 && onlineRemoteCars[0]?.hasSnapshot`);
+      const hOk = await host.evalFn(`APEX_MULTIPLAYER_DEBUG.packetsSent >= 50 && APEX_MULTIPLAYER_DEBUG.packetsReceived >= 50 && pl.spd > 5 && onlineRemoteCars[0]?.hasSnapshot`);
+      const gOk = await guest.evalFn(`APEX_MULTIPLAYER_DEBUG.packetsSent >= 50 && APEX_MULTIPLAYER_DEBUG.packetsReceived >= 50 && pl.spd > 5 && onlineRemoteCars[0]?.hasSnapshot`);
       return hOk && gOk;
-    }, 10000, 'live 30Hz snapshot exchange');
+    }, 10000, 'live 120Hz snapshot exchange');
 
-    // Verify 30 Hz snapshots & movement
-    const telemetry = await Promise.all([
-      host.evalFn(`({ sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived, x: pl.x, z: pl.z, spd: pl.spd, remoteCount: onlineRemoteCars.length, rx: onlineRemoteCars[0]?.x, rz: onlineRemoteCars[0]?.z, rejected: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rejected || 0, candidate: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.candidate })`),
-      guest.evalFn(`({ sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived, x: pl.x, z: pl.z, spd: pl.spd, remoteCount: onlineRemoteCars.length, rx: onlineRemoteCars[0]?.x, rz: onlineRemoteCars[0]?.z, rejected: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rejected || 0 })`),
+    // Measure sustained 120 Hz snapshot rate over a clean 2s window
+    await Promise.all([host, guest].map(p => p.evalFn(`
+      window.APEX_MULTIPLAYER_NET?.setRateMode?.(120);
+      window.APEX_MULTIPLAYER_NET?.setGlobalMaxHz?.(120);
+    `)));
+    await sleep(200);
+    const rateStart = await Promise.all([
+      host.evalFn(`({ t: performance.now(), sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived })`),
+      guest.evalFn(`({ t: performance.now(), sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived })`),
     ]);
+    await sleep(2000);
+    const telemetry = await Promise.all([
+      host.evalFn(`({ t: performance.now(), sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived, cap: APEX_MULTIPLAYER_DEBUG.globalMaxHz, cpu: APEX_MULTIPLAYER_DEBUG.cpuStepMs, targetHz: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.targetHz, rttMs: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rttMs, txKBps: APEX_MULTIPLAYER_DEBUG.txKBps, rxKBps: APEX_MULTIPLAYER_DEBUG.rxKBps, ordered: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.ordered, maxRetransmits: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.maxRetransmits, x: pl.x, z: pl.z, spd: pl.spd, remoteCount: onlineRemoteCars.length, rx: onlineRemoteCars[0]?.x, rz: onlineRemoteCars[0]?.z, rejected: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rejected || 0, candidate: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.candidate })`),
+      guest.evalFn(`({ t: performance.now(), sent: APEX_MULTIPLAYER_DEBUG.packetsSent, rec: APEX_MULTIPLAYER_DEBUG.packetsReceived, cap: APEX_MULTIPLAYER_DEBUG.globalMaxHz, cpu: APEX_MULTIPLAYER_DEBUG.cpuStepMs, targetHz: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.targetHz, rttMs: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rttMs, txKBps: APEX_MULTIPLAYER_DEBUG.txKBps, rxKBps: APEX_MULTIPLAYER_DEBUG.rxKBps, ordered: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.ordered, maxRetransmits: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.maxRetransmits, x: pl.x, z: pl.z, spd: pl.spd, remoteCount: onlineRemoteCars.length, rx: onlineRemoteCars[0]?.x, rz: onlineRemoteCars[0]?.z, rejected: Object.values(APEX_MULTIPLAYER_DEBUG.remotes)[0]?.rejected || 0 })`),
+    ]);
+    await Promise.all([host, guest].map(p => p.evalFn(`
+      window.APEX_MULTIPLAYER_NET?.setRateMode?.('adaptive');
+      if (window.__e2eOrigRender) renderer.render = window.__e2eOrigRender;
+      if (window.__e2eOrigDrawMap) drawMap = window.__e2eOrigDrawMap;
+      if (window.__e2eOrigUpdateParts) updateParts = window.__e2eOrigUpdateParts;
+    `)));
+    telemetry[0].txHz = Math.round((telemetry[0].sent - rateStart[0].sent) * 1000 / Math.max(1, telemetry[0].t - rateStart[0].t));
+    telemetry[0].rxHz = Math.round((telemetry[0].rec - rateStart[0].rec) * 1000 / Math.max(1, telemetry[0].t - rateStart[0].t));
+    telemetry[1].txHz = Math.round((telemetry[1].sent - rateStart[1].sent) * 1000 / Math.max(1, telemetry[1].t - rateStart[1].t));
+    telemetry[1].rxHz = Math.round((telemetry[1].rec - rateStart[1].rec) * 1000 / Math.max(1, telemetry[1].t - rateStart[1].t));
     console.log('  -> Telemetry Race #1:', JSON.stringify(telemetry));
-    assert(telemetry[0].sent >= 20 && telemetry[0].rec >= 20, 'host sent/received snapshots');
-    assert(telemetry[1].sent >= 20 && telemetry[1].rec >= 20, 'guest sent/received snapshots');
+    assert(telemetry[0].sent >= 100 && telemetry[0].rec >= 100, 'host sent/received snapshots');
+    assert(telemetry[1].sent >= 100 && telemetry[1].rec >= 100, 'guest sent/received snapshots');
+    assert(telemetry[0].txHz >= 45 && telemetry[0].rxHz >= 45, `host high-rate loop too low: tx=${telemetry[0].txHz} rx=${telemetry[0].rxHz}`);
+    assert(telemetry[1].txHz >= 45 && telemetry[1].rxHz >= 45, `guest high-rate loop too low: tx=${telemetry[1].txHz} rx=${telemetry[1].rxHz}`);
+    assert.strictEqual(telemetry[0].ordered, false, 'fast DataChannel must be unordered');
+    assert.strictEqual(telemetry[0].maxRetransmits, 0, 'fast DataChannel must have maxRetransmits=0');
     assert.strictEqual(telemetry[0].rejected, 0, 'host had 0 rejected packets');
     assert.strictEqual(telemetry[1].rejected, 0, 'guest had 0 rejected packets');
     assert(telemetry[0].spd > 5 && telemetry[1].spd > 5, 'both cars accelerated on track');

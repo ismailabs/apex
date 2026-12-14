@@ -40,14 +40,31 @@
     return delta;
   }
 
-  function createSnapshotBuffer(capacity = 10) {
+  function createSnapshotBuffer(capacity = 48, options = null) {
     const values = new Float32Array(capacity * SNAPSHOT_SIZE);
     const times = new Float64Array(capacity);
+    const tickMs = Number.isFinite(options?.tickMs) && options.tickMs > 0 ? options.tickMs : 0;
+    const minDelayMs = Number.isFinite(options?.minDelayMs) ? options.minDelayMs : 32;
+    const maxDelayMs = Number.isFinite(options?.maxDelayMs) ? options.maxDelayMs : 130;
     let count = 0;
     let head = -1;
     let lastSeq = -1;
     let latestLap = 0;
     let latestIndex = 0;
+    let offsetInitialized = false;
+    let clockOffsetMs = 0;
+    let lastPlayoutStamp = -Infinity;
+    let lastArrivalTime = 0;
+    let jitterMs = 0;
+    let tickIntervalEstimateMs = tickMs > 0 ? tickMs : 1000 / 30;
+    const seqDeltaRing = new Uint16Array(8);
+    const seqDeltaSorted = new Uint16Array(8);
+    let seqDeltaCount = 0;
+    let seqDeltaHead = 0;
+    let receivedCount = 0;
+    let expectedCount = 0;
+    let outOfOrderCount = 0;
+    let duplicateCount = 0;
 
     function copySample(sampleIndex, out) {
       const base = sampleIndex * SNAPSHOT_SIZE;
@@ -71,29 +88,143 @@
       get lastSeq() { return lastSeq; },
       get latestLap() { return latestLap; },
       get latestIndex() { return latestIndex; },
+      get jitterMs() { return jitterMs; },
+      get lastArrivalTime() { return lastArrivalTime; },
+      get recommendedDelayMs() {
+        const raw = 24 + jitterMs * 2.5 + tickIntervalEstimateMs * 1.5;
+        return Math.max(minDelayMs, Math.min(maxDelayMs, raw));
+      },
+      get effectiveHz() {
+        return tickIntervalEstimateMs > 0 ? Math.round(1000 / tickIntervalEstimateMs) : 0;
+      },
+      getStats() {
+        const expectedTotal = Math.max(receivedCount, Math.round(expectedCount));
+        const lost = Math.max(0, expectedTotal - receivedCount);
+        return {
+          count,
+          lastSeq,
+          jitterMs,
+          recommendedDelayMs: this.recommendedDelayMs,
+          effectiveHz: this.effectiveHz,
+          receivedCount,
+          lostCount: lost,
+          lossRatio: expectedTotal > 0 ? lost / expectedTotal : 0,
+          outOfOrderCount,
+          duplicateCount,
+          lastArrivalTime,
+        };
+      },
       reset(resetProgress = false) {
         count = 0;
         head = -1;
         lastSeq = -1;
+        offsetInitialized = false;
+        clockOffsetMs = 0;
+        lastPlayoutStamp = -Infinity;
+        lastArrivalTime = 0;
+        jitterMs = 0;
+        tickIntervalEstimateMs = tickMs > 0 ? tickMs : 1000 / 30;
+        seqDeltaCount = 0;
+        seqDeltaHead = 0;
+        receivedCount = 0;
+        expectedCount = 0;
+        outOfOrderCount = 0;
+        duplicateCount = 0;
         if (resetProgress) {
           latestLap = 0;
           latestIndex = 0;
         }
       },
       push(snapshot, arrivalTime) {
-        if (!snapshot || snapshot.length < SNAPSHOT_SIZE || !Number.isFinite(snapshot[0]) || snapshot[0] <= lastSeq) return false;
+        if (!snapshot || snapshot.length < SNAPSHOT_SIZE || !Number.isFinite(snapshot[0])) return false;
+        const seq = snapshot[0];
+        if (seq === lastSeq) {
+          duplicateCount++;
+          return false;
+        }
+        if (seq < lastSeq) {
+          outOfOrderCount++;
+          return false;
+        }
         for (let field = 1; field < SNAPSHOT_SIZE; field++) if (!Number.isFinite(snapshot[field])) return false;
+
+        let playoutTime = arrivalTime;
+        if (tickMs > 0) {
+          const senderTime = seq * tickMs;
+          const rawOffset = arrivalTime - senderTime;
+          if (!offsetInitialized) {
+            offsetInitialized = true;
+            clockOffsetMs = rawOffset;
+            playoutTime = arrivalTime;
+            expectedCount = 1;
+            receivedCount = 1;
+          } else {
+            const seqDelta = seq - lastSeq;
+            const prevSenderDelta = seqDelta * tickMs;
+            const expectedArrival = clockOffsetMs + senderTime;
+            const arrivalError = arrivalTime - expectedArrival;
+            // Track minimum-latency floor quickly, positive queuing slowly
+            if (arrivalError < 0) {
+              clockOffsetMs += arrivalError * 0.25;
+            } else {
+              clockOffsetMs += Math.min(arrivalError, 20) * 0.005;
+            }
+            const transitJitter = Math.min(250, Math.abs(arrivalError));
+            jitterMs += (transitJitter - jitterMs) * 0.1;
+
+            // Estimate sender cadence using interquartile mean of recent seqDeltas (immune to isolated packet loss & jitter)
+            if (seqDelta <= 8) {
+              seqDeltaRing[seqDeltaHead] = seqDelta;
+              seqDeltaHead = (seqDeltaHead + 1) & 7;
+              if (seqDeltaCount < 8) seqDeltaCount++;
+              let iqmStride = seqDelta;
+              if (seqDeltaCount >= 4) {
+                for (let i = 0; i < seqDeltaCount; i++) seqDeltaSorted[i] = seqDeltaRing[i];
+                for (let i = 1; i < seqDeltaCount; i++) {
+                  const v = seqDeltaSorted[i];
+                  let j = i - 1;
+                  while (j >= 0 && seqDeltaSorted[j] > v) { seqDeltaSorted[j + 1] = seqDeltaSorted[j]; j--; }
+                  seqDeltaSorted[j + 1] = v;
+                }
+                const lo = seqDeltaCount >> 2;
+                const hi = seqDeltaCount - lo;
+                let sum = 0;
+                for (let i = lo; i < hi; i++) sum += seqDeltaSorted[i];
+                iqmStride = sum / Math.max(1, hi - lo);
+              }
+              tickIntervalEstimateMs += (iqmStride * tickMs - tickIntervalEstimateMs) * 0.25;
+            }
+            const estStride = Math.max(1, tickIntervalEstimateMs / tickMs);
+            expectedCount += seqDelta / estStride;
+            receivedCount++;
+
+            playoutTime = clockOffsetMs + senderTime;
+            // Prevent timeline reversals or runaway lag relative to real arrival
+            if (playoutTime <= lastPlayoutStamp) {
+              playoutTime = lastPlayoutStamp + 0.25;
+            } else if (arrivalTime - playoutTime > 120) {
+              clockOffsetMs += (arrivalTime - playoutTime - 60) * 0.25;
+              playoutTime = clockOffsetMs + senderTime;
+            }
+          }
+          lastPlayoutStamp = playoutTime;
+        } else {
+          receivedCount++;
+          expectedCount++;
+        }
+
+        lastArrivalTime = arrivalTime;
         head = (head + 1) % capacity;
         const base = head * SNAPSHOT_SIZE;
         for (let field = 0; field < SNAPSHOT_SIZE; field++) values[base + field] = snapshot[field];
-        times[head] = arrivalTime;
+        times[head] = playoutTime;
         count = Math.min(capacity, count + 1);
-        lastSeq = snapshot[0];
+        lastSeq = seq;
         latestLap = snapshot[7];
         latestIndex = snapshot[8];
         return true;
       },
-      sample(targetTime, out, maxExtrapolationMs = 150) {
+      sample(targetTime, out, maxExtrapolationMs = tickMs > 0 ? 120 : 150) {
         if (!count || !out || out.length < SNAPSHOT_SIZE) return false;
         const oldest = (head - count + 1 + capacity) % capacity;
         if (count === 1 || targetTime <= times[oldest]) {
@@ -115,11 +246,25 @@
         if (count < 2) { copySample(latest, out); return true; }
         const before = (latest - 1 + capacity) % capacity;
         const rawSpan = times[latest] - times[before];
-        const extrapolation = Math.max(0, Math.min(maxExtrapolationMs, targetTime - times[latest]));
-        if (rawSpan <= 0 || extrapolation <= 0) { copySample(latest, out); return true; }
+        const rawExtrap = Math.max(0, Math.min(maxExtrapolationMs, targetTime - times[latest]));
+        if (rawSpan <= 0 || rawExtrap <= 0) { copySample(latest, out); return true; }
         const seqDelta = Math.max(1, values[latest * SNAPSHOT_SIZE] - values[before * SNAPSHOT_SIZE]);
+        if (tickMs > 0) {
+          // Gentle damping beyond 35 ms prevents corner overshoot during brief packet loss
+          const dampedExtrap = rawExtrap <= 35 ? rawExtrap : 35 + (rawExtrap - 35) * 0.6;
+          const span = Math.max(rawSpan, seqDelta * tickMs);
+          const fraction = dampedExtrap / span;
+          const av = before * SNAPSHOT_SIZE, bv = latest * SNAPSHOT_SIZE;
+          const yawFraction = Math.min(2.5, fraction);
+          for (let field = 0; field < SNAPSHOT_SIZE; field++) {
+            if (field === 0 || field === 7 || field === 8) out[field] = values[bv + field];
+            else if (field === YAW_INDEX) out[field] = values[bv + field] + angleDelta(values[bv + field], values[av + field]) * yawFraction;
+            else out[field] = values[bv + field] + (values[bv + field] - values[av + field]) * fraction;
+          }
+          return true;
+        }
         const span = rawSpan < 10 ? Math.max(rawSpan, seqDelta * (1000 / 30)) : rawSpan;
-        const fraction = Math.min(4, extrapolation / span);
+        const fraction = Math.min(4, rawExtrap / span);
         const av = before * SNAPSHOT_SIZE, bv = latest * SNAPSHOT_SIZE;
         for (let field = 0; field < SNAPSHOT_SIZE; field++) {
           if (field === 0 || field === 7 || field === 8) out[field] = values[bv + field];
@@ -230,12 +375,161 @@
     return { canStart: true, reason: '' };
   }
 
+  function createAdaptiveRateController(options = null) {
+    const bufferDropBytes = Number.isFinite(options?.bufferDropBytes) ? options.bufferDropBytes : 4096;
+    const bufferWarnBytes = Number.isFinite(options?.bufferWarnBytes) ? options.bufferWarnBytes : 1536;
+    const baseCooldownMs = Number.isFinite(options?.baseCooldownMs) ? options.baseCooldownMs : 4000;
+    const maxCooldownMs = Number.isFinite(options?.maxCooldownMs) ? options.maxCooldownMs : 16000;
+    const peers = new Map();
+    let mode = 'adaptive'; // 'adaptive' | 120 | 60 | 30
+    let globalMaxHz = 120;
+
+    function getOrCreatePeer(peerId, now = 0) {
+      let p = peers.get(peerId);
+      if (!p) {
+        p = {
+          id: peerId,
+          targetHz: 120,
+          dropsInWindow: 0,
+          totalDrops: 0,
+          warnStreak: 0,
+          bufferedAmount: 0,
+          rttMs: null,
+          isRelay: false,
+          lastEvalAt: now,
+          lastSwitchAt: -Infinity,
+          lastStepUpAt: -Infinity,
+          healthySince: now,
+          cooldownMs: baseCooldownMs,
+          lastReason: 'init',
+        };
+        peers.set(peerId, p);
+      }
+      return p;
+    }
+
+    function stepDown(p, reason, now) {
+      const next = p.targetHz > 60 ? 60 : p.targetHz > 30 ? 30 : 30;
+      if (next === p.targetHz) return false;
+      if (now - p.lastStepUpAt < 10000) {
+        p.cooldownMs = Math.min(maxCooldownMs, p.cooldownMs * 2);
+      }
+      p.targetHz = next;
+      p.lastSwitchAt = now;
+      p.healthySince = now;
+      p.dropsInWindow = 0;
+      p.warnStreak = 0;
+      p.lastReason = reason;
+      return true;
+    }
+
+    function stepUp(p, now) {
+      const next = p.targetHz < 60 ? 60 : p.targetHz < 120 ? 120 : 120;
+      if (next === p.targetHz) return false;
+      p.targetHz = next;
+      p.lastSwitchAt = now;
+      p.lastStepUpAt = now;
+      p.healthySince = now;
+      p.dropsInWindow = 0;
+      p.warnStreak = 0;
+      p.lastReason = 'recovered';
+      return true;
+    }
+
+    return {
+      bufferDropBytes,
+      bufferWarnBytes,
+      setMode(nextMode) {
+        if (nextMode === 'adaptive' || nextMode === 120 || nextMode === 60 || nextMode === 30) {
+          mode = nextMode;
+        }
+      },
+      getMode() { return mode; },
+      setGlobalMaxHz(hz) {
+        globalMaxHz = hz <= 30 ? 30 : hz <= 60 ? 60 : 120;
+      },
+      getGlobalMaxHz() { return globalMaxHz; },
+      removePeer(peerId) { peers.delete(peerId); },
+      clear() { peers.clear(); globalMaxHz = 120; },
+      getPeer(peerId) { return peers.get(peerId) || null; },
+      getEffectiveHz(peerId) {
+        if (mode !== 'adaptive') return mode;
+        const p = peers.get(peerId);
+        return Math.min(p ? p.targetHz : 120, globalMaxHz);
+      },
+      shouldSend(peerId, tickIndex, prevTickIndex = null) {
+        const hz = this.getEffectiveHz(peerId);
+        const divisor = hz >= 120 ? 1 : hz >= 60 ? 2 : 4;
+        if (prevTickIndex !== null && prevTickIndex < tickIndex) {
+          return Math.floor(tickIndex / divisor) > Math.floor(prevTickIndex / divisor);
+        }
+        return (tickIndex % divisor) === 0;
+      },
+      recordDrop(peerId, now, bufferedAmount = 0) {
+        const p = getOrCreatePeer(peerId, now);
+        p.dropsInWindow++;
+        p.totalDrops++;
+        p.bufferedAmount = bufferedAmount;
+        p.healthySince = now;
+        if (mode === 'adaptive' && p.dropsInWindow >= 3 && now - p.lastSwitchAt >= 500) {
+          return stepDown(p, 'buffer-drop', now);
+        }
+        return false;
+      },
+      updatePeerMetrics(peerId, metrics, now) {
+        const p = getOrCreatePeer(peerId, now);
+        if (Number.isFinite(metrics?.bufferedAmount)) p.bufferedAmount = metrics.bufferedAmount;
+        if (metrics?.rttMs !== undefined) p.rttMs = Number.isFinite(metrics.rttMs) ? metrics.rttMs : null;
+        if (typeof metrics?.isRelay === 'boolean') p.isRelay = metrics.isRelay;
+
+        if (mode !== 'adaptive') return false;
+        if (now - p.lastEvalAt < 450) return false;
+        p.lastEvalAt = now;
+
+        const rtt = p.rttMs;
+        const highBuf = p.bufferedAmount >= bufferWarnBytes;
+        p.warnStreak = highBuf ? p.warnStreak + 1 : 0;
+
+        let downReason = '';
+        if (p.dropsInWindow >= 2) downReason = 'drops';
+        else if (p.warnStreak >= 2) downReason = 'bufferedAmount';
+        else if (rtt !== null && ((p.targetHz === 120 && rtt >= 180) || (p.targetHz === 60 && rtt >= 300))) downReason = 'high-rtt';
+        else if (p.isRelay && rtt !== null && p.targetHz === 120 && rtt >= 140) downReason = 'turn-rtt';
+
+        p.dropsInWindow = 0;
+
+        if (downReason) {
+          p.healthySince = now;
+          if (now - p.lastSwitchAt >= 500) {
+            return stepDown(p, downReason, now);
+          }
+          return false;
+        }
+
+        const rttHealthy = rtt === null || rtt < (p.targetHz === 30 ? 220 : 130);
+        const bufHealthy = p.bufferedAmount < 512;
+        if (!rttHealthy || !bufHealthy) {
+          p.healthySince = now;
+          return false;
+        }
+
+        if (p.targetHz < 120 && now - p.lastSwitchAt >= p.cooldownMs && now - p.healthySince >= p.cooldownMs) {
+          const changed = stepUp(p, now);
+          if (changed && p.targetHz === 120) p.cooldownMs = baseCooldownMs;
+          return changed;
+        }
+        return false;
+      },
+    };
+  }
+
   return {
     SNAPSHOT_SIZE,
     createPacket,
     encodeInto,
     toSnapshot,
     createSnapshotBuffer,
+    createAdaptiveRateController,
     compareProgress,
     rankPosition,
     computeRemoteVelocity,
