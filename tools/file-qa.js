@@ -44,10 +44,10 @@ fs.mkdirSync(folder,{recursive:true});
       const src=await page.locator(selector).evaluate(async img=>{await img.decode();return img.src});
       assert.equal(src,icon);
     }
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.apexSettings2).master),52);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.apexSettings2).master),undefined);
     assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.apexSettings2),'manual')),false);
     await page.click('#settingsBtn');
-    assert.deepEqual(await page.locator('#settingsPanel nav button').allTextContents(),['Graphics','Controls','Audio','Camera','HUD']);
+    assert.deepEqual(await page.locator('#settingsPanel nav button').allTextContents(),['Graphics','Controls','Camera','HUD']);
     await page.screenshot({path:path.join(folder,'controls-restored.jpg')});
     await page.click('#settingsClose');
     await page.click('#onlineBtn');

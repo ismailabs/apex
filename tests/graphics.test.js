@@ -25,7 +25,21 @@ feed(3200,16.67);
 assert.equal(g.stats.target,60);
 assert(g.level()>0,'restore detail after sustained headroom');
 g.prefs.quality='Ultra';g.save('quality');feed(2000,54);
-assert.equal(g.level(),3,'manual quality survives slow frames');
+assert.equal(g.level(),4,'manual quality survives slow frames');
+Object.assign(ctx,{
+  scene:{fog:{}},activeMap:{sky:{fogFar:5000,fogNear:250}},
+  camera:{updateProjectionMatrix(){}},camera2:{updateProjectionMatrix(){}},
+  sun:{shadow:{mapSize:{setScalar(n){this.size=n}}}},THREE:{PCFSoftShadowMap:2}
+});
+ctx.renderer.shadowMap={};
+g.apply();
+const ultra=g.pixelRatio();
+assert.deepEqual([ultra,ctx.camera.far,ctx.sun.shadow.mapSize.size],[2,2600,4096]);
+g.prefs.quality='Epic';
+assert.equal(g.level(),3);
+g.apply();
+assert.deepEqual([g.pixelRatio(),ctx.camera2.far,ctx.sun.shadow.mapSize.size],[1.6,1750,2048]);
+assert.equal('master' in g.prefs,false);
 assert.equal(boot().prefs.quality,'Ultra');
 persisted='{"quality":"invalid"}';
 assert.equal(boot().prefs.quality,'Auto');

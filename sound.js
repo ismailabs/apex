@@ -7,7 +7,7 @@ function aud(){
    AC=new(window.AudioContext||window.webkitAudioContext)();
    const limiter=AC.createDynamicsCompressor();
    limiter.threshold.value=-8;limiter.ratio.value=14;limiter.attack.value=.003;limiter.connect(AC.destination);
-   master=AC.createGain();master.gain.value=muted?0:Graphics.prefs.master/100;master.connect(limiter);
+   master=AC.createGain();master.gain.value=muted?0:.8;master.connect(limiter);
    mix=createMix(AC,master);
  }catch{AC=null}
 }
@@ -15,7 +15,8 @@ function createMix(ac,output){
  const gain=(dest,v=0)=>{const g=ac.createGain();g.gain.value=v;g.connect(dest);return g};
  const set=(p,v,s=.028)=>p.setTargetAtTime(v,ac.currentTime,s);
  const buses={};
- for(const name of ['engine','opponents','wind','tyres','environment'])buses[name]=gain(output);
+ for(const [name,volume] of Object.entries({engine:.88,opponents:.40,wind:.15,tyres:.42,environment:.55}))
+   buses[name]=gain(output,volume);
  const echo=ac.createDelay(.25);echo.delayTime.value=.095;
  const wet=gain(output);echo.connect(wet);buses.engine.connect(echo);
  const noiseBuffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
@@ -101,15 +102,18 @@ function createMix(ac,output){
    };
  }
  const driver=voice(buses.engine,true),pass=Array.from({length:3},()=>voice(buses.opponents,false));
- return function update(live,p,others,count,inTunnel,tier){
-   for(const key in buses)set(buses[key].gain,Graphics.prefs[key]/100);
-   set(output.gain,muted?0:Graphics.prefs.master/100);
-   driver(live?p:null,0,1,count);
+ // Both drivers keep their own harmonic and gear state, even far apart.
+ let second;
+ return function update(live,p,others,count,inTunnel,tier,p2=null){
+   if(p2&&!second)second=voice(buses.engine,true);
+   set(output.gain,muted?0:.8);
+   driver(live?p:null,p2?-.32:0,p2?.68:1,count);
+   second?.(live?p2:null,.32,.68,count);
    set(wet.gain,inTunnel?.28:0,.09);
    set(air,live?.22*Math.min(1,p.spd/95)**2:0);
    set(rubber,live&&p.skid?.65:0);
    set(ground,live&&(!p.onTrack||p.onCurb)?Math.min(.6,p.spd/70):0);
-   const near=live?others.filter(c=>c!==p&&c.spec&&!c.dnf&&!c.disconnected)
+   const near=live?others.filter(c=>c!==p&&c!==p2&&c.spec&&!c.dnf&&!c.disconnected)
     .map(c=>({c,d:Math.hypot(c.x-p.x,c.z-p.z)})).filter(v=>v.d<75).sort((a,b)=>a.d-b.d):[];
    pass.forEach((v,i)=>{
      const item=near[i];
@@ -127,7 +131,7 @@ function beep(f,d,t0=0,v=.14,type='sine',dest=master){
 }
 function thud(v){beep(95,.18,0,Math.min(.35,v),'triangle');beep(55,.25,0,Math.min(.3,v))}
 function setMute(m){
- muted=m;if(master)master.gain.setTargetAtTime(m?0:Graphics.prefs.master/100,AC.currentTime,.02);
+ muted=m;if(master)master.gain.setTargetAtTime(m?0:.8,AC.currentTime,.02);
  $('soundToggle').textContent=m?'Sound off':'Sound on';$('soundToggle').classList.toggle('on',!m);
  $('soundToggle').setAttribute('aria-pressed',!m);
  try{localStorage.setItem('apexMute',m?'1':'0')}catch{}
@@ -135,5 +139,5 @@ function setMute(m){
 function updateAudio(){
  if(!AC||!mix)return;
  const d=pl.idx*SEG;
- mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',activeMap.id==='monaco'&&d>=1560&&d<2100,Graphics.level());
+ mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',activeMap.id==='monaco'&&d>=1560&&d<2100,Graphics.level(),splitRace?pl2:null);
 }

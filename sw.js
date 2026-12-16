@@ -1,9 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v7';
+const CACHE_NAME = 'apex-v8';
 const PRECACHE = [
-  '/circuits.js', '/maps.js', '/dynamics.js', '/graphics.js', '/sound.js',
-  '/vehicles.js', '/garage.js', '/garage.css', '/net-codec.js', '/lobby-ui.js', '/net.js',
+  '/assets/barlow-condensed-500.woff2', '/assets/barlow-condensed-700.woff2', '/assets/barlow-condensed-800.woff2',
+  '/circuits.js?v=8', '/maps.js', '/dynamics.js', '/graphics.js?v=8', '/sound.js?v=8',
+  '/vehicles.js', '/garage.js?v=8', '/garage.css?v=8', '/net-codec.js', '/lobby-ui.js?v=8', '/net.js',
   ...['classic', 'monaco', 'sepang', 'spa', 'silverstone'].map(id => '/assets/' + id + '.svg'),
   '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',

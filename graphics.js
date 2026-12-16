@@ -1,7 +1,7 @@
 // Three r128. Budget all passes together, separately from the 120 Hz simulation.
 const Graphics=(()=>{
-  const presets=['Low','Medium','High','Ultra','Epic'];
-  const defaults={quality:'Auto',master:80,engine:88,opponents:40,tyres:42,wind:15,environment:55,map:true,timing:true,fps:false};
+  const presets=['Low','Medium','High','Epic','Ultra'];
+  const defaults={quality:'Auto',map:true,timing:true,fps:false};
   const prefs={...defaults};
   try {
     const saved=JSON.parse(localStorage.getItem('apexSettings2')||'{}');
@@ -63,7 +63,7 @@ const Graphics=(()=>{
     scale=1;good=bad=0;current=-1;
   }
   function pixelRatio(){
-    // The studio redraws only on interaction, so preserve clean edges and type
+    // The showroom caps idle redraws separately. Preserve clean edges
     // even when the driving renderer needs a smaller buffer.
     if(S==='menu')return Math.min(devicePixelRatio||1,1.5);
     const tier=level();

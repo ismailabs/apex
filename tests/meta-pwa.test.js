@@ -58,7 +58,15 @@ for (const icon of manifest.icons) {
 }
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v7'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v8'"), 'service worker cache version must be bumped');
+for(const file of ['circuits.js','graphics.js','sound.js','garage.js','garage.css','lobby-ui.js']){
+  const asset=file+'?v=8';
+  assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
+}
+for(const weight of [500,700,800]){
+  const font='assets/barlow-condensed-'+weight+'.woff2';
+  assert(serviceWorker.includes('/'+font)&&fs.existsSync(path.join(root,font)),font);
+}
 assert(serviceWorker.includes('cache.add(url).catch'), 'precache failures must not block service worker install');
 assert(!serviceWorker.includes('cache.addAll('), 'one failed precache resource must not abort installation');
 assert(serviceWorker.includes('!response.redirected'), 'navigation must not return redirected responses');

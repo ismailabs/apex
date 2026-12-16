@@ -1,4 +1,46 @@
+## Apex GP upgrade · December 2026
+
+- [x] Ran both requested skills commands, reviewed their output and used isolated Edge sessions. QA dependencies and screenshots live in the temporary directory.
+- [x] Baseline at fea6fd0. Direct-file drive and restart passed. Node passed 11/12. Multiplayer received 600/600 loopback packets and opened both peers before timing out on host start readiness.
+- [x] Captured 1366×768 and 640×360 garage screenshots over localhost. Intel UHD 0x8A56 via ANGLE D3D11, 1366×768 Sepang Low cockpit, 5.2 seconds after lights out, mirrors and shadows off. Single player 49.5 FPS with frame p50/p95/p99 of 16.6/17.0/33.5 ms, split 45.4 FPS at 16.7/33.7/50.6 ms.
+
 # Apex GP local implementation and verification
+
+### Circuits and single player
+
+- [x] Generated lap lengths from the XZ centre lines. Classic 2.047 km, Sepang 5.542 km, Monte Carlo 3.335 km, Spa 7.004 km and Silverstone 5.891 km.
+- [x] Monaco now measures 13–15.98 m at 768/834 samples. The Fairmont approaches taper to 10.2 m at the narrowest point, with at least 1 m to each rail. The suggested line stays at least 2.8 m inside the asphalt. Checked clearance between the two legs, all five AI difficulties and views near the hairpin, tunnel and harbour chicane.
+- [x] Playwright drove, braked, reset and restarted a one-car race. A simulated driver supplied steering and pedal inputs through the 120 Hz loop for a full Monaco lap. Total 74.875 s, timed lap 73.883 s. Only total and best time appeared on the Solo results screen. Restoring AI returned the grid to 16 cars.
+- [x] Repeated the circuit swap sequence. Monaco returned to 179 geometries and 36 textures, Spa to 162 and 24, Sepang to 172 and 27, Silverstone to 171 and 24.
+
+### Settings, audio and layout
+
+- [x] Saved mute state survived settings changes. Old mix sliders are removed. Rendered all eight engines offline. Stereo separation test detected both driver signals 800 m apart at the lowest preset.
+- [x] Checked Epic and Ultra at device pixel ratio 2. Resolution caps were 1.6 and 2, shadow maps 2048 and 4096, far planes 1750 and 2600 m.
+- [x] All eight showroom cars rotated. A captured drag held the same angle while pressed and 1.5 s after release. Rotation resumed by 2.55 s. Reduced motion disables automatic rotation.
+- [x] Touch-emulated Edge passed three fullscreen cycles in Graphics, browser exit, denied-request recovery, mid-race exit, camera tap and windowed restart. Physical Android, iOS, gyro, controllers and installed app launch were unavailable.
+- [x] Checked 640×360, 844×390, 1024×560, 1366×768, 1920×1080 and 2560×1080 menus and eight-player lobby. Controls help and long results scroll inside their panels. Checked both split camera controls, acceleration and HUD clearance at 1024×560.
+- [x] The inputs and HUD use local Barlow Condensed and Lucide artwork. See [asset sources and notices](assets/NOTICES.txt).
+
+### Performance
+
+Edge on Intel UHD 0x8A56 via ANGLE D3D11, 1366×768 Sepang, 16-car grid, cockpit, Medium with shadows and centre mirrors active. Sampled full render intervals for 5.2 s after a 1 s warmup following lights out.
+
+| Mode | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single player | 279 | 53.4 | 16.7 | 33.3 | 49.9 |
+| Split-screen | 143 | 27.4 | 33.3 | 50.3 | 99.8 |
+
+Medium missed the 16.7 ms target at p95 in both modes. Split-screen also exceeded 33.3 ms. Auto retains adaptive scaling and its 30 Hz fallback. These readings describe this desktop GPU only.
+
+### Release checks
+
+- [x] Direct-file QA passed launch, keyboard driving, steering, restart and settings migration. HTTP QA passed garage, lobby, touch, audio, circuit swaps and the split-screen countdown clearance check.
+- [x] The localhost service worker controlled the refreshed page. The five versioned scripts and the stylesheet plus the 800 weight font returned 200 from apex-v8. With the browser offline, garage CSS, JavaScript and the local font returned 200. Three.js was absent from the inspected cache, so complete offline startup is unverified.
+- [x] The software-rendered multiplayer fixture timed out during readiness, also observed on the unmodified checkout. The isolated hardware run with APEX_GPU=1 passed all four stages with original timeouts. It delivered 591/591 loopback packets and verified real PeerJS, readiness, reconnect, results and rematch against the local coordinator. A combined run later timed out launching the solo browser after passing the online stages.
+- [x] Final serial run with APEX_GPU=1 and the separate Playwright browser closed passed all 12 test files, including the complete multiplayer and local regression sequence. Command was `node --test --test-concurrency=1 tests/*.test.js`.
+- [x] The staged file list excludes Supabase metadata and the twelve pre-existing preview deletions. No database operations were applied.
+
 
 ## 2026-12-16 branding, fullscreen and HUD
 

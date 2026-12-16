@@ -35,7 +35,16 @@ for (const [id,length] of Object.entries({spa:7004,silverstone:5891,monaco:3337,
    }
  }
  if(id==='spa')assert(Math.max(...t.Y)-Math.min(...t.Y)>100 && Math.max(...t.slope)>.12);
- if(id==='monaco')assert(Math.max(...t.Y)>35);
+ if(id==='monaco'){
+   assert(Math.max(...t.Y)>35);
+   assert(t.width.every((w,i)=>w>=5.09 && w<=8.01 && Math.abs(t.LINE[i])<=w-2.79));
+   assert(t.width.filter(w=>w>=6.49).length>.9*t.N);
+   assert(t.width.every((w,i)=>Math.abs(w-t.width[(i+1)%t.N])<.22));
+   for(let i=t.station(1230);i<t.station(1330);i++)for(let j=t.station(1370);j<t.station(1470);j++){
+     const distance=Math.hypot(t.P[i][0]-t.P[j][0],t.P[i][1]-t.P[j][1]);
+     assert(distance>t.left[i]+t.right[j],'Fairmont rail clearance');
+   }
+ }
 }
 
 // loop() output finite

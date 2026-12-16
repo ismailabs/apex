@@ -41,36 +41,49 @@ window.Garage=(()=>{
     return group;
   });
   const zone=$('spinZone'),picker=$('picker');
-  let current,angle=0,drag=null,focus,dirty=true;
+  const ticks=CARS.map(()=>document.createElement('i'));
+  $('garageMeter').append(...ticks);
+  let current,angle=0,drag=null,focus,dirty=true,idleAt=0,lastDraw=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   zone.onpointerdown=e=>{zone.setPointerCapture(e.pointerId);drag=e.clientX};
   zone.onpointermove=e=>{if(drag!==null){angle+=(e.clientX-drag)*.011;drag=e.clientX;dirty=true}};
-  zone.onlostpointercapture=()=>drag=null;
+  zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=()=>{
+    drag=null;idleAt=performance.now()+2000;
+  };
   function refresh(){
     const car=CARS[selected],spec=Dynamics.profiles[car.id],map=APEX_MAPS.LIST[selectedMap];
     if(current!==cache[selected]||!current){
       if(current)room.remove(current);
       current=cache[selected];
-      room.add(current);angle=0;
+      room.add(current);angle=0;idleAt=performance.now()+2000;
     }
     dirty=true;
+    ticks.forEach((tick,i)=>tick.classList.toggle('active',i===selected));
     $('brand').textContent=spec.make;
     $('model').textContent=car.name.replace(spec.make+' ','');
-    $('motor').textContent=spec.engine+'  /  '+(spec.awd?'AWD':'RWD');
-    $('figures').innerHTML=[[spec.kw,'kW'],[spec.mass,'kg'],[spec.top,'km/h']].map(([n,u])=>'<span>'+n+' <small>'+u+'</small></span>').join('');
-    $('garageIndex').textContent='Garage   /   0'+(selected+1)+'   —   08';
+    $('garageIndex').textContent='Garage   /   0'+(selected+1)+'   —   0'+CARS.length;
     $('carLabel').textContent=splitMode?'Player 1 car':'Choose car';
     $('outline').src='assets/'+map.id+'.svg';
     $('circuit').textContent=map.name.split(',')[0];
+    $('chooseMap').querySelector('small').textContent=circuitDistances[selectedMap];
     $('diffLabel').innerHTML='<small>AI difficulty</small><strong>'+DIFFS[selectedDiff].name+'</strong>';
     $('start').classList.toggle('splitMenu',splitMode);
   }
   function render(){
-    const aspect=W/H;
+    const aspect=W/H,now=performance.now();
+    const spin=drag===null&&now>=idleAt&&!reduced.matches&&!document.hidden&&
+      picker.hidden&&$('settingsPanel').hidden&&!$('start').hidden&&!Loading.active;
+    if(spin){
+      if(!dirty&&now-lastDraw<1000/30-1)return;
+      angle=(angle+Math.min(100,now-lastDraw)*.00018)%(2*Math.PI);
+      dirty=true;
+    }
+    lastDraw=now;
     if(!dirty&&cam.aspect===aspect&&cam.userData.w===W)return;
     dirty=false;cam.userData.w=W;cam.aspect=aspect;
     cam.position.set(5.7,1.94,-7.4);cam.lookAt(0,.57,0);
     const portrait=aspect<1;
-    cam.fov=2*Math.atan(Math.max(portrait?.166:splitMode?.628:.464,.26*aspect)/aspect)*180/Math.PI;
+    cam.fov=2*Math.atan(Math.max(portrait?.166:splitMode?.628:.437,.26*aspect)/aspect)*180/Math.PI;
     cam.setViewOffset(W,H,W*(portrait?0:splitMode?.102:-.151),H*(portrait?-.06:.027),W,H);
     current.rotation.y=angle;
     renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.render(room,cam);
@@ -91,6 +104,12 @@ window.Garage=(()=>{
     };
   }
   $('closePicker').onclick=close;
+  picker.addEventListener('keydown',e=>{
+    if(e.key!=='Tab')return;
+    const choices=[...picker.querySelectorAll('button')].filter(b=>b.offsetWidth);
+    const edge=e.shiftKey?choices[0]:choices.at(-1);
+    if(document.activeElement===edge){e.preventDefault();(e.shiftKey?choices.at(-1):choices[0]).focus()}
+  });
   picker.addEventListener('click',e=>{if(e.target.closest('.lv button'))close()});
   $('prevCar').onclick=()=>pick((selected+7)%8);
   $('nextCar').onclick=()=>pick((selected+1)%8);
@@ -114,37 +133,35 @@ window.Garage=(()=>{
   function reflect(){
     for(const [key,input] of Object.entries(inputs)){
       if(input.type==='checkbox')input.checked=prefs[key];else input.value=prefs[key];
-      if(input.type==='range')input.nextSibling.textContent=prefs[key];
     }
     $('perf').hidden=!prefs.fps;
     document.body.classList.toggle('noMap',!prefs.map);
     document.body.classList.toggle('noTiming',!prefs.timing);
   }
   for(const [name,ids,settings,help] of [
-    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and reduces detail on slower devices. Epic uses the highest resolution and shadows.'],
+    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and reduces detail on slower devices. Ultra gives the longest view, highest resolution and sharpest shadows.'],
     ['Controls',['keyboardSection','gamepadSection','tiltSection'],{},'Use the throttle to accelerate. Hold the brake after stopping to reverse. Gears change automatically.'],
-    ['Audio',['soundToggle'],{master:'Master',engine:'Engine',opponents:'Opponents',tyres:'Tyres',wind:'Wind',environment:'Environment'},'Volume levels apply to all cars.'],
     ['Camera',['camToggle','mirrorSection'],{},'Switch views with C or the camera button. Mirrors use additional render passes.'],
     ['HUD',[],{map:'Circuit map',timing:'Lap timing',fps:'Performance monitor'},'The performance monitor shows frame rate, quality and 95th percentile frame time.']
   ]){
     const p=panels[name]=document.createElement('section'),b=p.button=document.createElement('button');
-    b.textContent=name;b.onclick=()=>tab(name);nav.append(b);box.insertBefore(p,$('raceActions'));
+    b.dataset.tab=name;b.textContent=name;b.onclick=()=>tab(name);nav.append(b);box.insertBefore(p,$('raceActions'));
+    p.setAttribute('aria-label',name);
     const info=document.createElement('p');info.textContent=help;p.append(info);
     for(const [key,label] of Object.entries(settings)){
       const row=document.createElement('label');row.className='gopt';row.textContent=label;
       const input=inputs[key]=document.createElement(key==='quality'?'select':'input');
       row.append(input);p.append(row);
       if(key==='quality')for(const v of ['Auto',...Graphics.presets])input.add(new Option(v,v));
-      else if(typeof prefs[key]==='boolean')input.type='checkbox';
-      else {input.type='range';input.min=0;input.max=100;row.append(document.createElement('output'))}
-      input.addEventListener(input.type==='range'?'input':'change',()=>{
-        prefs[key]=input.type==='checkbox'?input.checked:key==='quality'?input.value:+input.value;
+      else input.type='checkbox';
+      input.addEventListener('change',()=>{
+        prefs[key]=input.type==='checkbox'?input.checked:input.value;
         Graphics.save(key);reflect();dirty=true;
       });
     }
     for(const id of ids)p.append($(id));
     if(Object.keys(settings).length){
-      const reset=document.createElement('button');reset.textContent='Restore defaults';
+      const reset=document.createElement('button');reset.className='restore';reset.textContent='Restore defaults';
       reset.onclick=()=>{for(const key in settings)prefs[key]=Graphics.defaults[key];reflect();Graphics.save();dirty=true};
       p.append(reset);
     }

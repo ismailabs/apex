@@ -32,7 +32,7 @@
 <meta name="apple-mobile-web-app-title" content="Apex GP">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Full-viewport 3D canvas with trackside-timing HUD layered above. Single dark look by design. */
 :root{color-scheme:dark;--bg:#101318;--ink:#f4f5f7;--dim:#a2aab8;--acc:#e10600;--panel:rgba(16,19,24,.80);--line:#2a2f38;--card:#171b22;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -289,7 +289,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 /* Painted before the scripts load, with only compositor transforms in motion. */
 #loading{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;text-align:center;color:white;
  background:radial-gradient(ellipse at 50% 34%,#253041 0%,#0e141e 46%,#06090e 90%);font:700 clamp(12px,1.4vw,17px) Arial,sans-serif}
-#loading .signature{display:flex;align-items:center;justify-content:center;gap:.24em;font:bold italic clamp(40px,8vw,104px)/1 Arial,sans-serif;letter-spacing:-.07em}
+#loading .signature{display:flex;align-items:center;justify-content:center;gap:.24em;font:bold clamp(40px,8vw,104px)/1 Arial,sans-serif;letter-spacing:-.07em}
 #loading .signature img{width:1.45em;height:auto}
 #loading em{color:#ff3641}
 #loading .rail{margin:clamp(18px,4vh,40px) auto 16px;width:100%;height:4px;overflow:hidden;background:#ffffff1c;transform:skewX(-25deg)}
@@ -298,7 +298,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css" rel="stylesheet">
+<link href="garage.css?v=8" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -349,7 +349,7 @@ const Loading=(()=>{
   <div class="hudTag" id="p1Tag" hidden>Player 1</div>
   <div class="hud" id="hl"><div><small>Lap</small><b id="lap">1/3</b></div><div><small>Position</small><b id="rk">7th</b></div></div>
   <div class="hud" id="hr"><div><small>Lap time</small><b id="lt">0:00.000</b></div><div><small>Best lap</small><b id="bt">--</b></div></div>
-  <div class="hud" id="hs"><b id="sp">0</b> km/h<span id="gear">N</span><div id="rev"><i></i></div></div>
+  <div class="hud" id="hs"><b id="sp">0</b> <span class="unit">km/h</span><span id="gear">N</span><div id="rev"><i></i></div></div>
   <div id="dashHud" hidden aria-hidden="true">
    <div id="dashLeds"></div>
    <div class="dashRow"><b id="dashSp">0</b><small>km/h</small><span id="dashGear">N</span></div>
@@ -362,7 +362,7 @@ const Loading=(()=>{
   <div class="hudTag">Player 2</div>
   <div class="hud" id="hl2"><div><small>Lap</small><b id="lap2">1/3</b></div><div><small>Position</small><b id="rk2">14th</b></div></div>
   <div class="hud" id="hr2"><div><small>Lap time</small><b id="lt2">0:00.000</b></div><div><small>Best lap</small><b id="bt2">--</b></div></div>
-  <div class="hud" id="hs2"><b id="sp2">0</b> km/h<span id="gear2">N</span><div id="rev2"><i></i></div></div>
+  <div class="hud" id="hs2"><b id="sp2">0</b> <span class="unit">km/h</span><span id="gear2">N</span><div id="rev2"><i></i></div></div>
   <div id="msg2"></div>
  </div>
  <canvas id="map" aria-label="Track minimap"></canvas>
@@ -381,24 +381,24 @@ const Loading=(()=>{
  </header>
  <div id="spinZone" title="Drag to rotate the car"></div>
  <section id="machine">
+  <div id="garageMeter" aria-hidden="true"></div>
   <span id="brand"></span>
   <h1 id="model"></h1>
-  <div id="motor"></div>
-  <div id="figures"></div>
-  <div class="arrows"><button id="prevCar" aria-label="Previous car">‹</button><button id="carLabel">Garage</button><button id="nextCar" aria-label="Next car">›</button></div>
+  <div class="arrows"><button id="prevCar" aria-label="Previous car"></button><button id="carLabel">Garage</button><button id="nextCar" aria-label="Next car"></button></div>
  </section>
- <div class="drawer" id="picker" hidden>
-   <div class="pickerTitle"><strong id="pickTitle"></strong><button id="closePicker">Close ×</button></div>
+ <div class="drawer" id="picker" role="dialog" aria-labelledby="pickTitle" hidden>
+   <div class="pickerTitle"><strong id="pickTitle"></strong><button id="closePicker">Close</button></div>
  <div class="lv" id="carList"></div>
- <div class="lv" id="mapList"></div>
+ <div class="lv" id="mapList" role="group" aria-label="Circuit"></div>
  <div class="lv five" id="diffList" role="group" aria-label="AI difficulty"></div>
  <p id="diffDesc" class="diffDesc" aria-live="polite"></p>
  </div>
  <div id="gridSetup">
   <button id="chooseMap"><img id="outline" alt=""><span><small>Circuit</small><strong id="circuit"></strong></span></button>
+  <label class="opponentSetting" for="opponents">Rivals<select id="opponents" aria-label="Opponents"><option value="ai">With AI</option><option value="solo">Solo</option></select></label>
   <button id="diffLabel"></button>
  <label class="lapSetting" for="lapCount">Laps <select id="lapCount" aria-label="Race laps"></select></label>
-  <button class="go" id="goBtn">Start race <span>›</span></button>
+  <button class="go" id="goBtn">Start race</button>
  </div>
  <footer><span id="garageIndex"></span><span id="spinHint">Drag to rotate</span><button id="startGyroBtn">Gyro controls</button></footer>
  <p id="splitWarn" hidden></p><p id="ctrlHint" hidden></p>
@@ -445,10 +445,10 @@ const Loading=(()=>{
   <h1>Lobby</h1><span id="roomCode"></span>
   <label class="lapSetting" for="roomLapCount">Race laps <select id="roomLapCount" aria-label="Race laps"></select></label>
   <div class="accountBar"><span id="roomLobbySignedIn"></span><span aria-hidden="true">·</span><button type="button" id="roomLobbySignOut">Sign out</button></div>
-  <p id="roomMapLine" hidden>Map: <b id="roomMapName"></b></p>
+  <p id="roomMapLine" hidden>Circuit <b id="roomMapName"></b></p>
   <ol id="roomPlayers" aria-label="Room players"></ol>
   <div class="lvLabel">Choose your car</div><div id="lobbyCarHost"></div>
-  <div id="lobbyMapPicker" hidden><div class="lvLabel">Choose the map (leader)</div><div id="lobbyMapHost"></div></div>
+  <div id="lobbyMapPicker" hidden><div class="lvLabel">Choose circuit (leader)</div><div id="lobbyMapHost"></div></div>
   <p id="roomMessage" role="status" aria-live="polite"></p>
   <p id="startRaceHint" hidden>At least two players are required to start the race.</p>
   <div class="btnRow"><button type="button" class="sec" id="readyBtn">Ready</button><button type="button" class="go" id="startRaceBtn" hidden>Start Race</button><button type="button" class="sec" id="retryPeersBtn" hidden>Retry Connections</button><button type="button" class="sec" id="leaveRoomBtn">Leave Lobby</button></div>
@@ -478,7 +478,7 @@ const Loading=(()=>{
   <button type="button" class="go" id="homeBtn">Return to Home</button>
  </div>
 </div></div>
-<div id="tools"><button type="button" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button><button type="button" id="fsBtn">Full screen (F)</button></div>
+<div id="tools"><button type="button" id="settingsBtn" aria-label="Settings"><span>Settings</span></button><button type="button" id="fsBtn">Full screen (F)</button></div>
 <div id="installNotice" role="region" aria-label="Install Apex GP" aria-live="polite" hidden>
  <p id="installNoticeText"></p>
  <button type="button" class="primary" id="installAction">Install</button>
@@ -486,8 +486,8 @@ const Loading=(()=>{
 </div>
 <div id="touchUI" hidden>
  <div id="steerPad">
-  <button type="button" class="tbtn" id="tLeft" aria-label="Steer left">◀</button>
-  <button type="button" class="tbtn" id="tRight" aria-label="Steer right">▶</button>
+  <button type="button" class="tbtn" id="tLeft" aria-label="Steer left"></button>
+  <button type="button" class="tbtn" id="tRight" aria-label="Steer right"></button>
  </div>
  <div id="pedalPad">
   <button type="button" class="tbtn" id="tHb" aria-label="Handbrake">DRIFT</button>
@@ -501,9 +501,8 @@ const Loading=(()=>{
 </div>
 <div id="settingsPanel" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
  <div class="gbox">
-  <div class="ghead"><h2 id="settingsTitle">Settings</h2><button type="button" class="gclose" id="settingsClose">Close</button></div>
+  <div class="ghead"><h2 id="settingsTitle">Settings</h2><button type="button" id="soundToggle" aria-pressed="true">Sound on</button><button type="button" class="gclose" id="settingsClose">Close</button></div>
   <div class="gactions">
-   <button type="button" id="soundToggle" aria-pressed="false">Sound: ON</button>
    <button type="button" id="camToggle">Camera: Chase cam</button>
    <button type="button" id="fsSettingsBtn" hidden>Full screen</button>
   </div>
@@ -593,9 +592,9 @@ const Loading=(()=>{
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="circuits.js"></script>
+<script src="circuits.js?v=8"></script>
 <script src="dynamics.js"></script>
-<script src="graphics.js"></script>
+<script src="graphics.js?v=8"></script>
 <script src="maps.js"></script>
 <script src="net-codec.js"></script>
 <script>
@@ -841,7 +840,7 @@ function skidSeg(a,b,w,y=.056){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
 </script>
-<script src="sound.js"></script>
+<script src="sound.js?v=8"></script>
 <script>
 
 /* ================= GAME STATE ================= */
@@ -959,7 +958,9 @@ function mkCar(slot,useSplit=splitRace){
  return Object.assign({spec:Dynamics.profiles[car.id],slot,isP,playerIdx,x:p[0],z:p[1],a:T[i],vx:0,vz:0,vf:0,vl:0,spd:0,idx:i,lat:gridLat(slot),laps:0,maxLaps:0,st:0,thr:0,brk:0,hb:false,skid:false,
   onTrack:true,onCurb:false,done:false,finishT:0,lapStart:0,best:Infinity,stuck:0,lw:null,rw:null,roll:0,pitch:0,prevVf:0,m:models[slot]},cfg)}
 function respawn(c){Dynamics.reset(c);const i=c.idx;c.x=P[i][0];c.z=P[i][1];c.a=T[i];c.vx=c.vz=c.vf=c.vl=c.spd=c.st=0;c.lat=0;c.lw=c.rw=null;c.skid=false;if(c.isP){if(c.playerIdx===0)camSnap=true;if(c.playerIdx>=0)camStates[c.playerIdx].snap=true}}
+function soloRace(){return !onlineRaceMode&&!splitRace&&$('opponents').value==='solo'}
 function newGrid(){
+ $('rk').parentElement.hidden=soloRace();
  if(onlineRaceMode){
   for(const m of models)m.group.visible=false;
   const c=mkCar(PLAYER_SLOT,false);c.slot=onlineLocalSlot;c.m=models[PLAYER_SLOT];c.name='You';c.isP=true;c.playerIdx=0;
@@ -968,12 +969,12 @@ function newGrid(){
   for(const remote of onlineRemoteCars){remote.model.group.visible=false;scene.remove(remote.model.group);}
   onlineRemoteCars=[];syncModel(pl);return;
  }
- if(splitRace&&splitNoAiRace){
+ if(soloRace()||splitNoAiRace){
   for(const m of models)m.group.visible=false;
   const placeSlot=(c,s)=>{c.slot=s;const i=gridIdx(s),p=at(i,gridLat(s));c.x=p[0];c.z=p[1];c.a=T[i];c.idx=i;c.lat=gridLat(s);c.m.group.visible=true;return c};
-  pl=placeSlot(mkCar(PLAYER_SLOT,true),0);
-  pl2=placeSlot(mkCar(PLAYER2_SLOT,true),1);
-  cars=[pl,pl2];cars.forEach(c=>syncModel(c));return;
+  pl=placeSlot(mkCar(PLAYER_SLOT,splitRace),0);
+  pl2=splitRace?placeSlot(mkCar(PLAYER2_SLOT,true),1):null;
+  cars=splitRace?[pl,pl2]:[pl];cars.forEach(c=>syncModel(c));return;
  }
  for(const m of models)m.group.visible=true;
  cars=Array.from({length:TOTAL_CARS},(_,s)=>mkCar(s,splitRace));pl=cars[PLAYER_SLOT];pl2=splitRace?cars[PLAYER2_SLOT]:null;cars.forEach(c=>syncModel(c))}
@@ -1284,7 +1285,7 @@ function init(){
  $('start').hidden=$('end').hidden=$('settingsPanel').hidden=$('splitResizeWarn').hidden=true;
  $('hud').hidden=false;$('hudP2').hidden=!splitRace;$('splitDivider').hidden=!splitRace;$('p1Tag').hidden=!splitRace;$('msg1').hidden=!splitRace;
  $('touchUI').hidden=splitRace||!mobileUI;$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';$('lights').textContent='';
- $('rk').textContent=ord[splitNoAiRace?0:PLAYER_SLOT];$('lap').textContent='1/'+LAPS;$('lt').textContent=fmt(0);$('bt').textContent='--';$('sp').textContent='0';$('gear').textContent='N';$('rev').firstChild.style.width='0';
+ $('rk').textContent=ord[pl.slot];$('lap').textContent='1/'+LAPS;$('lt').textContent=fmt(0);$('bt').textContent='--';$('sp').textContent='0';$('gear').textContent='N';$('rev').firstChild.style.width='0';
  if(splitRace){
   $('rk2').textContent=ord[splitNoAiRace?1:PLAYER2_SLOT];$('lap2').textContent='1/'+LAPS;$('lt2').textContent=fmt(0);$('bt2').textContent='--';$('sp2').textContent='0';$('gear2').textContent='N';$('rev2').firstChild.style.width='0';
  }
@@ -1584,7 +1585,7 @@ function updatePlayerHUD(c,ids,fallbackSlot){
 function updateHUD(){
  if(S!=='race'&&S!=='count')return;
  syncDashVisibility();
- updatePlayerHUD(pl,{rk:'rk',lap:'lap',lt:'lt',bt:'bt',sp:'sp',gear:'gear',rev:'rev'},splitNoAiRace?0:PLAYER_SLOT);
+ updatePlayerHUD(pl,{rk:'rk',lap:'lap',lt:'lt',bt:'bt',sp:'sp',gear:'gear',rev:'rev'},pl.slot);
  if(splitRace&&pl2)updatePlayerHUD(pl2,{rk:'rk2',lap:'lap2',lt:'lt2',bt:'bt2',sp:'sp2',gear:'gear2',rev:'rev2'},splitNoAiRace?1:PLAYER2_SLOT);
 }
 
@@ -1956,6 +1957,13 @@ function updateSun(targetCar=pl){
 
 /* ================= RESULTS ================= */
 function renderResults(){
+ $('table').hidden=soloRace();
+ if(soloRace()){
+  $('table').replaceChildren();
+  $('podium').hidden=true;
+  $('pos').textContent='Solo complete';
+  return;
+ }
  if(onlineRaceMode){
   $('podium').replaceChildren();$('podium').hidden=true;
   const rows=sortedOnlineRows();
@@ -2002,6 +2010,9 @@ addEventListener('keydown',e=>{
  if(!$('settingsPanel').hidden&&e.code!=='Escape')return;
  if(e.code==='KeyF'&&!mobileUI){e.preventDefault();toggleFullscreen();return}
  if(e.code==='Escape'&&$('settingsPanel').hidden&&!$('picker').hidden){$('closePicker').click();return}
+ if(e.code==='Escape'&&!$('picker').hidden&&$('settingsPanel').hidden){
+  e.preventDefault();$('closePicker').click();return;
+ }
  if(e.code==='Escape'&&$('rotateWarn').hidden){e.preventDefault();toggleSettings($('settingsPanel').hidden);return}
  if(e.code==='KeyR'&&S==='race'){if(!splitRace){respawn(pl);wrongT=0}else if(pl&&!pl.done){respawn(pl);wrongT=0}}
  if((e.code==='Slash'||e.code==='Backslash')&&S==='race'&&splitRace&&pl2&&!pl2.done){respawn(pl2);wrongT2=0}
@@ -2065,7 +2076,8 @@ function checkOrientation(){
   if(paused){clearTouch();GYRO.resetMotion();for(const k in K)K[k]=0;if(AC&&AC.state==='running')AC.suspend()}
   else{if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();resize()}}}
 // A remote race can start without a local gesture. Arm the next tap in that case.
-let autoFullPending=true,fullRequestActive=false;
+let autoFullPending=true,fullRequestActive=false,manualWindow=false;
+const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
 function inFullscreen(){
  return !!(document.fullscreenElement||document.webkitFullscreenElement||matchMedia('(display-mode: fullscreen)').matches)
 }
@@ -2077,7 +2089,7 @@ function tryMobileFullscreen(){
  void enterFullscreen()
 }
 function armRaceFullscreen(){
- if(!mobileUI)return;
+ if(!mobileUI||manualWindow)return;
  autoFullPending=!inFullscreen();
  if(autoFullPending)tryMobileFullscreen();
  else lockMobileLandscape()
@@ -2094,11 +2106,11 @@ async function enterFullscreen(){
  fullRequestActive=true;
  const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
  try{
-  if(req&&!inFullscreen())await req.call(el,{navigationUI:'hide'})
+  if(req&&!fullscreenElement())await req.call(el,{navigationUI:'hide'})
  }catch(_){
   // A denied request must not block play or repeat on every control tap.
  }finally{fullRequestActive=false}
- await lockMobileLandscape();
+ if(fullscreenElement())void lockMobileLandscape();
  resize();checkOrientation();syncFsUI()}
 async function lockMobileLandscape(){
  if(/Android/i.test(navigator.userAgent))try{await screen.orientation?.lock?.('landscape')}catch(_){}
@@ -2106,21 +2118,37 @@ async function lockMobileLandscape(){
 function syncFsUI(){
  const supported=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
  const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
- const standalone=!active&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||inFullscreen());
+ const standalone=!active&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||(!supported&&inFullscreen()));
  $('fsBtn').hidden=standalone;
  $('fsBtn').textContent=active?'Exit full screen':mobileUI?'Full':'Full screen (F)';
  $('fsSettingsBtn').hidden=!supported||standalone;
+ $('fsSettingsBtn').setAttribute('aria-pressed',active);
+ $('fsBtn').setAttribute('aria-pressed',active);
  $('fsSettingsBtn').textContent=active?'Exit full screen':'Full screen';
 }
-function toggleFullscreen(){
+async function toggleFullscreen(){
+ if(fullRequestActive)return;
  autoFullPending=false;
- if(document.fullscreenElement||document.webkitFullscreenElement){const ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex)try{ex.call(document)}catch(_){}}
- else if(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)enterFullscreen();
- else showIosInstallInstructions();
+ if(!fullscreenElement()){
+  manualWindow=false;
+  if(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)return enterFullscreen();
+  return showIosInstallInstructions();
+ }
+ manualWindow=true;
+ fullRequestActive=true;
+ try{
+  await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+ }catch(_){
+  // Browser policy can reject a transition. Keep the next tap available.
+ }finally{fullRequestActive=false;syncFsUI();resize();checkOrientation()}
 }
-$('fsBtn').onclick=e=>{e.currentTarget.blur();toggleFullscreen()};
-document.addEventListener('fullscreenchange',()=>{syncFsUI();resize();checkOrientation()});
-document.addEventListener('webkitfullscreenchange',()=>{syncFsUI();resize();checkOrientation()});
+$('fsBtn').onclick=e=>{e.currentTarget.blur();void toggleFullscreen()};
+function fullscreenChanged(){
+ autoFullPending=false;
+ syncFsUI();resize();checkOrientation();
+}
+for(const event of ['fullscreenchange','webkitfullscreenchange','fullscreenerror','webkitfullscreenerror'])
+ document.addEventListener(event,fullscreenChanged);
 addEventListener('resize',()=>{resize();checkOrientation()});
 addEventListener('orientationchange',()=>{resize();checkOrientation()});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{resize();checkOrientation()});
@@ -2588,6 +2616,7 @@ const GAMEPAD=(()=>{
 function syncSettingsUI(){
  const inRace=driving();
  $('settingsTitle').textContent=inRace?(onlineRaceMode?'Settings (Race Live)':'Paused — Settings'):'Settings';
+ $('settingsClose').classList.toggle('resume',inRace);
  $('settingsClose').textContent=inRace?'Resume':'Close';
  $('raceActions').hidden=!inRace;
  $('resetCarBtn').disabled=S!=='race'||pl.done;
@@ -2742,7 +2771,7 @@ function syncSplitInputUI(disconnectedIdx){
   if(!sel)return;
   const otherDev=playerDevices[1-pIdx];
   sel.replaceChildren();
-  const ko=document.createElement('option');ko.value='kbd';ko.textContent=pIdx===0?'Keyboard (W A S D + Space)':'Keyboard (Arrows + R-Shift)';sel.appendChild(ko);
+  const ko=document.createElement('option');ko.value='kbd';ko.textContent=pIdx===0?'WASD + Space':'Arrows + R Shift';sel.appendChild(ko);
   for(const p of pads){
    const o=document.createElement('option');o.value='gp:'+p.index;
    o.textContent=`Controller ${p.index+1}: ${p.name}`+(otherDev===o.value?' (used by P'+(2-pIdx)+')':'');
@@ -2759,10 +2788,12 @@ var onGamepadListChanged=idx=>syncSplitInputUI(idx);
 function syncSplitAiUI(){
  $('splitAiOnBtn').classList.toggle('on',!splitNoAi);$('splitAiOnBtn').setAttribute('aria-pressed',!splitNoAi);
  $('splitAiOffBtn').classList.toggle('on',splitNoAi);$('splitAiOffBtn').setAttribute('aria-pressed',splitNoAi);
- const hideDiff=splitMode&&splitNoAi;
+ $('opponents').parentElement.hidden=splitMode;
+ const hideDiff=splitMode?splitNoAi:$('opponents').value==='solo';
  $('diffLabel').hidden=hideDiff;$('diffList').hidden=hideDiff;$('diffDesc').hidden=hideDiff;
  if(window.Garage)Garage.refresh();
 }
+$('opponents').onchange=syncSplitAiUI;
 $('splitAiOnBtn').onclick=()=>{splitNoAi=false;syncSplitAiUI()};
 $('splitAiOffBtn').onclick=()=>{splitNoAi=true;syncSplitAiUI()};
 function setMode(isSplit){
@@ -2821,12 +2852,14 @@ CARS.forEach((car,i)=>{
  b.onclick=()=>pick(i);
  list.appendChild(b);
 });
+// Measure each sampled loop once, including Classic. The lobby reuses these buttons.
+const circuitDistances=APEX_MAPS.LIST.map(m=>(APEX_MAPS.buildTrackData(m).LEN/1000).toFixed(3)+' km');
 const mList=$('mapList');
 APEX_MAPS.LIST.forEach((m,i)=>{
  const b=document.createElement('button');
  b.id='m'+i; b.setAttribute('aria-pressed',i===selectedMap);
  if(i===selectedMap)b.className='on';
-  b.innerHTML='<img src="assets/'+m.id+'.svg" alt=""><b>'+m.name.split(',')[0]+'</b>';
+  b.innerHTML='<img src="assets/'+m.id+'.svg" alt=""><b>'+m.name.split(',')[0]+'</b><small>'+circuitDistances[i]+'</small>';
  b.onclick=()=>pickMap(i);
  mList.appendChild(b);
 });
@@ -2843,7 +2876,7 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js"></script>
+<script src="garage.js?v=8"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -2883,7 +2916,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js');
+ await import('./lobby-ui.js?v=8');
 }
 </script>
 </body>

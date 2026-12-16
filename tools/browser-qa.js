@@ -37,6 +37,21 @@ fs.mkdirSync(folder,{recursive:true});
     assert(await p.evaluate(()=>mobileUI&&!document.fullscreenElement));
     await p.tap('#settingsBtn');
     await full();
+    for(let i=0;i<3;i++){
+      await p.tap('#fsSettingsBtn');
+      await p.waitForFunction(()=>!document.fullscreenElement&&!fullRequestActive);
+      assert.equal(await p.textContent('#fsSettingsBtn'),'Full screen');
+      await p.tap('#fsSettingsBtn');
+      await full();
+      assert.equal(await p.textContent('#fsSettingsBtn'),'Exit full screen');
+    }
+    await exit();
+    await p.evaluate(()=>document.documentElement.requestFullscreen=()=>Promise.reject(new Error('denied')));
+    await p.tap('#fsSettingsBtn');
+    assert(await p.evaluate(()=>!fullRequestActive&&!document.fullscreenElement));
+    await p.evaluate(()=>delete document.documentElement.requestFullscreen);
+    await p.tap('#fsSettingsBtn');
+    await full();
     await p.tap('nav button:text("HUD")');
     await p.check('section:visible input[type=checkbox] >> nth=2');
     await exit();
@@ -52,10 +67,19 @@ fs.mkdirSync(folder,{recursive:true});
     await snap('mobile-hud');
     await exit();
     await p.tap('#settingsBtn');
-    await p.tap('#restartRaceBtn');
+    await p.tap('nav button:text("Graphics")');
+    await p.tap('#fsSettingsBtn');
     await full();
+    await p.tap('#fsSettingsBtn');
+    await p.waitForFunction(()=>!document.fullscreenElement&&!fullRequestActive);
+    await p.tap('#settingsClose');
+    await p.tap('#tCam');
+    assert(await p.evaluate(()=>!document.fullscreenElement));
+    await p.tap('#settingsBtn');
+    await p.tap('#restartRaceBtn');
+    assert(await p.evaluate(()=>!document.fullscreenElement));
     await p.waitForFunction(()=>!Loading.active&&S==='count');
-    console.log('Mobile first tap, manual exit, start, transparent live HUD and restart passed');
+    console.log('Mobile first tap, repeated toggles, denial recovery, start, live HUD and windowed restart passed');
   }else if(process.argv.includes('--bench')){
     console.log('Circuit mode tier FPS p95ms draws triangles buildMs geometries textures speed state');
     for(const [idx,split] of [[3,false],[4,false],[1,false],[2,false],[0,false],[3,true],[4,true],[1,true],[2,true],[3,false]]){
@@ -156,6 +180,20 @@ fs.mkdirSync(folder,{recursive:true});
   if(!Number.isFinite(peak)||peak>1||rms<.01)throw Error(spec.id+' peak '+peak+' RMS '+rms);
   out.push({id:spec.id,peak:peak.toFixed(2),rms:rms.toFixed(3),data:Array.from(data,n=>Math.round(n*32767))});
  }
+ // Measure stereo energy with the other driver across the circuit and no AI.
+ const stereo=new OfflineAudioContext(2,22050,22050);
+ AC=stereo;
+ const masterSplit=stereo.createGain();masterSplit.connect(stereo.destination);
+ const mixSplit=createMix(stereo,masterSplit);
+ const player=(spec,x,rpm)=>({spec,x,z:0,a:0,spd:0,gear:2,onTrack:true,thr:1,load:1,rpm});
+ const a=player(Dynamics.profiles.laferrari,0,3200),b=player(Dynamics.profiles.chiron,800,5100);
+ mixSplit(true,a,[a,b],false,false,0,b);
+ const buffer=await stereo.startRendering();
+ const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+ // Undo the equal-power pans. Each residual isolates one local engine.
+ const bleed=Math.tan(.68*Math.PI/4);
+ const residual=(a,b)=>Math.sqrt(a.reduce((s,v,i)=>s+(v-bleed*b[i])**2,0)/a.length);
+ if(!(residual(left,right)>.005&&residual(right,left)>.005))throw Error('Missing split driver');
  AC=null;return out;
 });
 const samples=rendered.flatMap(o=>o.data),bytes=samples.length*2,wav=Buffer.alloc(44+bytes);
@@ -163,11 +201,25 @@ wav.write("RIFF");wav.writeUInt32LE(36+bytes,4);wav.write("WAVEfmt ",8);wav.writ
 require("node:fs").writeFileSync(path.join(folder,'audio.wav'),wav);
 console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
   }else{
+    await p.waitForSelector('#loading',{state:'hidden'});
     await p.click('#carLabel');await p.click('#b2');
     await p.click('#chooseMap');await p.click('#m4');
     await p.click('#diffLabel');await p.click('#d1');
     assert.deepEqual(await p.evaluate(()=>[selected,selectedMap,selectedDiff]),[2,4,1]);
-    await p.click('#settingsBtn');assert.deepEqual(await p.locator('#settingsPanel nav button').allTextContents(),['Graphics','Controls','Audio','Camera','HUD']);
+    assert.deepEqual(await p.locator('#mapList small').allTextContents(),
+      ['2.047 km','5.542 km','3.335 km','7.004 km','5.891 km']);
+    await p.selectOption('#opponents','solo');
+    assert(await p.isHidden('#diffLabel'));
+    await p.evaluate(()=>{pickMap(0);LAPS=1;init()});
+    assert.deepEqual(await p.evaluate(()=>[cars.length,pl.slot,$('rk').parentElement.hidden]),[1,0,true]);
+    await p.evaluate(()=>{S='race';raceT=90;pl.laps=2;lapEv(pl)});
+    await p.waitForSelector('#end');
+    assert.deepEqual(await p.evaluate(()=>[$('pos').textContent,pl.best,$('table').hidden]),['Solo complete',90,true]);
+    await p.click('#homeBtn');
+    await p.selectOption('#opponents','ai');
+    assert(await p.isVisible('#diffLabel'));
+    await p.evaluate(()=>{init();if(cars.length!==16)throw Error('Missing AI');quitToHome()});
+    await p.click('#settingsBtn');assert.deepEqual(await p.locator('#settingsPanel nav button').allTextContents(),['Graphics','Controls','Camera','HUD']);
     await p.click('nav button:text("HUD")');
     await p.check('section:visible input[type=checkbox] >> nth=2');
     await p.click('#settingsClose');
