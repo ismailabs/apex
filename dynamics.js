@@ -15,6 +15,12 @@ const Dynamics=(()=>{
   define('svj','Lamborghini','6.5 L V12',12,false,4.943,2.098,1.136,2.7,1725,.57,566,8700,350,[92,142,191,239,281,324,380]);
   define('valkyrie','Aston Martin','6.5 L V12 Hybrid',12,false,4.5,1.965,1.07,2.77,1345,.57,865,11100,355,[106,150,197,247,292,332,371]);
   define('m720s','McLaren','4.0 L V8 Twin Turbo',8,true,4.543,1.93,1.196,2.67,1495,.58,530,8500,341,[93,142,192,240,284,322,368]);
+  profiles.mp44.openWheel=true;
+  for(const id of ['w11','rb20','w16']){
+    define(id,id==='rb20'?'Red Bull Racing':'Mercedes-AMG','1.6 L V6 Turbo Hybrid',6,true,
+      5.46,2,1.15,3.6,798,.60,735,12500,335,[87,129,174,213,252,289,321,348]);
+    profiles[id].openWheel=true;
+  }
   function reset(c){
     c.gear=1;c.rpm=c.spec.idle;c.shiftTime=c.ax=c.ay=c.load=c.steerAngle=0;
   }

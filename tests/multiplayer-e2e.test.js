@@ -915,6 +915,19 @@ async function runTests() {
     }
     console.log('  -> Real PeerJS WebRTC DataChannel open on both Host and Guest.');
 
+    async function selectModel(client,id) {
+      await client.evalFn(`document.querySelectorAll('#lobbyCarHost button')[CARS.findIndex(c=>c.id==='${id}')].click()`);
+      await waitFor(()=>client.evalFn(`CARS[selected].id==='${id}'`),5000,'select '+id);
+    }
+    async function verifyModels(local,remote) {
+      for(const [client,mine,theirs] of [[host,local,remote],[guest,remote,local]]) {
+        const ids=await client.evalFn(`[pl.m.carId,onlineRemoteCars[0].model.carId,onlineRemoteCars[0].spec.id,onlineRemoteCars[0].model.group.visible]`);
+        assert.deepStrictEqual(ids,[mine,theirs,theirs,true]);
+      }
+      console.log('  -> Verified local and visible remote models:',local,remote);
+    }
+    await selectModel(host,'w11');
+    await selectModel(guest,'rb20');
     // Ready -> Start Race race-condition test (400ms DB delay on set_ready)
     coordinator.setReadyDelay(450);
     await host.evalFn(`document.getElementById('readyBtn').click()`);
@@ -965,6 +978,7 @@ async function runTests() {
       }
     `)));
     await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 8000, 'race state GO');
+    await verifyModels('w11','rb20');
     await Promise.all([
       host.evalFn(`K.KeyW = 1;`),
       guest.evalFn(`K.KeyW = 1;`),
@@ -1029,6 +1043,7 @@ async function runTests() {
     // Test temporary PeerJS link disconnect & automatic recovery mid-race
     await guest.evalFn(`window.APEX_MULTIPLAYER_NET.links.get('00000000-0000-4000-8000-000000000001')?.fast?.close()`);
     await waitFor(() => host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1`), 15000, 'PeerJS auto-reconnected mid-race');
+    await verifyModels('w11','rb20');
     console.log('  -> Mid-race PeerJS disconnect recovered automatically.');
 
     // Finish Race #1: place Host and Guest just before finish line on lap LAPS and drive across
@@ -1052,12 +1067,14 @@ async function runTests() {
       const gl = await guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('readyBtn').textContent === 'Ready'`);
       return hl && gl;
     }, 10000, 'both returned to lobby');
+    await selectModel(host,'w16');
 
     await host.evalFn(`document.getElementById('readyBtn').click()`);
     await guest.evalFn(`document.getElementById('readyBtn').click()`);
     await waitFor(() => host.evalFn(`!document.getElementById('startRaceBtn').disabled`), 6000, 'host ready for Race #2');
     await host.evalFn(`document.getElementById('startRaceBtn').click()`);
     await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 10000, 'Race #2 started');
+    await verifyModels('w16','rb20');
     console.log('  -> Race #2 (rematch) started cleanly!');
 
     // Verify leader can return to lobby and kick Guest in lobby cleanly
@@ -1081,17 +1098,24 @@ async function runTests() {
     await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, solo.sessionId);
     await solo.navigate(`${baseUrl}/`);
     await waitFor(() => solo.evalFn(`typeof init === 'function' && !Loading.active`), 45000, 'solo load');
-    for (const count of [1, 3, 20]) {
+    const cases=[[1,8,'w11',9,'rb20'],[3,9,'rb20',8,'w11'],[20,10,'w16',10,'w16']];
+    for (const [count,index,id] of cases) {
+      await solo.evalFn(`document.getElementById('b${index}').click()`);
       await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");
       await waitFor(() => solo.evalFn("!Loading.active && (S === 'count' || S === 'race')"), 30000, 'single-player ' + count + '-lap race start');
+      assert.strictEqual(await solo.evalFn('pl.m.carId'),id);
       assert.strictEqual(await solo.evalFn('LAPS'), count, 'single-player uses ' + count + ' laps');
       assert.strictEqual(await solo.evalFn("document.getElementById('lap').textContent"), '1/' + count);
       await solo.evalFn('quitToHome()');
     }
     await solo.evalFn("document.getElementById('modeSplitBtn').click()");
-    for (const count of [1, 3, 20]) {
+    for (const [count,index,id,second,id2] of cases) {
+      await solo.evalFn(`document.getElementById('b${index}').click()`);
+      await solo.evalFn(`document.querySelectorAll('#carListP2 button')[${second}].click()`);
       await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");
       await waitFor(() => solo.evalFn("!Loading.active && splitRace === true && (S === 'count' || S === 'race') && Boolean(pl2)"), 30000, 'split-screen ' + count + '-lap race start');
+      assert.deepStrictEqual(await solo.evalFn('[pl.m.carId,pl2.m.carId,pl.m.group!==pl2.m.group]'),
+        [id,id2,true]);
       assert.strictEqual(await solo.evalFn('LAPS'), count, 'split-screen uses ' + count + ' laps');
       assert.strictEqual(await solo.evalFn("document.getElementById('lap').textContent"), '1/' + count);
       assert.strictEqual(await solo.evalFn("document.getElementById('lap2').textContent"), '1/' + count);

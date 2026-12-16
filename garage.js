@@ -34,7 +34,7 @@ window.Garage=(()=>{
     group.children[m.group.children.indexOf(m.midCar)].visible=false;
     group.children[m.group.children.indexOf(m.distant)].visible=false;
     const shell=group.children[m.group.children.indexOf(m.body)];
-    if(m.carId!=='mp44'){
+    if(!Dynamics.profiles[m.carId].openWheel){
       shell.children[m.body.children.indexOf(m.helmet)].visible=false;
       shell.children[m.body.children.indexOf(m.visor)].visible=false;
     }
@@ -59,9 +59,9 @@ window.Garage=(()=>{
     }
     dirty=true;
     ticks.forEach((tick,i)=>tick.classList.toggle('active',i===selected));
-    $('brand').textContent=spec.make;
-    $('model').textContent=car.name.replace(spec.make+' ','');
-    $('garageIndex').textContent='Garage   /   0'+(selected+1)+'   —   0'+CARS.length;
+    $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
+    $('model').textContent=car.short||car.name.replace(spec.make+' ','');
+    $('garageIndex').textContent='Garage   /   '+String(selected+1).padStart(2,'0')+'   —   '+CARS.length;
     $('carLabel').textContent=splitMode?'Player 1 car':'Choose car';
     $('outline').src='assets/'+map.id+'.svg';
     $('circuit').textContent=map.name.split(',')[0];
@@ -111,13 +111,13 @@ window.Garage=(()=>{
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?choices.at(-1):choices[0]).focus()}
   });
   picker.addEventListener('click',e=>{if(e.target.closest('.lv button'))close()});
-  $('prevCar').onclick=()=>pick((selected+7)%8);
-  $('nextCar').onclick=()=>pick((selected+1)%8);
+  $('prevCar').onclick=()=>pick((selected+CARS.length-1)%CARS.length);
+  $('nextCar').onclick=()=>pick((selected+1)%CARS.length);
   document.addEventListener('keydown',e=>{
     if(S!=='menu'||!$('settingsPanel').hidden||!$('online').hidden||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.tagName==='SELECT')return;
     e.preventDefault();
     const dir=e.key==='ArrowRight'?1:-1;
-    if(picker.hidden)pick((selected+8+dir)%8);
+    if(picker.hidden)pick((selected+CARS.length+dir)%CARS.length);
     else {
       const buttons=[...picker.querySelectorAll('.lv button')].filter(b=>b.offsetWidth);
       buttons[(buttons.indexOf(document.activeElement)+buttons.length+dir)%buttons.length]?.focus();

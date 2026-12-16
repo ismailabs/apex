@@ -18,7 +18,7 @@ selectedDiff=difficulty;
 const specs=Object.values(Dynamics.profiles);
 const cars=Array.from({length:16},(_,s)=>{
   const idx=gridIdx(s),lat=gridLat(s),[x,z]=at(idx,lat);
-  const c={...tuneAI(AI_CFG[s]||AI_SPEC[0]),spec:specs[s%8],idx,lat,x,z,a:T[idx],vx:0,vz:0,vf:0,vl:0,spd:0,st:0,
+  const c={...tuneAI(AI_CFG[s]||AI_SPEC[0]),spec:specs[s%specs.length],idx,lat,x,z,a:T[idx],vx:0,vz:0,vf:0,vl:0,spd:0,st:0,
     isP:false,onTrack:true,laps:0,maxLaps:0,best:Infinity,stuck:0,rng:mkRng(s+1),mist:0};
   Dynamics.reset(c);return c;
 });

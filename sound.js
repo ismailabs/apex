@@ -31,6 +31,7 @@ function createMix(ac,output){
  const ground=texture(buses.environment,'lowpass',180,.7);
  // Harmonic falloff, exhaust resonance, intake ratio, firing irregularity.
  const colours={
+   w11:[5.9,2250,1,.21],rb20:[5.9,2250,1,.21],w16:[5.9,2250,1,.21],
    mp44:[5.9,2250,1,.21],laferrari:[4.2,1350,.5,.16],chiron:[1.8,430,.25,.25],
    jesko:[3.2,780,.5,.32],gt3rs:[4.8,980,.5,.30],svj:[5.4,1640,1,.15],
    valkyrie:[6.6,2100,1,.12],m720s:[3.7,1110,.5,.22]

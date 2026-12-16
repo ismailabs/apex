@@ -298,7 +298,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=8" rel="stylesheet">
+<link href="garage.css?v=9" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -592,9 +592,9 @@ const Loading=(()=>{
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="circuits.js?v=8"></script>
+<script src="circuits.js?v=9"></script>
 <script src="dynamics.js"></script>
-<script src="graphics.js?v=8"></script>
+<script src="graphics.js?v=9"></script>
 <script src="maps.js"></script>
 <script src="net-codec.js"></script>
 <script>
@@ -840,7 +840,7 @@ function skidSeg(a,b,w,y=.056){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
 </script>
-<script src="sound.js?v=8"></script>
+<script src="sound.js?v=9"></script>
 <script>
 
 /* ================= GAME STATE ================= */
@@ -921,14 +921,16 @@ function tuneAI(d){const D=DIFFS[selectedDiff];
   bm:clamp(D.brake*d.brk,.55,1.85),steer:D.steer,look:D.look,react:D.react*d.agg,gap:clamp(D.gap/d.agg,4.2,10),
   obsLook:D.obsLook,obsClear:D.obsClear,mistake:D.mistake*d.err}}
 const AI_CFG=Array.from({length:TOTAL_CARS},(_,s)=>s===PLAYER_SLOT?null:AI_SPEC[s<PLAYER_SLOT?s:s-1]);
-// CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s
+// CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s, w11, rb20, w16
 const ALT_LIV=[
  {m:'#ee2a1b',d:'#15161a',a:'#f1f1ec'},{m:'#f2c200',d:'#101010',a:'#d40000'},{m:'#1c1f26',d:'#0e1013',a:'#2f7bff'},{m:'#8a3df0',d:'#15181d',a:'#ffd23f'},
- {m:'#0f9d8a',d:'#17181c',a:'#f2f2f2'},{m:'#ff4fa3',d:'#15171a',a:'#ffffff'},{m:'#c9ccd2',d:'#14161c',a:'#e10600'},{m:'#3a3f4b',d:'#15161a',a:'#ff8a00'}];
-const POOL_A=CARS.map(c=>c.build());                                                    // player + 7 AI
+ {m:'#0f9d8a',d:'#17181c',a:'#f2f2f2'},{m:'#ff4fa3',d:'#15171a',a:'#ffffff'},{m:'#c9ccd2',d:'#14161c',a:'#e10600'},{m:'#3a3f4b',d:'#15161a',a:'#ff8a00'},
+ {m:'#b8c1c8',d:'#12151b',a:'#00d9bd'},{m:'#324785',d:'#121623',a:'#ffcb26'},{m:'#404a56',d:'#121920',a:'#60ffef'}];
+const POOL_A=CARS.map(c=>c.build());
 const POOL_B=POOL_A.map((car,i)=>secondLivery(car,CARS[i].liv,ALT_LIV[i]));
 const models=[],slotCar=[],slotLiv=[];
 function assignGrid(useSplit=splitRace){
+ for(const pool of [POOL_A,POOL_B])for(const m of pool)m.group.visible=false;
  const field=[];
  const p2PoolB=useSplit&&selectedP2===selected;
  for(let i=0;i<CARS.length;i++){
@@ -948,6 +950,7 @@ function assignGrid(useSplit=splitRace){
    slotLiv[s]=p2PoolB?ALT_LIV[selectedP2]:CARS[selectedP2].liv;
   }
   else{const e=field[k++];slotCar[s]=e.i;models[s]=e.m;slotLiv[s]=e.liv}}
+ for(const m of models)m.group.visible=true;
  console.assert(new Set(models.map(m=>m.group)).size===TOTAL_CARS,'Apex: duplicate car model in grid')}
 assignGrid(false);
 function mkCar(slot,useSplit=splitRace){
@@ -966,7 +969,7 @@ function newGrid(){
   const c=mkCar(PLAYER_SLOT,false);c.slot=onlineLocalSlot;c.m=models[PLAYER_SLOT];c.name='You';c.isP=true;c.playerIdx=0;
   c.idx=gridIdx(onlineLocalSlot);const p=at(c.idx,gridLat(onlineLocalSlot));c.x=p[0];c.z=p[1];c.a=T[c.idx];c.lat=gridLat(onlineLocalSlot);
   c.cfg=undefined;cars=[c];pl=c;pl2=null;pl.liv=CARS[selected].liv;pl.m.group.visible=true;
-  for(const remote of onlineRemoteCars){remote.model.group.visible=false;scene.remove(remote.model.group);}
+  for(const remote of onlineRemoteCars)disposeRemoteModel(remote.model);
   onlineRemoteCars=[];syncModel(pl);return;
  }
  if(soloRace()||splitNoAiRace){
@@ -1268,7 +1271,7 @@ function receiveOnlineFinish(userId,time,finishDeadlineMs=null,serverNowMs=null)
 }
 function endOnlineRace(){
  stopOnlineTicker();
- onlineRaceMode=false;onlineLeader=false;onlineStartAtPerf=0;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinishDeadlinePerf=0;onlineFinalized=false;onlineRaceEpoch=0;onlineClockOffsetMs=0;onlinePausedUsers.clear();for(const r of onlineRemoteCars){r.model.group.traverse(o=>{if(o.geometry)o.geometry.dispose()});scene.remove(r.model.group)}onlineRemoteCars=[];
+ onlineRaceMode=false;onlineLeader=false;onlineStartAtPerf=0;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinishDeadlinePerf=0;onlineFinalized=false;onlineRaceEpoch=0;onlineClockOffsetMs=0;onlinePausedUsers.clear();for(const r of onlineRemoteCars)disposeRemoteModel(r.model);onlineRemoteCars=[];
  for(const m of models)m.group.visible=true;
  $('spectateBar').hidden=true;$('spectateStandingsPanel').hidden=true;
  $('backToLobbyBtn').hidden=true;$('endLeaveBtn').hidden=true;$('homeBtn').hidden=false;$('podium').hidden=false;$('end').hidden=true;$('hud').hidden=true;$('touchUI').hidden=true;document.body.classList.remove('racing');S='menu';newGrid();
@@ -1702,6 +1705,9 @@ function wantsLookBack(pIdx){
  return !!(K.KeyB||T_IN.look||GAMEPAD.state.buttons.look);
 }
 const COCKPIT_PROFILES={
+ w11: {style:'halo',eye:[.05,.08,0]},
+ rb20: {style:'halo',eye:[.05,.08,0]},
+ w16: {style:'halo',eye:[.05,.08,0]},
  mp44:     {style:'halo', eye:[.05,.08,0]},
  laferrari:{style:'cabin',eye:[.06,.08,0]},
  chiron:   {style:'cabin',eye:[.06,.14,0]},
@@ -2840,7 +2846,7 @@ const listP2=$('carListP2');
 CARS.forEach((car,i)=>{
  const b=document.createElement('button');b.type='button';b.style.setProperty('--c',car.ui);b.setAttribute('aria-pressed',i===selectedP2);
  if(i===selectedP2)b.className='on';
- b.textContent=car.name;b.onclick=()=>pickP2(i);listP2.appendChild(b);
+ b.textContent=car.short||car.name;b.title=car.name;b.onclick=()=>pickP2(i);listP2.appendChild(b);
 });
 syncSplitInputUI();syncViewportRestrictions();
 const list=$('carList');
@@ -2848,7 +2854,7 @@ CARS.forEach((car,i)=>{
  const b=document.createElement('button');
   b.id='b'+i;b.style.setProperty('--c',car.ui);b.setAttribute('aria-pressed',i===selected);
   if(i===selected)b.className='on';
-  b.textContent=car.name;
+  b.textContent=car.short||car.name;b.title=car.name;
  b.onclick=()=>pick(i);
  list.appendChild(b);
 });
@@ -2876,7 +2882,7 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=8"></script>
+<script src="garage.js?v=9"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -2916,7 +2922,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=8');
+ await import('./lobby-ui.js?v=9');
 }
 </script>
 </body>

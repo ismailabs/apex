@@ -58,4 +58,4 @@ for(const spec of Object.values(Dynamics.profiles)){
   const current=run(spec,driver(source));
   for(let i=0;i<current.length;i++)assert.deepEqual(current[i],reference[i],spec.id+' tick '+i);
 }
-console.log('Original handling matched across eight cars and '+reference.length+' ticks each');
+console.log('Original handling matched across all cars and '+reference.length+' ticks each');

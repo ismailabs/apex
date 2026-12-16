@@ -162,3 +162,25 @@ The additional compatibility test passed for version mismatches, saved progress,
 The first run with circuit preparation passed the countdown but fell to 9 FPS on both clients and 13/15 Hz on the host. The harness now evaluates the same throughput assertion last to collect lifecycle evidence even on slow runs.
 
 The final hardware-rendered Chromium test exited successfully. Loopback delivered all 600 packets in five seconds. Both browsers completed race startup, movement and collision checks, peer recovery, spectating, results, rematch and leader removal. No RPC or page errors were reported. Solo and split lap-setting checks passed. Host and guest rendered at 29 and 27 FPS with p95 intervals of 49.7 and 66.4 ms. This passes functional coverage using the simulated coordinator. The frame-time budget remains open. Browser cleanup was subsequently made idempotent to avoid a second close request to the guest.
+
+## 2026-12-16 · W11, RB20 and W16
+
+- [x] Eleven selectable cars, original eight IDs and 16 grid positions preserved. The 1,520-tick handling trace matched for every profile. All 12 Node suites passed across runs. Two attempts timed out at host load and PeerJS connection respectively. The isolated multiplayer rerun passed with no timeout changes.
+- [x] Local coordinator and two separate Edge processes with real PeerJS/WebRTC. Both verified the visible remote model and profile IDs for W11 versus RB20, repeated after reconnect, finished, and verified W16 versus RB20 in the rematch. No production database access or live account test.
+- [x] Playwright CLI and headless Edge on localhost. Selected each new car through the picker, started, accelerated and switched chase/cockpit in single player and split. Tested W11/RB20 in both orders and W16/W16 with independent models. Checked picker and garage control bounds at 640×360, 1024×560 including split, and 2560×1080. Direct file QA passed including Classic driving and restart.
+- [x] Reviewed front, side, garage and chase screenshots against the supplied photos. W11 has a rounded narrow nose, taller tyre sidewalls and upright rear plates. RB20 has a wider tip, high shoulders, undercut pods and a deeply curved rear wing. W16 has a long silver nose, descending sidepods and a shallower wing. Chase comparisons use the rear shapes visible in the oblique photos. The 12 reference images were used for study only. Meshes and canvas artwork are generated in code. No external images or models distributed.
+
+### Frame measurements
+
+Intel UHD Graphics 0x8A56 via ANGLE D3D11, 1280×720 Spa, AI grid. Full animation frame intervals in milliseconds, p50/p95. Short runs measure this machine only. Draws and triangles are isolated full-detail renders. Auto selected Low with mirrors and shadows off. Sampled 90 frames solo and 180 frames split after warmup.
+
+| Car | Draws | Triangles | Solo chase | Split chase | Player 2 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| MP4/4 | 35 | 15,088 | 16.6/17.2 | 16.7/17.1 | MP4/4 |
+| W11 | 34 | 8,030 | 16.6/16.8 | 16.7/17.0 | RB20 |
+| RB20 | 30 | 7,910 | 16.7/16.8 | 16.7/33.3 | W11 |
+| W16 | 29 | 7,902 | 16.6/16.8 | 16.6/17.2 | W16 |
+
+An earlier 60-frame W11/RB20 split run reached 50 ms p95. Split timing varies and a locked 60 FPS is not established.
+
+Medium cockpit, shadows and low mirrors confirmed active. For 90 frames solo, MP4/4 measured 16.6/16.8, W11 16.7/17.0, RB20 16.7/17.2 and W16 16.6/17.0. Split measured 33.1/34.1 for MP4/4 twins, 33.3/50.6 for W11/RB20 and 32.9/33.6 for W16 twins. A 180-frame repeat measured 33.1/34.0 for W11/RB20, 17.0/33.4 for MP4/4 twins and 31.8/33.7 for RB20/W11. Medium split can exceed the 33.3 ms fallback target.
