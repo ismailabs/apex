@@ -109,7 +109,7 @@ const ApexCircuits = (() => {
       {Abbey:410,Farm:660,Village:910,'The Loop':1060,Aintree:1260,Brooklands:1970,Luffield:2200,Woodcote:2450,Copse:3100,Maggotts:3640,Becketts:4020,Chapel:4210,Hangar:4640,Stowe:5070,Vale:5540,Club:5760}],
     sepang:[5543,0,8,[[0,10],[360,9],[800,1],[1300,16],[1600,18],[2020,14],[2350,6],[2880,0],[3220,16],[3580,13],[3930,8],[4560,10],[4880,10],[5543,10]],
       {'Turn 1':355,'Turn 2':495,'Turn 4':1300,'Turn 9':2890,'Turn 14':3930,'Final hairpin':4860}],
-    monaco:[3337,2360,7,[[0,3],[280,5],[500,17],[730,32],[815,39],[990,38],[1190,29],[1330,19],[1515,6],[1770,4],[2100,1],[2440,1],[2670,1],[2840,1],[3040,2],[3220,3],[3337,3]],
+    monaco:[3337,2360,8,[[0,3],[280,5],[500,17],[730,32],[815,39],[990,38],[1190,29],[1330,19],[1515,6],[1770,4],[2100,1],[2440,1],[2670,1],[2840,1],[3040,2],[3220,3],[3337,3]],
       {'Sainte Dévote':280,Massenet:810,Casino:990,Mirabeau:1200,Fairmont:1340,Portier:1515,Tunnel:1790,'Nouvelle Chicane':2190,Tabac:2460,Pool:2680,Rascasse:2990,'Anthony Noghès':3100}]
   };
   function layout(id) {
@@ -120,6 +120,18 @@ const ApexCircuits = (() => {
     const cp=src.map(([x,z])=>id==='monaco'
       ? [.737*(x+153)-.676*(z-256)-41,.676*(x+153)+.737*(z-256)-10]
       : [x-cx,z-cz]);
+    if(id==='monaco'){
+      // Separate the climb from Tabac and open both approaches to Fairmont.
+      // These edits are in the rotated harbour frame, before arc-length sampling.
+      for(let i=131;i<=136;i++)cp[i][1]-=[3,6,8,8,6,2][i-131];
+      cp.splice(6,34,
+        [430,-146],[445,-148],[456,-144],[463,-135],[464,-123],[458,-112],
+        [446,-100],[439,-88],[436,-70],[435,-51],
+        [436.5,-43.35],[440.86,-36.86],[447.35,-32.52],[455,-31],
+        [462.65,-32.52],[469.14,-36.86],[473.48,-43.35],[475,-51],
+        [475,-74],[478,-86],[486,-94],[497,-95],[512,-89],
+        [537,-78],[547,-71],[551,-60],[548,-49],[537,-37]);
+    }
     return {cp,length,start,width,heights,landmarks,sc:id==='monaco'?1.47:1,ox:id==='monaco'?538:0,oy:id==='monaco'?526:0};
   }
   // Unit tangent Hermite interpolation avoids overshoot from uneven GPS spacing.
@@ -160,17 +172,12 @@ const ApexCircuits = (() => {
       Y.push(h[k][1]+(h[k+1][1]-h[k][1])*t);
       const grid=Math.max(0,1-Math.max(0,Math.min(d,def.length-d)-150)/110);
       const bend=Math.min(1,Math.abs(curv[i])*50);
-      // The two legs around Fairmont come within 12.68 m in plan view.
-      // Ease both kerbs and rails inward there without moving the racing surface centre.
-      const taper=street?Math.max(0,Math.min(1,(145-Math.abs(d-1350))/80)):0;
-      const pinch=taper*taper*(3-2*taper);
-      const base=def.width+grid*(street?1:1.2)+bend*(street?-.5:.45);
-      const w=base+(5.1-base)*pinch;
+      const w=street?def.width:def.width+grid*1.2+bend*.45;
       width.push(w);
       bank.push((1-grid)*Math.max(-.05,Math.min(.05,-curv[i]*(street?.32:1.9))));
       for(const sign of [-1,1]){
         const outside=sign*curv[i]<0;
-        const verge=street?1.5-.5*pinch:4+(outside?bend*14:0);
+        const verge=street?6:4+(outside?bend*14:0);
         (sign<0?left:right).push(w+verge+(1-grid)*(street?0:2));
       }
     }

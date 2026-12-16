@@ -901,7 +901,9 @@ function mcPrism(THREE, w, h, d) {
 
   function buildMonaco(ctx) {
       const { THREE, scene, track, tex, speckle, instanced, lam, disposeList, rand, onTick } = ctx;
-      const { N, P, T, HW, WALL, Y, CURV, at, clearOf } = track;
+      const { N, P, T, Y, CURV, at, clearOf } = track;
+      // Use the same corridor as the rails even when placing scenery on a nearby leg.
+      const WALL = Math.max(...track.left,...track.right);
       const NR = track.NR || P.map((p, i) => [-Math.sin(T[i]), Math.cos(T[i])]);
       const slope = track.slope || new Float32Array(N);
       const added = [];
@@ -935,7 +937,7 @@ function mcPrism(THREE, w, h, d) {
 
       // Tunnel: entrance below the Fairmont/Portier, exit at the Nouvelle Chicane
       const iS=track.station(1560),iE=track.station(2100);
-      const span = ((iE - iS) % N + N) % N, TR = WALL + 1.5;
+      const span = ((iE - iS) % N + N) % N, TR = WALL + 3;
       const tunnelK = i => { const k = ((i - iS) % N + N) % N; return k <= span ? k : -1; };
 
       // ---- Terrain: hillside town, Rock of Monaco, Port Hercule carved to the real outline -----------------------
@@ -975,12 +977,27 @@ function mcPrism(THREE, w, h, d) {
       const x0 = track.BX[0] - margin, z0 = track.BZ[0] - margin;
       const nx = Math.ceil((track.BX[1] - track.BX[0] + 2 * margin) / cell), nz = Math.ceil((track.BZ[1] - track.BZ[0] + 2 * margin) / cell), W = nx + 1;
       const hv = new Float32Array(W * (nz + 1));
+      // A terrain cell can straddle the climb and the lower harbour road.
+      // Keep all four corners below the lowest banked section touching it.
+      const ceiling = new Float32Array(hv.length).fill(Infinity);
+      for(let i=0;i<N;i++){
+        const j=(i+1)%N;
+        const corners=[at(i,-WALL),at(i,WALL),at(j,-WALL),at(j,WALL)];
+        const xs=corners.map(p=>(p[0]-x0)/cell),zs=corners.map(p=>(p[1]-z0)/cell);
+        const h=Math.min(Y[i]-WALL*Math.abs(track.bank[i]),Y[j]-WALL*Math.abs(track.bank[j]))-.25;
+        for(let z=Math.floor(Math.min(...zs));z<=Math.ceil(Math.max(...zs));z++){
+          for(let x=Math.floor(Math.min(...xs));x<=Math.ceil(Math.max(...xs));x++){
+            ceiling[z*W+x]=Math.min(ceiling[z*W+x],h);
+          }
+        }
+      }
       {
         const pos = [], col = [], uv = [], idx = [];
         const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
         const STONE = [0.62, 0.57, 0.48], GREEN = [0.27, 0.39, 0.21], ROCK = [0.74, 0.70, 0.60], PAVE = [0.47, 0.47, 0.48], BED = [0.10, 0.30, 0.36], SHORE = [0.80, 0.76, 0.66];
         for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-          const x = x0 + i * cell, z = z0 + j * cell, nn = near(x, z), h = heightAt(x, z, nn), d = nn.d;
+          const x = x0 + i * cell, z = z0 + j * cell, nn = near(x, z), d = nn.d;
+          const h = Math.min(heightAt(x, z, nn), ceiling[j*W+i]);
           pos.push(x, h, z); uv.push(i / nx, j / nz); hv[j * W + i] = h;
           const dsh = seaSD(x, z), under = h < -0.2;
           let c;
@@ -1131,7 +1148,7 @@ function mcPrism(THREE, w, h, d) {
             const x = bx0 + rand() * (bx1 - bx0), z = bz0 + rand() * (bz1 - bz0);
             const w = 12 + rand() * 14, d = 12 + rand() * 12, rad = Math.hypot(w, d) / 2;
             const nn = near(x, z);
-            if (nn.d < WALL + 16 + rad * 0.3 || nn.d > 270) continue;
+            if (nn.d < WALL + rad + 6 || nn.d > 270) continue;
             { const qq = w2px(x, z); if (qq[0] > 165 && qq[0] < 265 && qq[1] > 118 && qq[1] < 262) continue; }   // keep the Piscine quay / standing area open
             if (inWater(x, z, 24, nn) || !free(x, z, rad + 1.5)) continue;
             if (tunnelK(nn.i) >= 0 && nn.d < TR + 26 + rad) continue;
@@ -1436,7 +1453,7 @@ function mcPrism(THREE, w, h, d) {
           if (!zones.some(([zx, zy, zr]) => Math.hypot(q[0] - zx, q[1] - zy) < zr) || tunnelK(i) >= 0) continue;
           for (const sd of [-1, 1]) {
             const a = at(i, sd * (WALL + 3.6)), b = at(i + 1, sd * (WALL + 3.6));
-            if (inWater(a[0], a[1], 5) || !free(a[0], a[1], 7)) continue;
+            if (clearOf(...a)<WALL+2 || clearOf(...b)<WALL+2 || inWater(a[0], a[1], 5) || !free(a[0], a[1], 7)) continue;
             const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u0 = acc / 12, u1 = (acc + l) / 12, base = pos.length / 3;
             pos.push(a[0], Y[i] + 0.1, a[1], b[0], Y[i + 1] + 0.1, b[1], b[0], Y[i + 1] + 3.0, b[1], a[0], Y[i] + 3.0, a[1]);
             uv.push(u0, 0, u1, 0, u1, 1, u0, 1); ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -1455,7 +1472,7 @@ function mcPrism(THREE, w, h, d) {
         for (let i = 0; i < N; i += HI ? 9 : 16) {
           const q = w2px(P[i][0], P[i][1]);
           if (![[520, 95, 80], [630, 100, 60], [268, 30, 50], [200, 150, 60]].some(([zx, zy, zr]) => Math.hypot(q[0] - zx, q[1] - zy) < zr) || tunnelK(i) >= 0) continue;
-          const sd = (i / 9 | 0) % 2 ? 1 : -1, p = at(i, sd * (WALL + 6)); if (inWater(p[0], p[1], 4) || !free(p[0], p[1], 5)) continue;
+          const sd = (i / 9 | 0) % 2 ? 1 : -1, p = at(i, sd * (WALL + 6)); if (clearOf(...p)<WALL+4 || inWater(p[0], p[1], 4) || !free(p[0], p[1], 5)) continue;
           const y = surfaceAt(p[0], p[1]);
           poles.push({ x: p[0], y: y + 6, z: p[1], sx: 0.12, sy: 12, sz: 0.12, c: 0xe8e8e8 });
           flags.push({ x: p[0] + Math.cos(T[i]) * 1.4, y: y + 10.8, z: p[1] + Math.sin(T[i]) * 1.4, sx: 2.6, sy: 1.6, sz: 0.08, r: -T[i], c: rand() < 0.5 ? 0xd61f1f : 0xf4f4f4 });
@@ -2247,6 +2264,28 @@ function mcPrism(THREE, w, h, d) {
       if (it % 10 === 9) p = resample(p, 4);
     }
     if(!mapDef.length)p=resample(p,4);
+    if(mapDef.id==='monaco'){
+      // Round tight vertices until the inner rail offset can follow each bend.
+      // Resample at a fixed count so timing, AI and distance markers stay aligned.
+      const count=p.length;
+      for(let pass=0;pass<48;pass++){
+        const hot=new Set();
+        for(let i=0;i<count;i++)if(Math.abs(turnAt(p,i,1))>.22){
+          for(let j=-3;j<=3;j++)hot.add((i+j+count)%count);
+        }
+        if(!hot.size)break;
+        const q=p.slice();
+        for(const i of hot){
+          const a=p[(i+count-1)%count],b=p[(i+1)%count];
+          q[i]=p[i].map((v,k)=>v*.5+(a[k]+b[k])*.25);
+        }
+        const length=q.reduce((sum,[x,z],i)=>{
+          const b=q[(i+1)%count];
+          return sum+Math.hypot(x-b[0],z-b[1]);
+        },0);
+        p=resample(q,length/count).map(pt=>pt.map(v=>v*mapDef.length/length));
+      }
+    }
     const shift=mapDef.id==='classic'?65:0;
     const P = p.slice(shift).concat(p.slice(0, shift));
     const N = P.length;

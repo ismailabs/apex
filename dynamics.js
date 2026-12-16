@@ -21,6 +21,7 @@ const Dynamics=(()=>{
       5.46,2,1.15,3.6,798,.60,735,12500,335,[87,129,174,213,252,289,321,348]);
     profiles[id].openWheel=true;
   }
+  define('499p','Ferrari','3.0 L V6 Twin Turbo Hybrid',6,true,5,2,1.15,3.148,1030,.55,500,8500,340,[102,144,184,223,263,302,348]);
   function reset(c){
     c.gear=1;c.rpm=c.spec.idle;c.shiftTime=c.ax=c.ay=c.load=c.steerAngle=0;
   }

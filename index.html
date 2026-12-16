@@ -298,7 +298,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=9" rel="stylesheet">
+<link href="garage.css?v=10" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -592,9 +592,9 @@ const Loading=(()=>{
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="circuits.js?v=9"></script>
-<script src="dynamics.js"></script>
-<script src="graphics.js?v=9"></script>
+<script src="circuits.js?v=10"></script>
+<script src="dynamics.js?v=11"></script>
+<script src="graphics.js?v=10"></script>
 <script src="maps.js"></script>
 <script src="net-codec.js"></script>
 <script>
@@ -703,7 +703,7 @@ function ribbon(a,b,y,o={}){
  const mesh=new THREE.Mesh(g,m);mesh.receiveShadow=true;mapGroup.add(mesh);disposeList.push(g,m);return mesh}
 
 const TOTAL_CARS=16,PLAYER_SLOT=12,PLAYER2_SLOT=13; // single-player grid: 16 cars, player starts 13th. Split-screen adds P2 at 14th. Online uses slots 0-7 only.
-const gridIdx=s=>N-3-s*3,gridLat=s=>s%2?-3.6:3.6;
+const gridIdx=s=>N-3-s*3,gridLat=s=>(s%2?-1:1)*(activeMap.id==='monaco'?4:3.6);
 
 function flat(w,l,i,lat,y,mat){const ii=((i%N)+N)%N,m=new THREE.Mesh(new THREE.PlaneGeometry(l,w),mat);const p=at(ii,lat);m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,-T[ii],0);m.position.set(p[0],Y[ii]+y,p[1]);m.receiveShadow=true;mapGroup.add(m);disposeList.push(m.geometry);return m}
 
@@ -807,7 +807,7 @@ function loadMap(i){
 }
 
 </script>
-<script src="vehicles.js"></script>
+<script src="vehicles.js?v=12"></script>
 <script>
 let selected=1;
 
@@ -840,7 +840,7 @@ function skidSeg(a,b,w,y=.056){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
 </script>
-<script src="sound.js?v=9"></script>
+<script src="sound.js?v=11"></script>
 <script>
 
 /* ================= GAME STATE ================= */
@@ -921,11 +921,11 @@ function tuneAI(d){const D=DIFFS[selectedDiff];
   bm:clamp(D.brake*d.brk,.55,1.85),steer:D.steer,look:D.look,react:D.react*d.agg,gap:clamp(D.gap/d.agg,4.2,10),
   obsLook:D.obsLook,obsClear:D.obsClear,mistake:D.mistake*d.err}}
 const AI_CFG=Array.from({length:TOTAL_CARS},(_,s)=>s===PLAYER_SLOT?null:AI_SPEC[s<PLAYER_SLOT?s:s-1]);
-// CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s, w11, rb20, w16
+// CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s, w11, rb20, w16, 499p
 const ALT_LIV=[
  {m:'#ee2a1b',d:'#15161a',a:'#f1f1ec'},{m:'#f2c200',d:'#101010',a:'#d40000'},{m:'#1c1f26',d:'#0e1013',a:'#2f7bff'},{m:'#8a3df0',d:'#15181d',a:'#ffd23f'},
  {m:'#0f9d8a',d:'#17181c',a:'#f2f2f2'},{m:'#ff4fa3',d:'#15171a',a:'#ffffff'},{m:'#c9ccd2',d:'#14161c',a:'#e10600'},{m:'#3a3f4b',d:'#15161a',a:'#ff8a00'},
- {m:'#b8c1c8',d:'#12151b',a:'#00d9bd'},{m:'#324785',d:'#121623',a:'#ffcb26'},{m:'#404a56',d:'#121920',a:'#60ffef'}];
+ {m:'#226343',d:'#F1E4C5',a:'#E9C974'},{m:'#324785',d:'#121623',a:'#ffcb26'},{m:'#8BAEC6',d:'#151C26',a:'#42F7FF'},CARS.find(car=>car.id==='499p').liv];
 const POOL_A=CARS.map(c=>c.build());
 const POOL_B=POOL_A.map((car,i)=>secondLivery(car,CARS[i].liv,ALT_LIV[i]));
 const models=[],slotCar=[],slotLiv=[];
@@ -1480,6 +1480,8 @@ function syncModel(c,dt=0){
  c.sl=c.sl===undefined||!dt?slopeAt(c):c.sl+(slopeAt(c)-c.sl)*damp(16,dt);
  g.rotation.order='YXZ';g.rotation.z=Math.atan(c.sl);g.rotation.x=-Math.atan(bank[c.idx]);
  m.body.rotation.x=-c.roll;m.body.rotation.z=c.pitch;
+ // Cancel excess visual travel in reverse rotation order on the 499P fairing.
+ if(m.shell)m.shell.rotation.set(.86*c.roll,0,-.86*c.pitch);
  for(const p of m.pivots)p.rotation.y=-(c.steerAngle||0);
  if(m.flap)m.flap.rotation.z=m.flap.userData.rest-(c.brk&&c.spd>28?.48:0);
  if(m.detail)vehicleLOD(m,c.isP?0:Math.min(Math.hypot(c.x-pl.x,c.z-pl.z),pl2?Math.hypot(c.x-pl2.x,c.z-pl2.z):Infinity));
@@ -1709,6 +1711,7 @@ const COCKPIT_PROFILES={
  rb20: {style:'halo',eye:[.05,.08,0]},
  w16: {style:'halo',eye:[.05,.08,0]},
  mp44:     {style:'halo', eye:[.05,.08,0]},
+ '499p':   {style:'cabin',eye:[.07,-.19,.045]},
  laferrari:{style:'cabin',eye:[.06,.08,0]},
  chiron:   {style:'cabin',eye:[.06,.14,0]},
  jesko:    {style:'cabin',eye:[.06,.08,0]},
@@ -2882,7 +2885,7 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=9"></script>
+<script src="garage.js?v=10"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -2922,7 +2925,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=9');
+ await import('./lobby-ui.js?v=10');
 }
 </script>
 </body>

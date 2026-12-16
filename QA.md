@@ -184,3 +184,27 @@ Intel UHD Graphics 0x8A56 via ANGLE D3D11, 1280×720 Spa, AI grid. Full animatio
 An earlier 60-frame W11/RB20 split run reached 50 ms p95. Split timing varies and a locked 60 FPS is not established.
 
 Medium cockpit, shadows and low mirrors confirmed active. For 90 frames solo, MP4/4 measured 16.6/16.8, W11 16.7/17.0, RB20 16.7/17.2 and W16 16.6/17.0. Split measured 33.1/34.1 for MP4/4 twins, 33.3/50.6 for W11/RB20 and 32.9/33.6 for W16 twins. A 180-frame repeat measured 33.1/34.0 for W11/RB20, 17.0/33.4 for MP4/4 twins and 31.8/33.7 for RB20/W11. Medium split can exceed the 33.3 ms fallback target.
+
+## 2026-12-16 · Mercedes colours and Monaco width
+
+- [x] Compared the garage and chase views with 55144a6 and inspected both cars together in split screen. W11 uses racing green, cream and vintage gold. W16 uses ice silver, electric cyan and graphite. Livery updates use the existing procedural artwork.
+- [x] Monaco's full asphalt width (min/mean/max) went from 10.20/13.71/15.98 m to 16/16/16 m. Wall spacing went from 12.20/16.65/18.97 m to 28/28/28 m. The 834 samples give a 3,336.66 m lap. The nearest centreline points at least 12 samples apart are 34.27 m apart. Checked that neither rail folds backwards. Other four circuits' serialized track data matched 55144a6 exactly.
+- [x] All 16 AI drivers completed a lap on each of the five difficulty settings. Direct-file launch, Classic drive and restart passed. Two Edge clients on the local coordinator with real PeerJS verified W11/W16 on Monaco, reconnect, results and RB20/W16 rematch. An initial rematch readiness timeout prompted waiting for the shared roster and reconnected peer before readying. Simulation version apex5 prevents mixed layouts.
+- [x] Playwright CLI keyboard starts, acceleration and camera switching passed in solo and split. An automated W16 solo lap using the existing AI for inputs covered 834/834 stations in 81.24 s. Inspected Sainte Dévote, Casino, Fairmont, tunnel, Nouvelle Chicane and Swimming Pool. Fixed a terrain intrusion at the tunnel exit. Sampled 27 lateral positions per station on Low and High. No scenery surface detected 0.12–3 m above the road at those points.
+- [x] 1280×720 headless Edge, Low chase, full frame intervals p50/p95 in ms. W11 16.6/16.8 and W16 16.6/17.3 over 90 frames each, split W11/W16 16.7/33.7 over 180 frames. After terrain correction the W16 automated lap measured 16.7/17.2 over 4,705 intervals.
+- [x] All 12 suites passed with node --test --test-concurrency=1 tests/*.test.js. Compared full-detail triangle positions with 55144a6 across all cars and material colours for the nine unchanged cars. All matched. W11 has 8,030 triangles and W16 has 7,902.
+- [x] Intel UHD Graphics 0x8A56 via ANGLE D3D11, 1280×720 Medium cockpit with low mirrors and shadows active, 90 frame intervals each. W11 16.7/51.4 ms, W16 16.7/33.3 ms, split W11/W16 33.3/50.1 ms. Medium has occasional slow frames beyond the 33.3 ms fallback budget on this GPU.
+
+## 2026-12-16 — Ferrari 499P #50 local review
+- [x] Original procedural car and printed graphics. User image 1 guided paint and markings. Angles 2–8 guided shape only. No photos or third-party assets shipped. Dimensions and audio are game approximations.
+- [x] All 12 Node suites passed across runs with APEX_GPU=1, including the 1,520-tick handling comparison. Rechecked meta-pwa separately after updating script version assertions. Direct-file QA passed.
+- [x] Playwright CLI on Edge. Garage picker checked at 640×360, 1280×720 and 1920×810. Drove solo and split, checked wheel rotation, cockpit, chase, mirrors and independent #50 models. Two local coordinator clients showed remote 499p model, matching spec and visible group on the McLaren client. GPU E2E covered reconnect, results and a rematch with the 499P.
+- [x] Intel UHD 0x8A56, ANGLE D3D11. Full-frame intervals p50/p95 in ms during development, 90 samples per chase run. Auto Low at 1280×720 solo 16.6/19.2 and 1024×560 split 17.3/23.7. Medium with shadows solo 25.3/45.7 and split 34.2/43.6. Medium solo cockpit with mirrors and shadows 19.9/35.4 over 60 samples. Medium exceeded 33.3 ms at p95. No physical mobile tests.
+- [x] Bodywork revised after the first visual review.
+
+## 2026-12-17 — Ferrari 499P #50 bodywork review
+- [x] Playwright CLI, Edge, Spa High 1600×900. Both chase captures used the default camera at 1.94167 s, 121.501 km/h, X −187.6804 m, Z −705.3506 m. Fixed input and held the simulation tick for screenshots. Matching front, side, front and rear three-quarter garage captures saved outside the repo.
+- [x] Checked acceleration, steering, wheel spin, cockpit, independent #50 split shells and a braking/roll pose. Shortened the pod ends to clear the arches and reduced visual pitch/roll on the fairing only. No visible wheel breakthrough in final views.
+- [x] Garage before/after 53/53 calls and 17,004/16,576 triangles. Intel UHD Graphics 0x8A56, ANGLE D3D11. Auto Low at 1280×720 solo, 90 frame intervals per run, p50/p95 before 16.2/37.0 ms and after 16.6/21.6 ms. Short samples with varying traffic. High capture runs showed slow frames. No physical mobile run.
+- [x] All 12 Node suites passed with APEX_GPU=1 and test concurrency 1. Local coordinator verified the visible remote 499p in a rematch. Direct-file QA passed.
+- [x] User approved the refined car for release.

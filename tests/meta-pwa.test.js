@@ -58,9 +58,10 @@ for (const icon of manifest.icons) {
 }
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v9'"), 'service worker cache version must be bumped');
-for(const file of ['circuits.js','graphics.js','sound.js','garage.js','garage.css','lobby-ui.js']){
-  const asset=file+'?v=9';
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v12'"), 'service worker cache version must be bumped');
+for(const file of ['circuits.js','graphics.js','sound.js','vehicles.js','dynamics.js','garage.js','garage.css','lobby-ui.js']){
+  const version=file==='vehicles.js'?12:['dynamics.js','sound.js'].includes(file)?11:10;
+  const asset=file+'?v='+version;
   assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
 }
 for(const weight of [500,700,800]){

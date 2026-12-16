@@ -37,12 +37,20 @@ for (const [id,length] of Object.entries({spa:7004,silverstone:5891,monaco:3337,
  if(id==='spa')assert(Math.max(...t.Y)-Math.min(...t.Y)>100 && Math.max(...t.slope)>.12);
  if(id==='monaco'){
    assert(Math.max(...t.Y)>35);
-   assert(t.width.every((w,i)=>w>=5.09 && w<=8.01 && Math.abs(t.LINE[i])<=w-2.79));
-   assert(t.width.filter(w=>w>=6.49).length>.9*t.N);
-   assert(t.width.every((w,i)=>Math.abs(w-t.width[(i+1)%t.N])<.22));
-   for(let i=t.station(1230);i<t.station(1330);i++)for(let j=t.station(1370);j<t.station(1470);j++){
-     const distance=Math.hypot(t.P[i][0]-t.P[j][0],t.P[i][1]-t.P[j][1]);
-     assert(distance>t.left[i]+t.right[j],'Fairmont rail clearance');
+   for(let i=0;i<t.N;i++){
+     assert(t.width[i]===8 && t.left[i]===14 && t.right[i]===14);
+     assert(Math.abs(t.LINE[i])<=t.width[i]-2.79);
+     const next=(i+1)%t.N;
+     for(const offset of [-14,14]){
+       const a=t.at(i,offset),b=t.at(next,offset);
+       assert((b[0]-a[0])*(t.P[next][0]-t.P[i][0])+
+              (b[1]-a[1])*(t.P[next][1]-t.P[i][1])>0,'inner rail folds at '+i);
+     }
+     // Non-adjacent stretches must leave room for both walls, even near Tabac.
+     for(let j=i+12;j<Math.min(t.N,i+t.N-11);j++){
+       const distance=Math.hypot(t.P[i][0]-t.P[j][0],t.P[i][1]-t.P[j][1]);
+       assert(distance>30,'Monaco rail clearance at '+i+' and '+j);
+     }
    }
  }
 }
