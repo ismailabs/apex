@@ -1,7 +1,5 @@
-/* maps.js — Apex GP map registry (SEED).
- * Data, loop generator and weather system are final. buildXxx(ctx) are
- * intentionally small stubs: implement each per MAPS_HANDOFF.md.
- * Loaded by index.html BEFORE the main <script>. Works in browser and Node (tests). */
+// Apex GP circuit registry and procedural environments. Browser and Node compatible.
+const GPData=typeof module!=='undefined'?require('./circuits.js'):ApexCircuits;
 const APEX_MAPS = (() => {
   // ---- Circuit loop generator -------------------------------------------
   // Star-shaped polar loop r(theta) = 1 + sum(a_k cos(k*theta + phi_k)).
@@ -21,15 +19,6 @@ const APEX_MAPS = (() => {
 
   const CLASSIC_CP = [[900,300],[1500,260],[2200,300],[2700,520],[2800,1000],[2500,1300],[2000,1200],[1700,1500],[1900,1750],[1300,1800],[700,1650],[400,1200],[600,800],[1000,900],[1100,600]];
 
-  // ---- Real-circuit control points (traced from the track-map SVGs, simplified) ----
-  // Sepang International Circuit (GP layout, clockwise). SVG viewBox 1200x900.
-  const SEPANG_CP = [[1015,500],[760,500],[560,500],[470,500],[415,488],[405,445],[455,415],[525,420],[565,350],[610,275],[740,225],[860,188],[845,355],[915,425],[1020,365],[1112,490],[1070,640],[930,665],[820,660],[795,700],[790,810],[711,775],[628,745],[526,775],[459,704],[467,615],[720,585],[960,585],[1022,570],[1034,535],[1008,503]];
-  // Circuit de Monaco (clockwise). SVG viewBox 1120x850.
-  const MONACO_CP = [[238.1,453.4],[250.2,443.4],[263,434.1],[275.1,423.9],[291,410.2],[305.1,398.3],[321.2,384.6],[335.4,373],[344.1,367.1],[353.8,363.7],[363.9,364.9],[370.8,368.4],[379.3,374.5],[387.7,380.9],[396.3,387],[413.9,398.5],[429.5,408.4],[447.3,419.6],[465.3,430.6],[480.9,440.4],[498.8,451.6],[514.5,461.3],[532.5,472.2],[551,482.2],[567.8,489.9],[586.8,498.9],[602.9,507.8],[620.7,519.2],[637.9,531.3],[653.6,540.9],[668,547.3],[683.4,550.1],[698.8,547.4],[710.2,541.1],[720.5,529.4],[726.5,514.9],[729.2,502],[732.4,483.9],[735.1,473.7],[738,466.4],[744.3,458.3],[753.1,452.9],[763.1,449.7],[773.4,447.4],[783.7,445.3],[801.8,441.8],[822.5,437.8],[843.2,433.9],[853.5,432],[864,430.6],[874.3,431.2],[883.2,435.8],[888,444.4],[887.1,454.5],[882.8,464],[879.8,471.2],[879.2,481.2],[884.2,489.8],[893.2,494.1],[903.4,493.5],[913.6,492.7],[923.1,496.3],[929.7,503.9],[931.1,513.7],[926.9,522.8],[919.4,530],[912.9,534.5],[904,540.2],[892.9,547.2],[877.6,557.6],[860,569.1],[842,580],[825.7,588.7],[806.4,597],[788.8,602.5],[768.1,606.5],[747.2,608],[728.7,607.5],[707.9,604.6],[690,600.1],[670.3,592.8],[651.3,583.7],[634.9,575.3],[616.5,565],[600.6,555.7],[582.5,544.9],[564.4,534],[557.6,530.1],[548.1,525.7],[537.9,523.9],[527.8,526],[518,529.6],[507.9,530.3],[500.8,527.6],[493.3,520.5],[488,511.5],[483,502.3],[476.5,494.1],[462.5,482.1],[447.8,471],[433.1,459.8],[416.3,447.2],[399.5,434.4],[386.8,425.1],[380.1,420.9],[370.5,416.9],[360.3,416.6],[350.5,420],[341.5,425.4],[333,431.6],[324.6,438.1],[308.7,451.8],[300,461.6],[295.2,470.9],[292.6,483.7],[290.3,496.5],[284.7,508.3],[276.8,518.9],[266.6,530.9],[259.2,538.4],[250.7,544.3],[240.7,547.4],[230.5,549.5],[221.5,554.2],[215.1,562.3],[211.9,569.5],[209.1,579.6],[207.2,589.9],[205.6,605.7],[205.3,624.1],[207.6,645],[210.4,655.1],[213.1,665.2],[213.6,672.9],[210,682.2],[201.7,687.6],[191.7,687.4],[182.2,683.1],[173.5,677.1],[165.2,670.7],[157.1,664],[151.6,658.4],[146.3,649.6],[145.6,639.6],[149.4,630],[154.3,620.7],[157.9,610.8],[160.3,600.6],[164.4,579.9],[170.5,559.8],[178.4,543.1],[188.9,524.9],[199.2,509.6],[211.4,492.5],[223.6,475.3],[230.7,464.2]];
-  // Circuit de Spa-Francorchamps (GP layout, clockwise). SVG viewBox 1000x700. Start/finish on the La Source straight; Bus Stop reshaped to exit west.
-  const SPA_CP = [[270,592],[225,585],[205,555],[227,492],[297,438],[300,380],[288,325],[330,255],[373,224],[502,168],[632,112],[695,103],[739,130],[777,207],[759,275],[822,326],[802,394],[752,462],[799,520],[818,571],[739,586],[675,563],[603,595],[520,554],[470,466],[410,455],[375,490],[378,540],[360,583],[320,592]];
-  // Silverstone Circuit (GP layout, simplified). SVG viewBox 1000x680. The SVG outline overlaps itself near Club, so the return strand is routed around the south of the Hamilton straight.
-  const SILVERSTONE_CP = [[419,170],[533,170],[647,170],[761,170],[876,170],[918,170],[947,170],[982,174],[1014,187],[1043,202],[1072,216],[1105,224],[1133,227],[1161,230],[1189,233],[1218,251],[1224,285],[1214,317],[1222,350],[1249,366],[1276,376],[1304,397],[1315,430],[1306,463],[1292,487],[1233,585],[1175,682],[1131,755],[1116,779],[1111,814],[1132,842],[1159,858],[1180,885],[1180,919],[1160,946],[1139,970],[1111,994],[1078,1008],[1050,1015],[942,1042],[860,1062],[833,1069],[799,1069],[769,1054],[749,1027],[742,996],[737,966],[732,936],[719,907],[699,883],[676,862],[662,835],[644,803],[612,784],[583,771],[560,752],[475,678],[389,603],[314,538],[293,520],[272,494],[261,462],[262,429],[274,398],[292,374],[337,323],[354,303],[367,278],[367,252],[365,228],[374,194],[401,173]];
 
   // ---- Map definitions ---------------------------------------------------
   const LIST = [
@@ -42,19 +31,15 @@ const APEX_MAPS = (() => {
 
     { id: 'sepang', name: 'Sepang, Malaysia', desc: 'Hot tropical GP circuit: layered umbrella grandstand, teal run-offs and hazy blue hills.',
       difficulty: 'Medium', weatherLabel: 'Sunny',
-      cp: SEPANG_CP, sc: 1.1, ox: 749, oy: 527, startAt: [740, 500],
-      elev: { amp: 5, v2: true, maxGrade: 0.05, harmonics: [[2, 0.4, 0.5], [3, 0.25, 1.7]] },
-      thumb: { img: 'assets/thumbs/sepang.webp' },
+      ...GPData.layout('sepang'),
       sky: { horizon: 0xe5eeee, top: 0x3a8fe0, sunColor: 0xfff0d2, sunDir: [-0.2, 0.85, -0.3], sunIntensity: 1.2,
              hemiSky: 0xdcecf8, hemiGround: 0x4a7a3a, hemiIntensity: 0.72, ambientIntensity: 0.32, fogNear: 170, fogFar: 900, nightMode: false },
       ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x6e7178, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'monaco', name: 'Monaco, France', desc: 'Faithful street circuit: Sainte Devote, Casino hill, the Fairmont hairpin, the tunnel and the harbour chicane.',
+    { id: 'monaco', name: 'Monte Carlo, Monaco', desc: 'Faithful street circuit: Sainte Devote, Casino hill, the Fairmont hairpin, the tunnel and the harbour chicane.',
       difficulty: 'Hard', weatherLabel: 'Sunny',
-      cp: MONACO_CP, sc: 1.25, ox: 538, oy: 526, startAt: [238.1, 453.4],
-      elev: { amp: 1, v2: true, maxGrade: 0.085, harmonics: [[1, 0, 0]],
-              knots: [[238.1,453.4,6],[353.8,363.7,9.5],[447.3,419.6,14.5],[551,482.2,22],[653.6,540.9,29],[698.8,547.4,31],[732.4,483.9,33],[744.3,458.3,34],[843.2,433.9,33],[883.2,435.8,30.5],[884.2,489.8,27],[892.9,547.2,17],[768.1,606.5,9],[651.3,583.7,3.2],[493.3,520.5,2.4],[433.1,459.8,2.2],[360.3,416.6,2.1],[300,461.6,2.3],[284.7,508.3,2.3],[211.9,569.5,1.9],[210,682.2,1.5],[146.3,649.6,2.4],[178.4,543.1,4]] },
+      ...GPData.layout('monaco'),
       sky: { horizon: 0xd2e7f5, top: 0x2f86d6, sunColor: 0xfff0cc, sunDir: [-0.3, 0.75, 0.4], sunIntensity: 1.1,
              hemiSky: 0xd0e8ff, hemiGround: 0x7a7260, hemiIntensity: 0.55, ambientIntensity: 0.25, fogNear: 240, fogFar: 1100, nightMode: false },
       ground: { base: 0x8a8372, particle: [138, 131, 114], road: 0x2b2b30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e6e6 },
@@ -62,10 +47,7 @@ const APEX_MAPS = (() => {
 
     { id: 'spa', name: 'Spa, Belgium', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
       difficulty: 'Hard', weatherLabel: 'Clear',
-      cp: SPA_CP, sc: 1.78, ox: 515, oy: 418, startAt: [270, 592],
-      elev: { amp: 10, v2: true, maxGrade: 0.075, base: 'auto', knots: [[270, 592, 0], [205, 556, 1.5], [224, 497, -5], [273, 458, -12], [298, 370, 0.5], [303, 293, 8.5], [344, 240, 15.5], [456, 187, 19.5], [600, 124, 21.5], [695, 103, 21], [742, 134, 16], [777, 216, 10], [761, 279, 7], [816, 317, 8], [799, 399, 4], [755, 472, 2], [821, 561, 5], [741, 586, 3], [657, 569, -1], [555, 579, -2], [476, 474, -3], [381, 479, -1], [377, 544, 3.5], [337, 591, 3], [292, 593, 1.5]],
-              harmonics: [[1, 0.5, 0.3], [2, 0.3, 1.5], [3, 0.15, 0.8]] },
-      thumb: { img: 'assets/thumbs/spa.webp' },
+      ...GPData.layout('spa'),
       sky: { horizon: 0xd3e3ec, top: 0x3d86cf, sunColor: 0xfff1d0, sunDir: [-0.3, 0.8, 0.3], sunIntensity: 1.1,
              hemiSky: 0xcfe4f5, hemiGround: 0x3f6a38, hemiIntensity: 0.65, ambientIntensity: 0.3, fogNear: 200, fogFar: 950, nightMode: false },
       ground: { base: 0x3a7a34, particle: [60, 115, 50], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
@@ -73,9 +55,7 @@ const APEX_MAPS = (() => {
 
         { id: 'silverstone', name: 'Silverstone, UK', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
       difficulty: 'Medium', weatherLabel: 'Cloudy',
-      cp: SILVERSTONE_CP, sc: 1.0, ox: 835, oy: 566, startAt: [629, 170],
-      elev: { amp: 2.2, v2: true, maxGrade: 0.04, harmonics: [[1, 0.5, 0.6], [2, 0.3, 2.1], [3, 0.12, 0.4]] },
-      thumb: { img: 'assets/thumbs/silverstone.webp' },
+      ...GPData.layout('silverstone'),
       sky: { horizon: 0xdde7ef, top: 0x4f8fd6, sunColor: 0xfff3d6, sunDir: [-0.25, 0.8, -0.3], sunIntensity: 1.05,
              hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.68, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
       ground: { base: 0x4a8a3c, particle: [74, 138, 60], road: 0x2f2f33, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e9ec },
@@ -95,26 +75,53 @@ const APEX_MAPS = (() => {
     const tarTex = tex(256, 256, speckle(rCol, 5200, 'rgba(255,255,255,.08)', 'rgba(0,0,0,.22)', 2), 1, 1);
 
     const gMat = opts.groundMat || new THREE.MeshLambertMaterial({ map: groundTex });
-    const gGeo = new THREE.PlaneGeometry(2400, 2400);
+    const gGeo = new THREE.PlaneGeometry(4400, 4400);
     const ground = new THREE.Mesh(gGeo, gMat);
     ground.rotation.x = -Math.PI / 2; ground.position.y = opts.groundY !== undefined ? opts.groundY : -0.06; ground.receiveShadow = true;
     scene.add(ground);
     disposeList.push(gGeo, gMat);
 
-    const shoulderA = opts.shoulderA || gCol;
-    const shoulderB = opts.shoulderB || gCol;
-    if (opts.shoulderA) ribbon(-WALL, WALL, -0.02, { color: i => (i >> 2) % 2 ? shoulderA : shoulderB, layer: 1 });
-    if (opts.runoffTex) {
-      for (const s of [-1, 1]) ribbon(s * (HW + CURB), s * (WALL - 0.2), 0.0, { map: opts.runoffTex, when: i => GRAVEL[i] === s, layer: 2 });
+    const {width,left,right,LINE,bank}=track;
+    const street=mapDef.id==='monaco',spa=mapDef.id==='spa';
+    const asphalt=tex(512,512,(g,w,h)=>{
+      speckle('#393a3c',48000,'rgba(255,255,255,.09)','rgba(12,15,22,.25)',1.8)(g,w,h);
+      for(let j=0;j<120;j++){g.fillStyle='rgba(10,12,20,.06)';g.fillRect(randX(),randX(),randX()*.24,.8)}
+      function randX(){return ctx.rand()*512}
+    },1,1);
+    ribbon(i=>-left[i],i=>right[i],-.04,{tint:street?0x43464a:0x61724a,map:street?null:tex(256,256,speckle("#839552",7500,"#a7ad6833","#31412355",3),1,1),layer:1});
+    ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3});
+    ribbon(i=>LINE[i]-1.75,i=>LINE[i]+1.75,.024,{tint:0x151620,opacity:.14,layer:4});
+    const post=[],booths=[];
+    for(const s of [-1,1]){
+      const wallAt=i=>s*(s<0?left:right)[i],edge=i=>s*width[i];
+      const paint=spa?0xffce26:mapDef.id==='sepang'?0x169987:0x19835f;
+      const curb=i=>edge(i)+s*(street?.65:1.25);
+      const exit=i=>GRAVEL[i]===s||spa&&i*track.SEG>780&&i*track.SEG<1280;
+      if(!street){
+        ribbon(curb,wallAt,0,{map:opts.runoffTex,when:exit,layer:2});
+        const stripe=f=>i=>curb(i)+(wallAt(i)-curb(i))*f;
+        ribbon(curb,stripe(.35),.009,{tint:paint,when:exit,layer:3});
+        ribbon(stripe(.35),stripe(.39),.01,{tint:0xffffff,when:exit,layer:4});
+        if(spa)ribbon(stripe(.39),stripe(.74),.008,{tint:0xbd2630,when:exit,layer:3});
+      }
+      ribbon(i=>edge(i)-s*.22,edge,.032,{tint:0xf4f3ec,layer:5});
+      ribbon(edge,curb,.045,{sub:2,color:i=>i%2?spa?0xffce26:0xf8f7f1:0xc22a35,layer:6,
+        when:i=>Math.abs(track.CURV[i])>.002||exit(i)});
+      const rubber=i=>LINE[i]+s*.78;
+      ribbon(i=>rubber(i)-.17,i=>rubber(i)+.17,.027,{tint:0x07080e,opacity:.16,layer:5,
+        when:i=>Math.abs(track.CURV[(i+12)%N])>.013});
+      for(let i=0;i<N;i+=2){
+        const off=wallAt(i),[x,z]=track.at(i,off);
+        post.push({x,z,y:Yvalue(i,off)+1.85,sx:.09,sy:3.9,sz:.09});
+        if(i%100===0&&s===1&&!street&&track.clearOf(...track.at(i,off+4))>12){
+          const [bx,bz]=track.at(i,off+4);
+          booths.push({x:bx,z:bz,y:track.Y[i]+1,r:-track.T[i],sx:2.6,sy:2.5,sz:2});
+        }
+      }
+      function Yvalue(i,off){return track.Y[i]+off*bank[i]}
     }
-    ribbon(-HW, HW, 0.02, { map: tarTex, layer: 3 });
-    ribbon(-3.4, 3.4, 0.024, { tint: 0x000000, opacity: 0.1, layer: 4 });
-    for (const s of [-1, 1]) {
-      ribbon(s * (HW - 0.45), s * (HW - 0.1), 0.03, { tint: opts.edgeLine || 0xf2f2f2, layer: 5 });
-      ribbon(s * HW, s * (HW + CURB), 0.045, { sub: 2, color: i => i % 2 ? cB : cA, layer: 6 });
-    }
-    ribbon(-0.09, 0.09, 0.03, { tint: opts.dashLine || 0xaab0ba, when: i => i % 3 === 0, layer: 5 });
-
+    ctx.instanced(new THREE.BoxGeometry(1,1,1),lam(0x49515a),post,false);
+    if(booths.length)ctx.instanced(new THREE.BoxGeometry(1,1,1),lam(0xe36d32),booths,false);
     wall(1, opts.wallOpts);
     wall(-1, opts.wallOpts);
     gantry(opts.gantryOpts);
@@ -298,28 +305,8 @@ const APEX_MAPS = (() => {
 
   // Real-brand sponsor boards standing on the barriers along the straights.
   // brands: [{ text, bg, fg }]
-  function addSponsorBoards(ctx, added, brands, every = 7, skip = null) {
-    const { THREE, scene, track, tex, disposeList } = ctx;
-    const { N, T, CURV, WALL, Y, at } = track;
-    const mats = brands.map(b => {
-      const t = tex(512, 64, (g, w, h) => {
-        g.fillStyle = b.bg; g.fillRect(0, 0, w, h);
-        g.fillStyle = b.fg; g.font = 'bold 40px Arial, Helvetica, sans-serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(b.text, w / 2, h / 2 + 2);
-      }, 1, 1);
-      const m = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide });
-      disposeList.push(m); return m;
-    });
-    const geo = new THREE.PlaneGeometry(12, 1.5); disposeList.push(geo);
-    for (let i = 3, k = 0; i < N; i += every, k++) {
-      if (Math.abs(CURV[i]) > 1 / 120 || (skip && skip(i))) continue;
-      const side = k % 2 ? 1 : -1, p = at(i, side * (WALL + 0.15));
-      const m = new THREE.Mesh(geo, mats[k % mats.length]);
-      m.position.set(p[0], Y[i] + 2.0, p[1]);
-      m.rotation.y = -T[i] + (side > 0 ? Math.PI : 0);
-      scene.add(m); added.push(m);
-    }
+  function addSponsorBoards(ctx,added,brands,every=7,skip=null){
+    return addSponsorBoardsInst(ctx,added,brands,{every,maxCurv:1/120,skip,w:12});
   }
 
   // Tiered grandstands with instanced crowd. spots: [[trackIdx, side], ...]
@@ -370,7 +357,7 @@ const APEX_MAPS = (() => {
     const { THREE, scene, track, tex, speckle, disposeList } = ctx;
     const { N, Y, slope, WALL, BX, BZ } = track;
     const near = o.near || makeNearest(track), flatEx = o.flatEx || new Float32Array(N);
-    const cell = o.cell || 16, margin = o.margin || 430, relief = o.relief === undefined ? 9 : o.relief, floorY = o.floorY === undefined ? -3 : o.floorY;
+    const cell = o.cell || (ctx.quality==='low'?21:16), margin = o.margin || (ctx.quality==='low'?300:430), relief = o.relief === undefined ? 9 : o.relief, floorY = o.floorY === undefined ? -3 : o.floorY;
     const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
     const vnoise = (x, z) => {
       const xi = Math.floor(x), zi = Math.floor(z), fx = sepSS(x - xi), fz = sepSS(z - zi);
@@ -380,7 +367,7 @@ const APEX_MAPS = (() => {
     const heightAt = (x, z, nn) => {
       const n = nn || near(x, z), d = n.d, ex = flatEx[n.i];
       const sm = Math.abs(slope[n.i]) * cell * 0.6 * (1 - sepSS((d - 12) / 8));          // keeps the triangulated surface under the road on slopes
-      const roadH = n.y - (0.2 + sm + 0.1 * sepSS((d - (WALL + 4)) / 16));
+      const roadH = n.y - (.82 + sm + 0.1 * sepSS((d - (WALL + 4)) / 16));
       const out = sepSS((d - (WALL + 6 + ex)) / 24);
       if (out <= 0) return roadH;
       const base = n.y + (near.avgY(x, z) - n.y) * sepSS((d - 70) / 260);                // follows the road, relaxes to the lap mean far away
@@ -716,46 +703,12 @@ const APEX_MAPS = (() => {
         if (e > flatEx[i]) flatEx[i] = e;
       }
     };
-    const c0 = svgIdx(ctx, 740, 500);
+    const c0=track.station(-90);
     mark(c0, 34, 44, 14);
-    const standSpots = [[svgIdx(ctx, 410, 468), -1], [svgIdx(ctx, 860, 200), 1], [svgIdx(ctx, 790, 790), -1], [svgIdx(ctx, 520, 770), 1]];
+    const standSpots=[[290,-1],[1300,-1],[2850,1],[3930,-1],[4890,1]].map(([s,side])=>[track.station(s),side]);
     for (const [i] of standSpots) mark(i, 7, 14, 8);
     const terr = addSepangTerrain(ctx, { near, flatEx, floorY: -3 });
     added.push(terr.mesh);
-
-    // Tarmac wear patches, racing line (two darker tyre tracks) and braking-zone rubber
-    ribbon(-HW, HW, 0.022, { map: T0.wear, opacity: 1, layer: 4 });
-    {
-      const raw = new Float32Array(N), line = new Float32Array(N);
-      for (let i = 0; i < N; i++) raw[i] = Math.max(-5, Math.min(5, CURV[i] * 170));
-      for (let i = 0; i < N; i++) { let s = 0; for (let k = -7; k <= 7; k++) s += raw[(i + k + N) % N]; line[i] = s / 15 * 0.5; }
-      const rubber = new THREE.MeshLambertMaterial({ color: 0x000000, transparent: true, opacity: 0.13, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-      const brake = new THREE.MeshLambertMaterial({ color: 0x000000, transparent: true, opacity: 0.11, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-      disposeList.push(rubber, brake);
-      const runs = (pred) => { const r = []; let s = -1; for (let i = 0; i <= N; i++) { const ok = i < N && pred(i); if (ok && s < 0) s = i; if (!ok && s >= 0) { if (i - s > 3) r.push([s, i - s]); s = -1; } } return r; };
-      for (const [s0, n] of runs(i => edge0(i) > 22)) for (const off of [-0.95, 0.95]) {
-        const m0 = Math.min(n, 400);
-        for (let a = 0; a < n; a += m0) {
-          const len = Math.min(m0, n - a);
-          added.push(addSepangStrip(ctx, s0 + a, len, k => line[(s0 + a + k) % N] + off - 0.4, k => line[(s0 + a + k) % N] + off + 0.4, 0.026, rubber));
-        }
-      }
-      const ahead = i => { let m = 0; for (let k = 1; k <= 14; k++) m = Math.max(m, Math.abs(CURV[(i + k) % N])); return m; };
-      for (const [s0, n] of runs(i => edge0(i) > 22 && Math.abs(CURV[i]) < 1 / 150 && ahead(i) > 1 / 60)) for (const off of [-0.95, 0.95])
-        added.push(addSepangStrip(ctx, s0, n, k => line[(s0 + k) % N] + off - 0.5, k => line[(s0 + k) % N] + off + 0.5, 0.028, brake));
-    }
-
-    // Corner run-off: teal paint, white line, sand/gravel strip against the barrier; mown stripes on straights
-    for (const s of [-1, 1]) {
-      ribbon(s * (HW + CURB), s * (WALL - 1.7), 0.004, { map: tealTex, when: i => GRAVEL[i] === s, layer: 2 });
-      ribbon(s * (WALL - 1.7), s * (WALL - 1.45), 0.012, { tint: 0xf2f2f2, when: i => GRAVEL[i] === s, layer: 3 });
-      ribbon(s * (WALL - 1.45), s * (WALL - 0.2), 0.004, { map: sandTex, when: i => GRAVEL[i] === s, layer: 2 });
-      ribbon(s * (HW + CURB), s * (HW + CURB + 0.25), 0.012, { tint: 0xf2f2f2, when: i => GRAVEL[i] !== s, layer: 3 });
-      for (let k = 0; k < 2; k++) {
-        const lo = k % 2 ? '#4f9d43' : '#62ad4f';
-        ribbon(s * (WALL + 8 * k), s * (WALL + 8 * k + 8), -0.03, { color: () => lo, when: i => Math.abs(CURV[i]) < 1 / 70 && edge0(i) > 40, layer: 1 });
-      }
-    }
 
     // Sponsor boards: continuous PETRONAS runs at the pits and grandstand, discrete boards elsewhere (none inside the start zone)
     addSponsorBoards(ctx, added, [
@@ -769,6 +722,19 @@ const APEX_MAPS = (() => {
 
     // Landmarks
     const T0b = T0;
+    // Petal canopy at the head of the two parallel straights.
+    const ti=track.station(-575), centre=track.at(ti,-34), flower=new THREE.Group();
+    flower.position.set(centre[0],track.Y[ti],centre[1]);scene.add(flower);added.push(flower);
+    const cream=new THREE.MeshLambertMaterial({color:0xfff6db,side:THREE.DoubleSide});
+    addSepangCanopy(ctx,flower,{cx:0,cy:0,cz:0,rx:17,rz:17,peak:22,edge:15,petals:24,scallop:.12,sag:1,topMat:cream,underMat:cream});
+    for(const [rt,rb,h,y,color] of [[2,2.7,26,9,0xdadbd2],[11,7,4,4,0x36675b],[8,5,2,9,0x839c99],[.12,.32,8,24,0xb6bec5]]){
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,36),new THREE.MeshLambertMaterial({color}));
+      m.position.y=y;flower.add(m);
+    }
+    const fi=track.station(1260),fp=track.at(fi,-54);
+    const banner=new THREE.Mesh(new THREE.PlaneGeometry(36,18),new THREE.MeshLambertMaterial({map:T0.flag,side:THREE.DoubleSide}));
+    banner.position.set(fp[0],track.Y[fi]+7,fp[1]);banner.rotation.order='YXZ';banner.rotation.y=-track.T[fi];banner.rotation.x=-.52;
+    scene.add(banner);added.push(banner);
     addSepangMainStand(ctx, added, c0, -1, T0b);       // south side of the main straight
     addSepangPits(ctx, added, c0, 1, T0b);             // north side: pit building, pit lane, control tower
     addStands(ctx, added, standSpots, { roof: 0x00a99d, base: 0x9aa3ad, len: 18, rows: 4 });
@@ -818,11 +784,6 @@ const APEX_MAPS = (() => {
       instanced(new THREE.IcosahedronGeometry(1, 0), lam(0xffffff), treeC, true)
     );
 
-    // Boost pads on the main, back and lead-in straights
-    for (const [sx, sy] of [[620, 500], [900, 665], [820, 585]]) {
-      const i = svgIdx(ctx, sx, sy);
-      if (Math.abs(track.CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0x00a99d);
-    }
     return added;
   }
 
@@ -834,8 +795,8 @@ const APEX_MAPS = (() => {
     for (let i = 5, k = 0; i < N - 5; i += every, k++) {
       if (Math.abs(CURV[i]) > maxCurv || (o.skip && o.skip(i))) continue;
       for (const side of [-1, 1]) {
-        const b = (k * 3 + (side > 0 ? 1 : 0)) % brands.length, p = at(i, side * (WALL + 0.15));
-        lists[b].push({ x: p[0], y: Y[i] + y0 + h / 2, z: p[1], r: -T[i] + (side > 0 ? Math.PI : 0), sx: w, sy: h, sz: 1 });
+        const b = (k * 3 + (side > 0 ? 1 : 0)) % brands.length, p = at(i, side * ((side<0?track.left:track.right)[i]+.12));
+        lists[b].push({ x: p[0], y: Y[i]+side*track.bank[i]*(side<0?track.left:track.right)[i] + y0 + h / 2, z: p[1], r: -T[i] + (side > 0 ? Math.PI : 0), sx: w, sy: h, sz: 1 });
       }
     }
     brands.forEach((b, n) => {
@@ -973,7 +934,7 @@ function mcPrism(THREE, w, h, d) {
       const pxIdx = (x, y) => { const c = mcPx2Cp(x, y); return svgIdx(ctx, c[0], c[1]); };
 
       // Tunnel: entrance below the Fairmont/Portier, exit at the Nouvelle Chicane
-      const iS = pxIdx(640, 152), iE = pxIdx(473, 180);
+      const iS=track.station(1560),iE=track.station(2100);
       const span = ((iE - iS) % N + N) % N, TR = WALL + 1.5;
       const tunnelK = i => { const k = ((i - iS) % N + N) % N; return k <= span ? k : -1; };
 
@@ -993,7 +954,7 @@ function mcPrism(THREE, w, h, d) {
       const heightAt = (x, z, nn) => {
         const n = nn || near(x, z), d = n.d;
         const sm = Math.abs(slope[n.i]) * cell * 0.6 * (1 - ss((d - 12) / 8));
-        const roadH = n.y - (0.2 + sm + 0.1 * ss((d - (WALL + 4)) / 16));
+        const roadH = n.y - (.82 + sm + 0.1 * ss((d - (WALL + 4)) / 16));
         const dsh = seaSD(x, z), sf = ss(Math.max(0, -dsh) / 90);
         const w = ss((d - (WALL + 4)) / 22);
         let hl = roadH;
@@ -1529,11 +1490,6 @@ function mcPrism(THREE, w, h, d) {
         if (cones.length) added.push(instanced(new THREE.ConeGeometry(1, 1, 6), L(0xffffff), cones, false));
       });
 
-      // ---- Boost pads: Beau Rivage climb and inside the tunnel ---------------------------------------------------------
-      for (const [px, py] of [[360, 72], [545, 196]]) {
-        const i = pxIdx(px, py);
-        if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
-      }
       return added;
     }
 
@@ -1677,7 +1633,7 @@ function mcPrism(THREE, w, h, d) {
     const { THREE, scene, track, tex, speckle, disposeList } = ctx;
     const { N, Y, slope, WALL, BX, BZ } = track;
     const near = o.near || makeNearest(track), flatEx = o.flatEx || new Float32Array(N);
-    const cell = o.cell || 14, margin = o.margin || 400, relief = o.relief === undefined ? 32 : o.relief;
+    const cell = o.cell || (ctx.quality==='low'?18:14), margin = o.margin || (ctx.quality==='low'?260:400), relief = o.relief === undefined ? 32 : o.relief;
     const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
     const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
     const vnoise = (x, z) => {
@@ -1688,7 +1644,7 @@ function mcPrism(THREE, w, h, d) {
     const heightAt = (x, z, nn) => {
       const n = nn || near(x, z), d = n.d, ex = flatEx[n.i];
       const sm = Math.abs(slope[n.i]) * cell * 0.6 * (1 - ss((d - 12) / 8));       // keeps the triangulated surface under the road on slopes
-      const roadH = n.y - (0.2 + sm + 0.1 * ss((d - (WALL + 4)) / 16));
+      const roadH = n.y - (.82 + sm + 0.1 * ss((d - (WALL + 4)) / 16));
       const w = ss((d - (WALL + 4 + ex)) / 22);
       if (w <= 0) return roadH;
       const rise = relief * (0.5 + 0.9 * vnoise(x / 210 + 3, z / 210 - 5)) * ss((d - (WALL + 10 + ex)) / 140)
@@ -1807,8 +1763,7 @@ function mcPrism(THREE, w, h, d) {
     const added = [];
     const near = makeNearest(track);
 
-    // Zones along the lap (sample indices): painted run-off at La Source, Eau Rouge / Raidillon, Bus Stop
-    const LAS = [18, 64], EAU = [84, 152], BUS = [900, 950], standSide = -1;
+    const st=track.station,LAS=[st(160),st(360)],EAU=[st(790),st(1270)],BUS=[st(6400),st(6750)],standSide=-1;
     const wrap = i => ((i % N) + N) % N;
     const inZ = (i, z) => i >= z[0] && i <= z[1];
 
@@ -1816,14 +1771,13 @@ function mcPrism(THREE, w, h, d) {
     const flatEx = new Float32Array(N), mark = (a, b, w) => { for (let i = a; i <= b; i++) flatEx[wrap(i)] = Math.max(flatEx[wrap(i)], w); };
     mark(LAS[0], LAS[1], 22); mark(EAU[0], EAU[1], 22); mark(BUS[0], BUS[1], 22); mark(-60, 40, 72);
     for (let i = 0; i < N; i++) if (GRAVEL[i]) mark(i, i, 14);
-    const smallStands = [[svgIdx(ctx, 205, 555), -1, true], [svgIdx(ctx, 205, 555), 1], [svgIdx(ctx, 700, 103), 1, true], [svgIdx(ctx, 700, 103), -1],
-      [svgIdx(ctx, 759, 275), 1, true], [svgIdx(ctx, 378, 540), -1], [svgIdx(ctx, 440, 590), 1]];
+    const smallStands=[[180,-1],[340,-1],[2250,-1],[2480,-1],[3730,1],[6540,-1],[6730,1]].map(([d,s])=>[st(d),s]);
     for (const s of smallStands) mark(s[0] - 14, s[0] + 14, 24);
-    mark(80, 156, 42);   // bench under the Eau Rouge grandstand
+    mark(...EAU,52);
     for (let p = 0; p < 2; p++) { const c = Float32Array.from(flatEx); for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += c[wrap(i + k)]; flatEx[i] = Math.max(c[i] * 0.5, s / 9); } }
 
     // Ardennes horizon and soft cloud deck (one merged mesh)
-    addHillRing(ctx, added, [[950, 120, 0x4d6f5c], [780, 60, 0x34603c]]);
+    addHillRing(ctx, added, [[1800, 225, 0x4d6f5c], [1510, 180, 0x34603c]]);
     {
       const ct = tex(256, 128, (c, w, h) => {
         for (let k = 0; k < 26; k++) {
@@ -1854,24 +1808,6 @@ function mcPrism(THREE, w, h, d) {
     added.push(terr.mesh);
     const gAt = terr.surfaceAt;
 
-    // Painted run-off (yellow / red / pink / green), kerb-side bands inside the wall, wide bands beyond it
-    const YEL = 0xf2c230, RED = 0xc4262b, GRN = 0x2f8f46, PNK = 0xd9467f, WHT = 0xf2f2f2;
-    const gap = WALL - (HW + CURB);
-    const paint = (z, both, inner, outer, outerSides) => {
-      for (const s of [-1, 1]) {
-        const ok = i => inZ(i, z) && (both || GRAVEL[i] === s) && (Math.sign(CURV[i]) !== s || Math.abs(CURV[i]) < 1 / 48);
-        let o = HW + CURB;
-        for (const [w, col] of inner) { ribbon(s * o, s * (o + w * gap), 0.004, { tint: col, when: ok, layer: 3 }); o += w * gap; }
-        if (!outerSides.includes(s)) continue;
-        o = WALL;
-        for (const [w, col] of outer) { ribbon(s * o, s * (o + w), 0.004, { tint: col, when: i => ok(i) && Math.abs(CURV[i]) < 1 / 40, layer: 3 }); o += w; }
-      }
-    };
-    paint(LAS, false, [[0.4, YEL], [0.6, RED]], [[3.2, RED], [3.2, YEL], [0.5, WHT], [6, GRN]], [-1, 1]);
-    paint(EAU, true, [[0.4, YEL], [0.6, RED]], [[3.2, RED], [3.2, YEL], [3, PNK], [6, GRN]], [1]);
-    paint(BUS, false, [[0.4, YEL], [0.6, RED]], [[3.2, RED], [3.2, YEL], [0.5, WHT], [5, GRN]], [-1, 1]);
-    for (const s of [-1, 1]) ribbon(s * WALL, s * (WALL + 9), 0.002, { tint: 0xc9b27c, when: i => GRAVEL[i] === s && !inZ(i, LAS) && !inZ(i, BUS), layer: 2 });
-
     // Sponsor boards (instanced, one draw call per brand)
     addSponsorBoardsInst(ctx, added, [
       { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }, { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
@@ -1879,9 +1815,8 @@ function mcPrism(THREE, w, h, d) {
       { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }, { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' }
     ], { every: 7, maxCurv: 1 / 60, y0: 1.2, w: 10, h: 1.4, skip: i => i < 8 || i > N - 30 });
 
-    // Eau Rouge grandstand on the inside of the climb (preview camera at sample 0.12 N looks straight at it)
-    let frame = null;
-    for (const c of [118, 112, 124, 106, 130]) { frame = addEauRougeStand(ctx, added, c, standSide); if (frame) break; }
+    let frame=null;
+    for(const d of [1060,1110,990,1160]){frame=addEauRougeStand(ctx,added,st(d),standSide,{len:90});if(frame)break}
     const steel = addSteelStands(ctx, added, smallStands, { len: 22, rows: 6 });
 
     // La Source pits: pit lane + paddock apron, long pit building with garage doors, tower, banner
@@ -1905,7 +1840,7 @@ function mcPrism(THREE, w, h, d) {
       }
       added.push(instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), doors, false));
       // Ferris wheel in the paddock (photo d)
-      const wp = at(wrap(14), side * (WALL + 78)), W = new THREE.Group(); W.position.set(wp[0], gAt(wp[0], wp[1]), wp[1]); W.rotation.y = -T[14]; scene.add(W); added.push(W);
+      const wp = at(st(910), side * (WALL + 78)), W = new THREE.Group(); W.position.set(wp[0], gAt(wp[0], wp[1]), wp[1]); W.rotation.y = -T[st(910)]; scene.add(W); added.push(W);
       const R = 22, hub = R + 4, bx = [[0, 1.2, 0, 22, 2.4, 9]];
       for (const zz of [-3.5, 3.5]) bx.push([4.5, hub / 2, zz, 1.0, 27.5, 1.0, 0.333], [-4.5, hub / 2, zz, 1.0, 27.5, 1.0, -0.333]);
       for (let k = 0; k < 8; k++) { const an = k * Math.PI / 8; for (const zz of [-1.6, 1.6]) bx.push([0, hub, zz, 2 * R, 0.25, 0.25, an]); }
@@ -1925,20 +1860,36 @@ function mcPrism(THREE, w, h, d) {
     // Taller Ardennes conifers, dense near the track and thinning out; a few autumn deciduous trees
     const camp = (x, z) => { const n = near(x, z), i = n.i; if (!(i >= N - 100 || i <= 60) || n.d > WALL + 170) return false; return ((x - track.P[i][0]) * NR[i][0] + (z - track.P[i][1]) * NR[i][1]) < 0; };
     const inStand = (x, z) => { if (!frame) return false; const dx = x - frame.B[0], dz = z - frame.B[1], u = dx * frame.f[0] + dz * frame.f[1], v = dx * frame.n[0] + dz * frame.n[1]; return Math.abs(u) < frame.len / 2 + 8 && v > -3 && v < frame.depth + 9; };
-    const trunks = [], coneA = [], coneB = [], greens = [0x1b4527, 0x24572f, 0x163a22, 0x2c6234];
-    for (let tries = 0; trunks.length < 710 && tries++ < 14000;) {
+    const trunks = [], trees = [], greens = [0x1b3a24, 0x304832, 0x132c20, 0x405132];
+    for (let tries = 0; trunks.length < (ctx.quality==="low"?3900:9300) && tries++ < 78000;) {
       const x = track.BX[0] - 330 + rand() * (track.BX[1] - track.BX[0] + 660), z = track.BZ[0] - 330 + rand() * (track.BZ[1] - track.BZ[0] + 660), nn = near(x, z), d = nn.d;
-      if (d < WALL + 7 || rand() > (d < WALL + 60 ? 1 : d < 180 ? 0.5 : 0.14) || camp(x, z) || inStand(x, z)) continue;
+      if (d < Math.max(track.left[nn.i],track.right[nn.i])+8 || rand() > (d < WALL + 60 ? 1 : d < 180 ? 0.5 : 0.14) || (inZ(nn.i,EAU)&&d<105)||camp(x, z) || inStand(x, z)) continue;
       const s = 1.7 + rand() * 0.8, gy = gAt(x, z) - 0.3 * s, c = greens[Math.floor(rand() * greens.length)], r = rand() * 6;
       trunks.push({ x, y: gy + 1.5 * s, z, s });
-      coneA.push({ x, y: gy + 6 * s, z, s, r, c });
-      coneB.push({ x, y: gy + 9 * s, z, s, r, c });
+      trees.push({x,y:gy,z,s,r,c});
     }
-    const leafMat = lam(0xffffff);
+    // Crossed cutouts preserve branch silhouettes at eight triangles per tree.
+    const needles=tex(256,512,(g,w,h)=>{
+      g.clearRect(0,0,w,h);
+      g.fillStyle='#788673';g.fillRect(125,16,6,465);
+      for(let j=0;j<390;j++){
+        const y=432-rand()*415,sign=rand()<.5?1:-1;
+        const x=128+sign*(5+Math.pow(y/425,.84)*(50+rand()*70));
+        const tone=Math.floor(92+rand()*130);
+        g.strokeStyle='rgb('+tone+','+tone+','+tone+')';
+        g.lineWidth=3;g.beginPath();
+        for(let k=0;k<27;k++){
+          const t=k/27,X=128+(x-128)*t,Y=y+Math.abs(x-128)*.20*t+Math.sin(t*3)*7;
+          g.moveTo(X,Y);g.lineTo(X+sign*8*rand(),Y+(rand()-.62)*(13+(1-t)*22));
+        }
+        g.stroke();
+      }
+    },1,1);
+    const crown=new THREE.PlaneGeometry(4.8,12).translate(0,6,0);
+    const treeMat=new THREE.MeshLambertMaterial({map:needles,alphaTest:.43,side:THREE.DoubleSide});
     added.push(
-      instanced(new THREE.CylinderGeometry(0.3, 0.45, 3, 5), lam(0x5a3e26), trunks, false),
-      instanced(new THREE.ConeGeometry(2.7, 7.5, 7), leafMat, coneA, false),
-      instanced(new THREE.ConeGeometry(1.9, 6, 7), leafMat, coneB, false)
+      instanced(new THREE.CylinderGeometry(.13,.27,3,5),lam(0x392a21),trunks,false),
+      instanced(crown,treeMat,trees.concat(trees.map(t=>({...t,r:t.r+Math.PI/2}))),false)
     );
     const aT = [], aB = [], autumn = [0xd9a21b, 0xc7691f, 0x9aa83a, 0x6b8f3a, 0xb8482a];
     for (let tries = 0; aT.length < 130 && tries++ < 4000;) {
@@ -1949,11 +1900,6 @@ function mcPrism(THREE, w, h, d) {
     }
     added.push(instanced(new THREE.CylinderGeometry(0.35, 0.5, 4, 5), lam(0x5a4632), aT, false), instanced(new THREE.SphereGeometry(3.4, 6, 5), lam(0xffffff), aB, false));
 
-    // Boost pads: Kemmel straight (x2) and the Blanchimont run
-    for (const [sx, sy] of [[502, 168], [440, 196], [610, 120]]) {
-      const i = svgIdx(ctx, sx, sy);
-      if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
-    }
     return added;
   }
 
@@ -1963,7 +1909,7 @@ function mcPrism(THREE, w, h, d) {
   function addTerrain(ctx, o = {}) {
     const { THREE, scene, track, disposeList } = ctx;
     const { N, P, Y, WALL, BX, BZ } = track;
-    const cell = o.cell || 14, margin = o.margin || 260, rough = o.rough === undefined ? 3.0 : o.rough;
+    const cell = o.cell || (ctx.quality==='low'?20:14), margin = o.margin || 260, rough = o.rough === undefined ? 3.0 : o.rough;
     const ss = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
     const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
     const vnoise = (x, z) => {
@@ -1979,7 +1925,7 @@ function mcPrism(THREE, w, h, d) {
     // below the road edge near the track, rolling farmland further out; never above the road surface
     const heightAt = (x, z, nn) => {
       const n = nn || nearest(x, z), d = n.d;
-      const near = n.y - (0.20 - 0.14 * ss((d - (WALL + 6)) / 20));
+      const near = n.y - (.70 - 0.14 * ss((d - (WALL + 6)) / 20));
       const far = rough * vnoise(x / 230, z / 230) + 0.9 * vnoise(x / 75, z / 75);
       return near + (far - near) * ss((d - (WALL + 28)) / 90);
     };
@@ -2025,10 +1971,10 @@ function mcPrism(THREE, w, h, d) {
       const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z); g.add(m); disposeList.push(geo); return m;
     };
-    const c0 = svgIdx(ctx, 629, 170), a0 = T[c0];
+    const c0=track.station(25),a0=T[c0];
 
     // Low English horizon
-    addHillRing(ctx, added, [[900, 34, 0x86a686], [730, 18, 0x6c9967]]);
+    addHillRing(ctx, added, [[1440, 47, 0x86a686], [1220, 32, 0x6c9967]]);
 
     const grassTex = tex(256, 256, speckle('#4a8a3c', 2600, 'rgba(190,230,120,.16)', 'rgba(0,40,0,.18)', 3), 220, 220);
     const detailTex = tex(256, 256, speckle('#e6e6e6', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
@@ -2042,18 +1988,6 @@ function mcPrism(THREE, w, h, d) {
     const terr = addTerrain(ctx, { map: detailTex });
     added.push(terr.mesh);
     const hAt = terr.heightAt;
-
-    // Painted run-off at the corners (yellow then red), green painted edge on the straights
-    for (const s of [-1, 1]) {
-      ribbon(s * (HW + CURB), s * (HW + CURB + 3.4), 0.004, { tint: 0xf0c400, when: i => GRAVEL[i] === s, layer: 3 });
-      ribbon(s * (HW + CURB + 3.4), s * (HW + CURB + 6.8), 0.004, { tint: 0xc9202a, when: i => GRAVEL[i] === s, layer: 3 });
-      ribbon(s * (HW + CURB), s * (HW + CURB + 1.2), 0.004, { tint: 0x1f8f4e, when: i => GRAVEL[i] !== s, layer: 3 });
-      // mown stripes parallel to the track (straights and easy bends only, so nothing folds on the inside of a corner)
-      for (let k = 0; k < 3; k++) {
-        const lo = k % 2 ? '#4d9a40' : '#62ad4f';
-        ribbon(s * (WALL + 8 * k), s * (WALL + 8 * k + 8), -0.03, { color: () => lo, when: i => Math.abs(CURV[i]) < 1 / 70, layer: 1 });
-      }
-    }
 
     addSponsorBoards(ctx, added, [
       { text: 'DHL', bg: '#ffcc00', fg: '#d40511' },
@@ -2079,7 +2013,7 @@ function mcPrism(THREE, w, h, d) {
     // Luffield lawn with gold ROLEX logo and mown stripes (centre = middle of the Luffield turn)
     let lawn = null;
     {
-      const [x, z] = svgWorld(ctx, 1133, 901), r = Math.min(26, clearOf(x, z) - WALL - 3);
+      const [x, z] = at(track.station(2210),52), r = Math.min(26, clearOf(x, z) - WALL - 3);
       if (r >= 8) {
         lawn = { x, z, r };
         const logoTex = tex(512, 512, (g, w, h) => {
@@ -2129,8 +2063,7 @@ function mcPrism(THREE, w, h, d) {
 
     // Corner stands: Abbey, Aintree, Copse, Becketts, Stowe, Club
     addStands(ctx, added, [
-      [svgIdx(ctx, 1014, 187), 1], [svgIdx(ctx, 1304, 397), -1], [svgIdx(ctx, 749, 1027), 1],
-      [svgIdx(ctx, 699, 883), -1], [svgIdx(ctx, 272, 494), 1], [svgIdx(ctx, 374, 194), -1]
+      ...[[430,-1],[1260,1],[3050,-1],[4000,-1],[5070,-1],[5760,-1]].map(([d,s])=>[track.station(d),s])
     ], { roof: 0xd8262f, base: 0x8c929c, len: 22, rows: 5 });
 
     // English oaks (on the terrain), kept clear of the grid area and the lawn
@@ -2189,11 +2122,6 @@ function mcPrism(THREE, w, h, d) {
       scene.add(m); added.push(m); disposeList.push(geo, mat);
     }
 
-    // Boost pads: Hamilton straight, Wellington straight, Hangar straight
-    for (const [sx, sy] of [[790, 170], [1233, 585], [475, 678]]) {
-      const i = svgIdx(ctx, sx, sy);
-      if (Math.abs(CURV[i]) < 1 / 90) addBoostPad(ctx, i, 0, 0xd61f1f);
-    }
     return added;
   }
 
@@ -2295,14 +2223,14 @@ function mcPrism(THREE, w, h, d) {
     };
 
     const raw = [], nCP = CP.length;
-    for (let i = 0; i < nCP; i++) {
+    for (let i = 0; !mapDef.length && i < nCP; i++) {
       for (let k = 0; k < 20; k++) {
         const pt = cr(CP[(i + nCP - 1) % nCP], CP[i], CP[(i + 1) % nCP], CP[(i + 2) % nCP], k / 20);
         raw.push([(pt[0] - OX) * SC, (pt[1] - OY) * SC]);
       }
     }
-    let p = resample(raw, 4);
-    for (let it = 0; it < 600; it++) {
+    let p=mapDef.length?GPData.path(mapDef):resample(raw,4);
+    for(let it=0;!mapDef.length&&it<600;it++){
       const hot = new Set();
       for (let i = 0; i < p.length; i++) {
         if (Math.abs(turnAt(p, i, 2)) > 8 / 22) {
@@ -2318,27 +2246,8 @@ function mcPrism(THREE, w, h, d) {
       p = q;
       if (it % 10 === 9) p = resample(p, 4);
     }
-    p = resample(p, 4);
-
-    let shift = 0;
-    if (mapDef.id === 'classic') {
-      shift = 65;
-    } else if (mapDef.startAt) {
-      // Explicit start/finish point (in the map's own cp coordinates)
-      const sx = (mapDef.startAt[0] - OX) * SC, sy = (mapDef.startAt[1] - OY) * SC;
-      let bd = Infinity;
-      for (let i = 0; i < p.length; i++) {
-        const d = (p[i][0] - sx) ** 2 + (p[i][1] - sy) ** 2;
-        if (d < bd) { bd = d; shift = i; }
-      }
-    } else {
-      let bestScore = Infinity;
-      for (let i = 0; i < p.length; i++) {
-        let s = 0;
-        for (let k = -24; k <= 4; k++) s += Math.abs(turnAt(p, (i + k + p.length) % p.length, 2));
-        if (s < bestScore) { bestScore = s; shift = i; }
-      }
-    }
+    if(!mapDef.length)p=resample(p,4);
+    const shift=mapDef.id==='classic'?65:0;
     const P = p.slice(shift).concat(p.slice(0, shift));
     const N = P.length;
     let LEN = 0;
@@ -2370,59 +2279,11 @@ function mcPrism(THREE, w, h, d) {
       for (let i = 0; i < N; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) b = d; }
       return Math.sqrt(b);
     };
-        const Y = new Array(N).fill(0);
-    const smooth2 = mapDef.elev && mapDef.elev.v2;   // opt-in: smooth height profile (E1)
-    if (mapDef.elev) {
-      const { amp, harmonics } = mapDef.elev;
-      const rawY = new Array(N).fill(0);
-      // opt-in: elev.knots = [[svgX, svgY, height], ...] in lap order; linear between knots (smoothed below)
-      let knotY = null;
-      if (smooth2 && mapDef.elev.knots) {
-        const ks = mapDef.elev.knots.map(([kx, ky, kh]) => {
-          const wx = (kx - OX) * SC, wz = (ky - OY) * SC; let bi = 0, bd = Infinity;
-          for (let i = 0; i < N; i++) { const d = (P[i][0] - wx) ** 2 + (P[i][1] - wz) ** 2; if (d < bd) { bd = d; bi = i; } }
-          return [bi, kh];
-        }).sort((u, v) => u[0] - v[0]);
-        knotY = new Array(N).fill(0);
-        for (let q = 0; q < ks.length; q++) {
-          const [i0, h0] = ks[q], [i1r, h1] = ks[(q + 1) % ks.length], i1 = q + 1 < ks.length ? i1r : i1r + N;
-          for (let i = i0; i < i1; i++) { const t = (i - i0) / Math.max(1, i1 - i0); knotY[i % N] = h0 + (h1 - h0) * t; }
-        }
-      }
-      for (let i = 0; i < N; i++) {
-        const th = (i / N) * Math.PI * 2;
-        let v = 0;
-        for (const [k, a, ph] of harmonics) v += a * Math.sin(k * th + ph);
-        // Flat envelope around start/finish grid (last 32 samples -> first 14 samples)
-        const dStart = Math.min(i, N - i);
-        const flatEnv = dStart < 18 ? 0 : dStart < 48 ? ((dStart - 18) / 30) ** 2 * (3 - 2 * ((dStart - 18) / 30)) : 1;
-        if (smooth2 && knotY) { rawY[i] = knotY[i] * flatEnv; continue; }   // opt-in: explicit height knots
-        if (smooth2) {
-          // softplus floor instead of max(0, x): no kink where the raw sum crosses zero
-          const x = (v + 0.55) * amp, kf = 0.18 * amp;
-          rawY[i] = kf * Math.log(1 + Math.exp(x / kf)) * flatEnv;
-        } else rawY[i] = Math.max(0, (v + 0.55) * amp * flatEnv);
-      }
-      let smY = rawY;
-      if (smooth2) {
-        for (let pass = 0; pass < 4; pass++) smY = smooth(smY, 6);          // roughly Gaussian, sigma about 12 samples
-        const cap = (mapDef.elev.maxGrade || 0.07) * SEG;                    // slope cap per sample
-        for (let it = 0; it < 40; it++) {                                    // relax any step above the cap
-          let hit = false;
-          for (let i = 0; i < N; i++) {
-            const j = (i + 1) % N, d = smY[j] - smY[i];
-            if (Math.abs(d) > cap) { const e = (Math.abs(d) - cap) / 2 * Math.sign(d); smY[i] += e; smY[j] -= e; hit = true; }
-          }
-          if (!hit) break;
-        }
-        smY = smooth(smooth(smY, 4), 4);                                     // soften the cap corners
-        // keep the grid exactly level
-        for (let i = 0; i < N; i++) { const dS = Math.min(i, N - i); if (dS < 18) smY[i] = smY[i] * (dS / 18) ** 2; }
-      } else smY = smooth(smY, 4);
-      // opt-in: elev.base lifts the whole profile (number, or 'auto' = lowest point sits at 0.4) so dips never go below 0
-      const base = !smooth2 ? 0 : mapDef.elev.base === 'auto' ? 0.4 - Math.min(...smY) : (mapDef.elev.base || 0);
-      for (let i = 0; i < N; i++) Y[i] = smY[i] + base;
-    }
+    const constant=v=>Array(N).fill(v);
+    const section=mapDef.length?GPData.sections(mapDef,N,CURV,smooth):
+      {Y:constant(0),width:constant(8),left:constant(14),right:constant(14),bank:constant(0),station:d=>Math.round(d/SEG+N)%N};
+    const {Y}=section,smooth2=!!mapDef.length;
+    for(let i=0;i<N;i++)LINE[i]=clamp(LINE[i],2.8-section.width[i],section.width[i]-2.8);
     let slope;
     if (smooth2) {
       // central difference, lightly smoothed: no step at every 4-unit sample
@@ -2435,7 +2296,7 @@ function mcPrism(THREE, w, h, d) {
           return (2 * f3 - 3 * f2 + 1) * Y[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * Y[j] + (f3 - f2) * m1;
         }
       : (i, f = 0) => { i = ((i % N) + N) % N; return lerp(Y[i], Y[(i + 1) % N], f); };
-    return { P, N, LEN, SEG, T, NR, CURV, VL, LINE, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
+    return { ...section, P, N, LEN, SEG, T, NR, CURV, VL, LINE, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
   }
 
   const api = { LIST, loop, makeWeather, buildTrackData, MAX_WEATHER, outlinePath };

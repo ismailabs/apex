@@ -15,8 +15,8 @@ const requiredMeta = [
 ];
 for (const tag of requiredMeta) assert(html.includes(tag), `missing metadata tag ${tag}`);
 const iconLinks = [...html.matchAll(/<link\b[^>]*rel="icon"[^>]*>/g)];
-assert.deepStrictEqual(iconLinks.map(match => match[0]), ['<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">']);
-assert(html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">'));
+assert.deepStrictEqual(iconLinks.map(match => match[0]), ['<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">']);
+assert(html.includes('<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2">'));
 
 const imageUrl = html.match(/<meta property="og:image" content="([^"]+)"/);
 assert(imageUrl, 'og:image URL missing');
@@ -58,7 +58,7 @@ for (const icon of manifest.icons) {
 }
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v4'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v6'"), 'service worker cache version must be bumped');
 assert(serviceWorker.includes('cache.add(url).catch'), 'precache failures must not block service worker install');
 assert(!serviceWorker.includes('cache.addAll('), 'one failed precache resource must not abort installation');
 assert(serviceWorker.includes('!response.redirected'), 'navigation must not return redirected responses');

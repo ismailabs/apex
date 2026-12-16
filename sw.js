@@ -1,7 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v4';
+const CACHE_NAME = 'apex-v6';
 const PRECACHE = [
+  '/circuits.js', '/maps.js', '/dynamics.js', '/graphics.js', '/sound.js',
+  '/vehicles.js', '/garage.js', '/garage.css', '/net-codec.js', '/lobby-ui.js', '/net.js',
+  ...['classic', 'monaco', 'sepang', 'spa', 'silverstone'].map(id => '/assets/' + id + '.svg'),
   '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',
   '/apple-touch-icon.png?v=2'
@@ -67,8 +70,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  const isAppScript = /^\/(?:lobby-ui|net|net-codec|maps)\.js$/.test(url.pathname);
-  if (isAppScript) {
+  const isAppScript = /^\/(?:lobby-ui|net|net-codec|maps|circuits|dynamics|graphics|sound|vehicles|garage)\.js$/.test(url.pathname);
+  if (isAppScript || url.pathname === '/garage.css') {
     event.respondWith((async () => {
       let cache = null;
       try { cache = await caches.open(CACHE_NAME); } catch (_) {}

@@ -1,6 +1,6 @@
 # Apex GP
 
-**Apex GP is a 3D open-wheel racing game that runs directly in your web browser.** Pick a car, choose a circuit, line up on the grid and race against AI drivers—or compete with other players online.
+**Apex GP is a 3D circuit racing game that runs directly in your web browser.** Pick a car, choose a circuit, line up on the grid and race against AI drivers—or compete with other players online.
 
 ![Apex GP](og-image.png)
 
@@ -10,16 +10,16 @@ No launcher or desktop installation is required. Open the game link on a desktop
 
 ## The game
 
-Apex GP brings the feel of open-wheel circuit racing into an accessible browser experience. It combines real-time 3D rendering, a custom driving and vehicle simulation, AI opponents, multiple circuits and several ways to play.
+Apex GP brings the feel of Grand Prix and hypercar racing into an accessible browser experience. It combines real-time 3D rendering, a custom driving and vehicle simulation, AI opponents, multiple circuits and several ways to play.
 
 ### What you can do
 
-- **Choose your car** — select from 8 playable cars, each with its own visual design.
-- **Race on 12 circuits** — compete on a mix of original environments and circuits inspired by real racing venues, including Sepang, Monaco, Spa and Silverstone.
+- **Choose your car** — select from eight cars with shared arcade handling, individual styling and distinct engine sounds.
+- **Race on five circuits** — drive full-scale reconstructions of Sepang, Monaco, Spa and Silverstone or the original Classic circuit.
 - **Race against AI** — take on computer-controlled opponents with multiple difficulty settings.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
-- **Adapt to the conditions** — experience changing weather and track conditions.
+- **Configure your race** — choose 1–20 laps and switch from Auto graphics to Low, Medium, High, Ultra or Epic.
 - **Choose how you control the car** — use a keyboard, gamepad, touch controls or mobile gyroscope steering.
 - **Race with sound and race information** — follow the on-screen racing HUD, minimap and audio feedback while driving.
 
@@ -35,7 +35,9 @@ Apex GP supports different input methods so you can play on desktop and mobile.
 | Gyroscope | Tilt a compatible phone to steer |
 | Split-screen | Multiple local players can share a device with supported controls |
 
-The exact key bindings and available control settings are shown in the game.
+Gears change automatically. Use WASD or the arrow keys to drive, Space for the handbrake and hold the brake after stopping to reverse. Split screen needs at least 1024 × 560 CSS pixels.
+
+In the garage, drag the vehicle to rotate it. Pick a car and circuit with the arrow keys or gallery buttons. During a race use Escape for settings, R to recover, C to change camera and M to mute. Online races keep running while settings are open.
 
 ## Technology
 
@@ -56,7 +58,11 @@ The game is intentionally kept straightforward to run and explore. The main game
 
 | File or folder | What it does |
 | --- | --- |
-| `index.html` | Main game: interface, Three.js scene, car models, physics, AI, collisions, race state, HUD, audio, controls and game loop |
+| `index.html` | Loading screens, 120 Hz arcade handling, race loop, Three.js scene, AI, collisions, HUD and input |
+| `garage.js`, `garage.css` | 3D showroom, race configuration and settings |
+| `circuits.js`, `assets/` | Local circuit coordinates and previews. See [data licence](CIRCUIT-LICENSE.md). Regenerate outlines with `node tools/previews.js` |
+| `vehicles.js`, `dynamics.js` | Original car meshes, levels of detail, dimensions and engine telemetry |
+| `graphics.js`, `sound.js` | Adaptive graphics, preferences and original Web Audio synthesis |
 | `maps.js` | Circuit definitions, track-data generation, environments, weather and map outlines |
 | `net.js` | Supabase integration, online room state, shared race clock and peer networking bridge |
 | `net-codec.js` | Multiplayer snapshot encoding, validation, interpolation and race-position ranking |
@@ -78,7 +84,7 @@ python -m http.server 8000
 
 Then open [http://localhost:8000](http://localhost:8000).
 
-Use an HTTP server rather than opening `index.html` directly. ES modules and service workers require an HTTP(S) origin. The game loads some libraries and fonts from CDNs, so an internet connection is needed for those resources. Production deployments should use HTTPS.
+You can open index.html directly for single player or split screen. The browser needs network access to load Three.js. Use HTTP on localhost or HTTPS for online play and PWA support.
 
 ## Tests and diagnostics
 
@@ -98,7 +104,7 @@ For the browser-based PeerJS loopback check, serve the project locally and open 
 
 Append `?debug=1` to the game URL to display multiplayer diagnostics, including connection state, packet rates, remote snapshots and FPS. Browser-console messages are also available for network troubleshooting.
 
-**Known maintenance note:** `tests/maps.test.js` still contains assertions for the original 8 circuit IDs, while the current game defines 12 circuits. Update that test before treating its result as a reliable check of the current circuit list. The older `hypercars.js` file is not used by the current runtime; the active 8-car registry and builders are in `index.html`.
+See [QA.md](QA.md) for validation, hardware results and outstanding work. The active eight-car registry and builders live in vehicles.js. The older hypercars.js is historical.
 
 ## Multiplayer and compatibility notes
 

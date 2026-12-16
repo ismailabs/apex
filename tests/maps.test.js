@@ -13,16 +13,29 @@ for (const m of MAPS.LIST) {
   assert.strictEqual(typeof m.buildEnv, 'function', `${m.id} missing buildEnv function`);
 }
 
-// Monaco's authored circuit and profile must come from the current detailed layout.
-{
-  const monaco = MAPS.LIST.find(m => m.id === 'monaco');
-  assert.strictEqual(monaco.cp.length, 156, 'Monaco control points must use the latest traced layout');
-  assert.deepStrictEqual(monaco.startAt, [238.1, 453.4], 'Monaco start point must match the latest layout');
-  assert.strictEqual(monaco.ox, 538);
-  assert.strictEqual(monaco.oy, 526);
-  const td = MAPS.buildTrackData(monaco);
-  assert(td.LEN > 2700 && td.LEN < 2800, `Monaco lap length unexpected: ${td.LEN}`);
-  assert(Math.max(...td.Y) > 30, 'Monaco elevation profile must include the Casino hill');
+// Verify measured routes and the profile used by physics and the renderer.
+for (const [id,length] of Object.entries({spa:7004,silverstone:5891,monaco:3337,sepang:5543})){
+ const m=MAPS.LIST.find(d=>d.id===id),t=MAPS.buildTrackData(m);
+ assert(Math.abs(t.LEN-length)<length*.005,id+' length');
+ assert(t.width.every((w,i)=>w>4 && t.left[i]>w && t.right[i]>w && Math.abs(t.bank[i])<.06));
+ const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ for(let i=0;i<t.N;i++){
+   const a=t.P[i],b=t.P[(i+1)%t.N];
+   for(let j=i+2;j<t.N;j++){
+     const c=t.P[j],d=t.P[(j+1)%t.N];
+     assert(!(turn(a,b,c)*turn(a,b,d)<0 && turn(c,d,a)*turn(c,d,b)<0),id+' crossed strands');
+   }
+ }
+ for(const [name,distance] of Object.entries(m.landmarks)){
+   const i=t.station(distance);
+   assert(i>=0&&i<t.N);
+   if(['La Source','Abbey','Copse','Sainte Dévote','Turn 1','Fairmont','The Loop'].includes(name)){
+     const dir=['Fairmont','The Loop'].includes(name)?-1:1;
+     assert(t.CURV.slice(i-10,i+11).reduce((a,b)=>a+b,0)*dir>.02,name+' turn direction');
+   }
+ }
+ if(id==='spa')assert(Math.max(...t.Y)-Math.min(...t.Y)>100 && Math.max(...t.slope)>.12);
+ if(id==='monaco')assert(Math.max(...t.Y)>35);
 }
 
 // loop() output finite
@@ -34,7 +47,7 @@ for (const m of MAPS.LIST) {
   }
 }
 
-// buildTrackData() valid for all 8 maps
+// buildTrackData() valid for all maps
 for (const m of MAPS.LIST) {
   const td = MAPS.buildTrackData(m);
   assert(td.N >= 150, `${m.id}: N=${td.N} < 150`);

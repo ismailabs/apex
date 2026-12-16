@@ -66,6 +66,20 @@ let onlineRaceStartPending = false;
 let onlineRaceStartAttempted = false;
 let onlineRaceStartGeneration = 0;
 let onlineRaceEpoch = 0;
+let latestRoomEpoch = -1;
+let closedRaceEpoch = -1;
+
+// Polls and Realtime can finish out of order. A lobby update for epoch N
+// retires that race. Only epoch N+1 or later can need a new clock.
+function acceptRoomEpoch(room) {
+  const epoch = Number(room.race_epoch);
+  if (!Number.isSafeInteger(epoch) || epoch <= 0) return true;
+  if (epoch < latestRoomEpoch) return false;
+  if (room.status === 'racing' && epoch <= closedRaceEpoch) return false;
+  latestRoomEpoch = epoch;
+  if (room.status === 'lobby') closedRaceEpoch = epoch;
+  return true;
+}
 let onlineClockOffsetMs = 0;
 let pendingLeaderRaceClock = null;
 let pendingReconnectClaim = false;
@@ -87,6 +101,10 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
+const SIM_VERSION = 'apex3';
+const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
+const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
+const incompatible = players => players.some(p => p.user_id !== currentUser?.id && p.peer_id && !compatiblePeer(p.peer_id));
 
 function saveActiveRoomStorage(code, raceEpoch = onlineRaceEpoch) {
   try {
@@ -107,7 +125,7 @@ function readActiveRoomStorage() {
 function saveRaceProgressStorage(code) {
   try {
     const progress = gameUI.getLocalProgress?.();
-    if (code && progress) sessionStorage.setItem(RACE_PROGRESS_KEY, JSON.stringify({ code, ...progress }));
+    if (code && progress) sessionStorage.setItem(RACE_PROGRESS_KEY, JSON.stringify({ code, ...progress, version: SIM_VERSION }));
   } catch (_) {}
 }
 
@@ -116,7 +134,7 @@ function readRaceProgressStorage(code, raceEpoch) {
     const raw = sessionStorage.getItem(RACE_PROGRESS_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (data?.code === code && data?.raceEpoch === raceEpoch) return data;
+    if (data?.version === SIM_VERSION && data.code === code && data?.raceEpoch === raceEpoch) return data;
     return null;
   } catch (_) {
     return null;
@@ -261,7 +279,7 @@ function setRoomMessage(message = '') {
 }
 
 function renderRoomMessage() {
-  const warnings = [];
+  const warnings = incompatible(roomPlayers) ? [VERSION_WARNING] : [];
   for (const player of roomPlayers) {
     if (player.user_id === currentUser?.id) continue;
     const warning = peerWatch.get(player.user_id)?.warning;
@@ -618,7 +636,7 @@ function bindPeerConnection(userId, peerId, connection) {
 }
 
 function handleIncomingConnection(connection) {
-  if (!activeRoomCode || connection.label !== 'fast') {
+  if (!compatiblePeer(connection.peer) || !activeRoomCode || connection.label !== 'fast') {
     connection.close();
     return;
   }
@@ -644,7 +662,7 @@ function handleIncomingConnection(connection) {
 }
 
 function connectPeerChannel(player) {
-  if (!peer?.open || !peerIdPublished || !player.peer_id || currentUser.id >= player.user_id) return;
+  if (!peer?.open || !peerIdPublished || !compatiblePeer(player.peer_id) || currentUser.id >= player.user_id) return;
   const entry = peerLinkFor(player.user_id, player.peer_id);
   if (entry.fast || entry.fastRetryTimer !== null) return;
   const options = { label: 'fast', reliable: false, serialization: 'raw', metadata: { userId: currentUser.id } };
@@ -773,7 +791,7 @@ async function ensurePeer() {
       ? iceInfo.iceServers
       : DEFAULT_ICE_SERVERS;
     try {
-      const instance = new window.Peer(undefined, {
+      const instance = new window.Peer(SIM_VERSION + '-' + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-'), {
         config: {
           iceServers,
           iceCandidatePoolSize: 2,
@@ -955,6 +973,8 @@ function restorePickers() {
 }
 
 function closeRoomView(clearStorage = true) {
+  latestRoomEpoch = closedRaceEpoch = -1;
+  onlineRaceEpoch = 0;
   stopLobbyPolling();
   stopProgressSaver();
   closePeerConnections();
@@ -1039,7 +1059,7 @@ function updateLobbyActionButtons() {
   readyBtn.textContent = readyPending ? 'Syncing…' : myReady ? 'Not Ready' : 'Ready';
   readyBtn.classList.toggle('go', myReady && !readyPending);
   readyBtn.classList.toggle('sec', !myReady || readyPending);
-  readyBtn.disabled = !activeRoomCode || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby';
+  readyBtn.disabled = incompatible(roomPlayers) || !activeRoomCode || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby';
 
   const localOpen = Boolean(peer?.open && !peer.destroyed);
   const anyUnconnected = !localOpen || roomPlayers.some(player => player.user_id !== currentUser?.id && !peerLinkOpen(player.user_id));
@@ -1058,7 +1078,7 @@ function updateLobbyActionButtons() {
     { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
   startBtn.hidden = false;
-  startBtn.disabled = !readiness.canStart;
+  startBtn.disabled = incompatible(roomPlayers) || !readiness.canStart;
   hint.hidden = readiness.canStart;
   if (!readiness.canStart) hint.textContent = readiness.reason;
 }
@@ -1147,22 +1167,27 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
       window.APEX_MULTIPLAYER_DEBUG.clockOffsetMs = Math.round(raceClock.clockOffsetMs);
       window.APEX_MULTIPLAYER_DEBUG.clockRttMs = Math.round(raceClock.roundTripMs);
     }
-    onlineRaceActive = Boolean(gameUI.startOnlineRace(
-      room.map_id,
-      room.race_seed,
-      players,
-      currentUser.id,
-      room.leader_id,
-      raceClock.startAtPerf,
-      {
-        reconnect: isReconnect,
-        savedProgress,
-        finishDeadlinePerf: raceClock.finishDeadlinePerf,
-        raceEpoch: onlineRaceEpoch,
-        lapCount: room.lap_count,
-        clockOffsetMs: onlineClockOffsetMs,
-      },
-    ));
+    const started = await gameUI.loadOnlineGrid(() => {
+      if (generation !== onlineRaceStartGeneration || code !== activeRoomCode) return false;
+      return gameUI.startOnlineRace(
+        room.map_id,
+        room.race_seed,
+        players,
+        currentUser.id,
+        room.leader_id,
+        raceClock.startAtPerf,
+        {
+          reconnect: isReconnect,
+          savedProgress,
+          finishDeadlinePerf: raceClock.finishDeadlinePerf,
+          raceEpoch: onlineRaceEpoch,
+          lapCount: room.lap_count,
+          clockOffsetMs: onlineClockOffsetMs,
+        },
+      );
+    });
+    if (generation !== onlineRaceStartGeneration || code !== activeRoomCode) return;
+    onlineRaceActive = Boolean(started);
     if (onlineRaceActive) {
       startProgressSaver(code);
       if (isReconnect) {
@@ -1269,6 +1294,7 @@ function renderRoomState(code, state, error) {
   }
 
   const { room, players } = state;
+  if (!acceptRoomEpoch(room)) return;
   currentRoomStatus = room.status;
   if (!realtimeSubscribed) startLobbyPolling(code, 4000);
   else stopLobbyPolling();
@@ -1302,6 +1328,7 @@ function renderRoomState(code, state, error) {
     gameUI.selectMapId(room.map_id);
   }
   if (room.status === 'racing') {
+    if (incompatible(players)) { setRoomMessage(VERSION_WARNING); return; }
     if (claimOnlineRaceStart(room.status)) {
       const generation = onlineRaceStartGeneration;
       void startOnlineRaceAfterPeers(code, room, sortRoomPlayers(players), generation);
@@ -1401,9 +1428,12 @@ async function attemptReconnectSavedRoom(user) {
 
 if (window.APEX_MULTIPLAYER_NET) {
   window.APEX_MULTIPLAYER_NET.backToLobbyFromEnd = async () => {
+    const code = activeRoomCode, epoch = onlineRaceEpoch;
     try {
       await finalizeDnf().catch(() => {});
       await returnToLobby();
+      if (code !== activeRoomCode || epoch !== onlineRaceEpoch) return;
+      closedRaceEpoch = Math.max(closedRaceEpoch, epoch);
     } catch (error) {
       setRoomMessage(friendlyError(error));
       const msg = String(error?.message || '').toLowerCase();
@@ -1572,6 +1602,13 @@ $('readyBtn').addEventListener('click', async () => {
   readyPending = true;
   updateLobbyActionButtons();
   try {
+    // Build the agreed route before advertising readiness. Both players get
+    // the shared countdown even if one device takes several seconds to load.
+    if (nextReady && lastMapSent) {
+      const code = activeRoomCode;
+      await gameUI.prepareOnlineMap(lastMapSent);
+      if (code !== activeRoomCode || currentRoomStatus !== 'lobby') return;
+    }
     const confirmed = await setReady(nextReady);
     const confirmedReady = confirmed ? Boolean(confirmed.ready) : nextReady;
     if (me) me.ready = confirmedReady;
@@ -1616,7 +1653,7 @@ $('startRaceBtn').addEventListener('click', async () => {
     Boolean(peer?.open && !peer.destroyed),
     { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
-  if (!activeRoomCode || !isLeader || !readiness.canStart) return;
+  if (!activeRoomCode || !isLeader || incompatible(roomPlayers) || !readiness.canStart) return;
   gameUI.prepareOnlineControls();
   startRacePending = true;
   updateLobbyActionButtons();

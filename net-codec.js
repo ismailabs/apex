@@ -314,23 +314,24 @@
     const cosB = Math.cos(remoteCar.a);
     const sinB = Math.sin(remoteCar.a);
     const offsets = [-1.5, 0, 1.5];
+    const contact = ((localCar.spec?.width || 2.1) + (remoteCar.spec?.width || 2.1)) / 2;
     for (let ui = 0; ui < 3; ui++) {
-      const u = offsets[ui];
+      const u = (localCar.spec?.points || offsets)[ui];
       const ax = localCar.x + cosA * u;
       const az = localCar.z + sinA * u;
       for (let wi = 0; wi < 3; wi++) {
-        const w = offsets[wi];
+        const w = (remoteCar.spec?.points || offsets)[wi];
         const dx = (remoteCar.x + cosB * w) - ax;
         const dz = (remoteCar.z + sinB * w) - az;
         const d = Math.hypot(dx, dz);
-        if (d < 2.1 && d > 0.05 && (!best || d < best.d)) {
+        if (d < contact && d > 0.05 && (!best || d < best.d)) {
           best = { d, nx: dx / d, nz: dz / d };
         }
       }
     }
     if (!best) return { hit: false, relSpeed: 0 };
 
-    const push = 2.1 - best.d;
+    const push = contact - best.d;
     localCar.x -= best.nx * push;
     localCar.z -= best.nz * push;
 

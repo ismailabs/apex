@@ -1,0 +1,186 @@
+// Optional browser QA. Node with playwright-core and three@0.128.0 on NODE_PATH.
+// Offline fixture. Online transport and server lifecycle use multiplayer-e2e.test.js.
+const pw=require('playwright-core');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const folder=path.join(require('node:os').tmpdir(),'apex-qa');
+fs.mkdirSync(folder,{recursive:true});
+(async()=>{
+ const b=await pw.chromium.launch({executablePath:process.env.APEX_BROWSER,headless:true,args:['--enable-webgl','--disable-background-networking','--disable-extensions','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+ try{
+  const p=await b.newPage({viewport:{width:1366,height:768},serviceWorkers:'block'});
+  const errors=[];
+  p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+  await p.route('**/*',r=>{
+    const url=new URL(r.request().url());
+    if(url.pathname.endsWith('/three.min.js'))return r.fulfill({path:require.resolve('three'),contentType:'application/javascript'});
+    if(['/net.js','/lobby-ui.js'].includes(url.pathname))return r.fulfill({body:'',contentType:'application/javascript'});
+    if(url.hostname!=='127.0.0.1')return r.abort();
+    return r.fulfill({path:url.pathname.slice(1)||'index.html'});
+  });
+  await p.goto('http://127.0.0.1:8124/',{waitUntil:'domcontentloaded',timeout:120000});
+  await p.waitForTimeout(800);
+  const snap=async n=>{
+    if(process.env.APEX_NOSNAP)return;
+    await p.waitForTimeout(300);await p.screenshot({path:path.join(folder,n+'.jpg'),quality:88});
+  };
+  assert.deepEqual(errors,[]);
+  await snap('menu');
+  console.log(await p.evaluate(()=>{
+    const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+    return [ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),gl.getContextAttributes().antialias,navigator.deviceMemory];
+  }));
+  if(process.argv.includes('--bench')){
+    console.log('Circuit mode tier FPS p95ms draws triangles buildMs geometries textures speed state');
+    for(const [idx,split] of [[3,false],[4,false],[1,false],[2,false],[0,false],[3,true],[4,true],[1,true],[2,true],[3,false]]){
+ if(process.env.APEX_MAP&&Number(process.env.APEX_MAP)!==idx)continue;
+ const result=await p.evaluate(async([idx,split])=>{
+  if(S!=='menu')quitToHome();
+  setMode(split);pickMap(idx);init();S='race';K.KeyW=1;K.ArrowUp=1;
+  const wait=()=>new Promise(r=>requestAnimationFrame(r));
+  await wait();
+  let t=lastDraw,start=t,ms=[];
+  do{
+    await wait();
+    const n=lastDraw;
+    if(n===t)continue;
+    if(t-start>2900)ms.push(n-t);
+    t=n;
+  }while((t-start<6500||ms.length<30)&&performance.now()-start<30000);
+  if(ms.length<30)throw Error('Not enough rendered frames');
+  ms.sort((a,b)=>a-b);
+  return [activeMap.id,split?'split':'solo',Graphics.presets[Graphics.level()],(1000*ms.length/ms.reduce((a,b)=>a+b)).toFixed(1),ms[Math.floor(ms.length*.95)].toFixed(1),Graphics.stats.calls,Graphics.stats.triangles,Graphics.stats.load,Graphics.stats.geometries,Graphics.stats.textures,+pl.spd.toFixed(1),S];
+ },[idx,split]);assert.equal(result.at(-1),'race');assert(result.at(-2)>0);console.log(result.join(' '));await snap('track'+idx+split);
+}
+  }else if(process.argv.includes('--views')){
+    await p.setViewportSize({width:960,height:540});
+    const dims=await p.evaluate(()=>POOL_A.map(m=>{
+      const bounds=new THREE.Box3();
+      m.group.updateMatrixWorld(true);
+      const inv=m.group.matrixWorld.clone().invert();
+      const v=new THREE.Vector3();
+      for(const obj of m.detail)obj.traverse(o=>{
+        if(!o.geometry)return;
+        const attr=o.geometry.attributes.position;
+        for(let i=0;i<attr.count;i++){
+          bounds.expandByPoint(v.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).multiply(m.group.scale));
+        }
+      });
+      const wh=m.wheels.map(w=>w.parent.position.x*m.group.scale.x);
+      const s=Dynamics.profiles[m.carId],size=bounds.getSize(v);
+      return [m.carId,size.x/s.length,size.y/s.height,size.z/s.width,(Math.max(...wh)-Math.min(...wh))/s.base];
+    }));
+    for(const [name,length,height,width,base] of dims){
+      console.log(name,'dimension ratios',length,height,width,base);
+      assert(Math.abs(base-1)<.01&&Math.abs(length-1)<.06&&Math.abs(height-1)<.06&&Math.abs(width-1)<.13);
+    }
+    for(let i=0;i<8;i++){
+      await p.evaluate(i=>pick(i),i);
+      await snap('studio-'+i);
+      for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
+        await p.evaluate(t=>{
+          const el=document.getElementById('spinZone');
+          const capture=el.setPointerCapture;
+          el.setPointerCapture=()=>{};
+          el.onpointerdown({clientX:0});el.onpointermove({clientX:t/.011});el.onlostpointercapture();
+          el.setPointerCapture=capture;
+        },radians);
+        await snap(name+'-'+i);
+      }
+      await p.evaluate(()=>{pickMap(3);init();cd=900;setCam(0)});
+      await snap('chase-'+i);
+      await p.evaluate(()=>setCam(CAMN.findIndex(n=>/cockpit/i.test(n))));
+      await snap('cockpit-'+i);
+      await p.evaluate(()=>{setCam(0);quitToHome()});
+    }
+  }else if(process.argv.includes('--switch')){
+    const previous=new Map();
+    for(const idx of [3,4,1,2,3,4,1,2,3]){
+      const info=await p.evaluate(async idx=>{
+        if(S!=='menu')quitToHome();
+        pickMap(idx);init();cd=900;
+        for(let frame=0;frame<6;frame++)await new Promise(r=>requestAnimationFrame(r));
+        return [renderer.info.memory.geometries,renderer.info.memory.textures,renderer.info.programs.length];
+      },idx);
+      console.log('Map',idx,'geometries textures programs',info);
+      if(previous.has(idx)){
+        const prev=previous.get(idx);
+        assert(info[0]<=prev[0]+5&&info[1]<=prev[1]+2,'unexpected resource growth on map '+idx);
+      }
+      previous.set(idx,info);
+    }
+  }else if(process.argv.includes('--audio')){
+   const rendered=await p.evaluate(async()=>{
+ const out=[];
+ for(const spec of Object.values(Dynamics.profiles)){
+  const sr=22050,ctx=new OfflineAudioContext(1,sr*2,sr);
+  let t=0;
+  AC=new Proxy(ctx,{get(target,key){if(key==='currentTime')return t;const v=target[key];return typeof v==='function'?v.bind(target):v}});
+  const bus=ctx.createGain();bus.connect(ctx.destination);
+  const update=createMix(AC,bus);
+  const c={spec,x:0,z:0,spd:0,gear:1,onTrack:true,thr:0,a:0,load:0,rpm:spec.idle};
+  for(let i=0;i<120;i++){
+    t=i/60;c.thr=c.load=t>=.25&&t<1.55?.99:0;
+    c.gear=t>=1&&t<1.8?2:1;c.shiftTime=i>=60&&i<65?.06:0;
+    c.rpm=spec.idle+(spec.limit-spec.idle)*Math.max(0,Math.min(1,t<1?(t-.25)/.75:t<1.55?.65+(t-1)*.6:1-(t-1.55)*2));
+    update(true,c,[],false,false,0);
+  }
+  const data=(await ctx.startRendering()).getChannelData(0);
+  const peak=Math.max(...data.map(Math.abs)),rms=Math.sqrt(data.reduce((s,x)=>s+x*x,0)/data.length);
+  if(!Number.isFinite(peak)||peak>1||rms<.01)throw Error(spec.id+' peak '+peak+' RMS '+rms);
+  out.push({id:spec.id,peak:peak.toFixed(2),rms:rms.toFixed(3),data:Array.from(data,n=>Math.round(n*32767))});
+ }
+ AC=null;return out;
+});
+const samples=rendered.flatMap(o=>o.data),bytes=samples.length*2,wav=Buffer.alloc(44+bytes);
+wav.write("RIFF");wav.writeUInt32LE(36+bytes,4);wav.write("WAVEfmt ",8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(22050,24);wav.writeUInt32LE(44100,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(bytes,40);samples.forEach((n,i)=>wav.writeInt16LE(n,44+i*2));
+require("node:fs").writeFileSync(path.join(folder,'audio.wav'),wav);
+console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
+  }else{
+    await p.click('#carLabel');await p.click('#b2');
+    await p.click('#chooseMap');await p.click('#m4');
+    await p.click('#diffLabel');await p.click('#d1');
+    assert.deepEqual(await p.evaluate(()=>[selected,selectedMap,selectedDiff]),[2,4,1]);
+    await p.click('#settingsBtn');assert.deepEqual(await p.locator('#settingsPanel nav button').allTextContents(),['Graphics','Controls','Audio','Camera','HUD']);
+    await p.click('nav button:text("HUD")');
+    await p.check('section:visible input[type=checkbox] >> nth=2');
+    await p.click('#settingsClose');
+    assert(await p.evaluate(()=>JSON.parse(localStorage.apexSettings2).fps));
+    for(const [w,h] of [[640,360],[844,390],[1024,560],[1366,768],[1920,1080],[2560,1080]]){
+ await p.setViewportSize({width:w,height:h}); await p.waitForTimeout(150);
+ await p.evaluate(()=>{setMode(false);pick(4)});
+ if(w===640)await snap('small');
+ if(w>=1024)await p.evaluate(()=>setMode(true));
+ if(w===1024)await snap('split');
+ assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('#start button, #start select')].filter(b=>{const {top,right,bottom,left,width}=b.getBoundingClientRect();return width&&(top<0||bottom>innerHeight||right>innerWidth||left<0||!b.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2)))}).map(b=>b.id)),[],'controls at '+w);
+ if(w===844){await p.evaluate(()=>toggleSettings(true));await snap('settings');await p.evaluate(()=>toggleSettings(false))}
+}
+await p.setViewportSize({width:900,height:510});
+for(let i=0;i<8;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
+
+    await p.evaluate(()=>{
+ $('start').hidden=true;$('online').hidden=false;$('onlineSignIn').hidden=true;
+ for(const id of ['roomLobby','roomMapLine','startRaceBtn','lobbyMapPicker','retryPeersBtn'])$(id).hidden=false;
+ $('roomCode').textContent='2034';$('roomLobbySignedIn').textContent='Signed in as Long user name';$('roomMapName').textContent='Spa, Belgium';$('roomMessage').textContent='A player is reconnecting.';
+ $('lobbyCarHost').append($('carList'));$('lobbyMapHost').append($('mapList'));
+ $('roomPlayers').innerHTML=Array.from({length:8},(_,i)=>'<li><span>Racer '+(i+1)+'</span><span>'+CARS[i].name+'</span><i class="conn-dot connected"></i><span class="ready-pill ready">Ready</span><button class="kick-btn">Kick</button></li>').join('');
+});
+for(const [width,height] of [[640,360],[844,390],[1024,560],[1366,768],[1920,1080],[2560,1080]]){
+ await p.setViewportSize({width,height});
+ const checks=await p.evaluate(()=>['onlineSignIn','lobbyHome','roomLobby'].map(id=>{
+  for(const target of ['onlineSignIn','lobbyHome','roomLobby'])$(target).hidden=id!==target;
+  const el=$(id),rect=el.getBoundingClientRect();
+  return [id,rect.top.toFixed(),rect.bottom.toFixed(),$('online').scrollHeight-innerHeight,...[...el.querySelectorAll('button,select,input')].filter(b=>{
+    const {top,bottom,right,left,width}=b.getBoundingClientRect();
+    return width&&(top<0||bottom>innerHeight||left<0||right>innerWidth||!b.contains(document.elementFromPoint((left+right)*.5,(top+bottom)*.5)));
+  }).map(b=>b.id)];
+ }));
+ for(const [id,top,bottom,scroll,...bad] of checks){
+   assert(+top>=0&&+bottom<=height&&!scroll&&!bad.length,JSON.stringify([width,id,top,bottom,scroll,bad]));
+ }
+ console.log('Menus passed',width,height);
+ if(width===640||width===1366)await snap("lobby"+width);
+}
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
