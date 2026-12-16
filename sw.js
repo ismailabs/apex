@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v6';
+const CACHE_NAME = 'apex-v7';
 const PRECACHE = [
   '/circuits.js', '/maps.js', '/dynamics.js', '/graphics.js', '/sound.js',
   '/vehicles.js', '/garage.js', '/garage.css', '/net-codec.js', '/lobby-ui.js', '/net.js',

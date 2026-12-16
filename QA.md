@@ -1,5 +1,17 @@
 # Apex GP local implementation and verification
 
+## 2026-12-16 branding, fullscreen and HUD
+
+- [x] Direct file launch with local Three.js r128 passed. Both images decoded from the favicon URL. Checked the animated opening, settings migration, Classic steering and restart.
+- [x] Edge Chromium menu and lobby checks passed at 640×360, 844×390, 1024×560, 1366×768, 1920×1080 and 2560×1080. Checked control bounds, hit targets and lobby scrolling. Repeated circuit swaps passed the resource checks.
+- [x] `node tools/browser-qa.js --mobile` passed with touch emulation at 844×390. The first settings tap entered fullscreen. After exit the menu stayed windowed until Start Race. Restart restored fullscreen after a second exit. Live performance text had a transparent background, no image and a text shadow.
+- [x] Served the root on localhost port 8000 and simulated a rejected fullscreen request. The game remained playable, retried at race start and allowed a touch camera change without another request.
+- [x] `node --test tests/*.test.js` passed 12/12, including the local coordinator, real WebRTC, reconnect, results and rematch. A subsequent run timed out after 5 seconds waiting for guest lap selection. An isolated rerun passed all stages with unchanged timeouts and 588/588 loopback packets delivered.
+- [x] Intel UHD Graphics 0x8A56 via ANGLE D3D11, 1366×768, Sepang Low, full rendered frames with default mirrors and shadows. Solo measured 51.8 FPS with p95 33.3 ms. Split measured 30.0 FPS with p95 33.6 ms. Both exceeded the 16.7 ms target and split slightly exceeded 33.3 ms.
+- [ ] Physical Android and iOS, installed app launch, orientation lock and physical gyro remain unverified. Desktop multiplayer checks do not establish mobile fullscreen behaviour across devices.
+
+## Previous local verification
+
 This report covers the static checkout. No deployment, data migration or production account was used. Existing local edits to Supabase CLI metadata and the twelve deleted renders in tools/out were left alone.
 
 ## Foundation

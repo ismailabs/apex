@@ -5,7 +5,7 @@
   "description": "Three laps. Seven rivals. One grid. Play Apex GP free in your browser.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#101318",
   "theme_color": "#101318",

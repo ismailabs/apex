@@ -7,7 +7,8 @@ fs.mkdirSync(folder,{recursive:true});
 (async()=>{
  const b=await pw.chromium.launch({executablePath:process.env.APEX_BROWSER,headless:true,args:['--enable-webgl','--disable-background-networking','--disable-extensions','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  try{
-  const p=await b.newPage({viewport:{width:1366,height:768},serviceWorkers:'block'});
+  const mobile=process.argv.includes('--mobile');
+  const p=await b.newPage({hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:844,height:390}:{width:1366,height:768},serviceWorkers:'block'});
   const errors=[];
   p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
   await p.route('**/*',r=>{
@@ -29,7 +30,33 @@ fs.mkdirSync(folder,{recursive:true});
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
     return [ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),gl.getContextAttributes().antialias,navigator.deviceMemory];
   }));
-  if(process.argv.includes('--bench')){
+  if(mobile){
+    await p.waitForSelector('#loading',{state:'hidden'});
+    const full=()=>p.waitForFunction(()=>!!document.fullscreenElement);
+    const exit=()=>p.evaluate(()=>document.exitFullscreen());
+    assert(await p.evaluate(()=>mobileUI&&!document.fullscreenElement));
+    await p.tap('#settingsBtn');
+    await full();
+    await p.tap('nav button:text("HUD")');
+    await p.check('section:visible input[type=checkbox] >> nth=2');
+    await exit();
+    await p.tap('#settingsClose');
+    assert(await p.evaluate(()=>!document.fullscreenElement));
+    await p.tap('#goBtn');
+    await full();
+    await p.waitForFunction(()=>!Loading.active&&S==='race'&&!$('perf').hidden&&$('perf').textContent.includes('p95'));
+    assert.deepEqual(await p.locator('#perf').evaluate(el=>{
+      const css=getComputedStyle(el);
+      return [css.backgroundColor,css.backgroundImage,css.textShadow!=='none'];
+    }),['rgba(0, 0, 0, 0)','none',true]);
+    await snap('mobile-hud');
+    await exit();
+    await p.tap('#settingsBtn');
+    await p.tap('#restartRaceBtn');
+    await full();
+    await p.waitForFunction(()=>!Loading.active&&S==='count');
+    console.log('Mobile first tap, manual exit, start, transparent live HUD and restart passed');
+  }else if(process.argv.includes('--bench')){
     console.log('Circuit mode tier FPS p95ms draws triangles buildMs geometries textures speed state');
     for(const [idx,split] of [[3,false],[4,false],[1,false],[2,false],[0,false],[3,true],[4,true],[1,true],[2,true],[3,false]]){
  if(process.env.APEX_MAP&&Number(process.env.APEX_MAP)!==idx)continue;

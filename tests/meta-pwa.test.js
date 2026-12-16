@@ -41,7 +41,7 @@ assert.strictEqual(manifest.name, 'Apex GP');
 assert.strictEqual(manifest.short_name, 'Apex GP');
 assert.strictEqual(manifest.start_url, '/');
 assert.strictEqual(manifest.scope, '/');
-assert.strictEqual(manifest.display, 'standalone');
+assert.strictEqual(manifest.display, 'fullscreen');
 assert(!Object.hasOwn(manifest, 'display_override'));
 assert.strictEqual(manifest.orientation, 'any');
 assert.strictEqual(manifest.background_color, '#101318');
@@ -58,7 +58,7 @@ for (const icon of manifest.icons) {
 }
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v6'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v7'"), 'service worker cache version must be bumped');
 assert(serviceWorker.includes('cache.add(url).catch'), 'precache failures must not block service worker install');
 assert(!serviceWorker.includes('cache.addAll('), 'one failed precache resource must not abort installation');
 assert(serviceWorker.includes('!response.redirected'), 'navigation must not return redirected responses');

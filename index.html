@@ -290,7 +290,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 #loading{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;text-align:center;color:white;
  background:radial-gradient(ellipse at 50% 34%,#253041 0%,#0e141e 46%,#06090e 90%);font:700 clamp(12px,1.4vw,17px) Arial,sans-serif}
 #loading .signature{display:flex;align-items:center;justify-content:center;gap:.24em;font:bold italic clamp(40px,8vw,104px)/1 Arial,sans-serif;letter-spacing:-.07em}
-#loading svg{width:1.45em;height:auto}
+#loading .signature img{width:1.45em;height:auto}
 #loading em{color:#ff3641}
 #loading .rail{margin:clamp(18px,4vh,40px) auto 16px;width:100%;height:4px;overflow:hidden;background:#ffffff1c;transform:skewX(-25deg)}
 #loading .rail:before{display:block;content:"";height:100%;width:50%;background:linear-gradient(90deg,transparent,#ff2538 68%,white);animation:crossGrid 1.15s infinite cubic-bezier(.4,0,.45,1)}
@@ -302,7 +302,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
- <div class="signature" aria-hidden="true"><svg width="46" height="28" viewBox="0 0 46 28" aria-hidden="true"><path fill="#ff313c" d="M0 27 22 1h10L11 27zm14 0L34 3l12 24H22l6-7h6l-2-5-10 12z"/></svg>APEX <em>GP</em></div>
+ <div class="signature" aria-hidden="true"><img src="./favicon.svg" width="64" height="64" alt="">APEX <em>GP</em></div>
  <div class="rail"></div>
  <div id="loadingText">Opening garage</div>
  <button id="loadRetry" hidden onclick="location.reload()">Reload game</button>
@@ -372,7 +372,7 @@ const Loading=(()=>{
 <output id="perf" hidden></output>
 <div class="screen" id="start">
  <header class="pitHeader">
-  <div class="wordmark"><svg width="46" height="28" viewBox="0 0 46 28" aria-hidden="true"><path fill="#ff313c" d="M0 27 22 1h10L11 27zm14 0L34 3l12 24H22l6-7h6l-2-5-10 12z"/></svg>APEX <em>GP</em></div>
+  <div class="wordmark"><img src="./favicon.svg" width="64" height="64" alt="">APEX <em>GP</em></div>
   <nav id="modeList" aria-label="Race mode">
   <button type="button" id="modeSingleBtn" class="on" aria-pressed="true">Single Player</button>
   <button type="button" id="modeSplitBtn" aria-pressed="false">Split Screen</button>
@@ -985,6 +985,7 @@ function prepareOnlineMap(mapId){
 function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,options={}){
  hideInstallNotice();
  const mapIndex=prepareOnlineMap(mapId);if(mapIndex<0)return false;
+ armRaceFullscreen();
  LAPS=normalizeLapCount(options.lapCount);
  const sorted=players.slice(0,8);onlineLocalSlot=Math.max(0,sorted.findIndex(p=>p.user_id===localUserId));onlineLeader=localUserId===leaderId;
  onlineNames=sorted.map((p,slot)=>({id:p.user_id,name:p.display_name||'Racer',carId:p.car_id,finish:p.finish_time_ms!=null?p.finish_time_ms/1000:null,dnf:Boolean(p.dnf),laps:0,idx:gridIdx(slot)}));
@@ -2035,7 +2036,7 @@ const TOUCH_BTNS=[['tLeft','left'],['tRight','right'],['tGas','th'],['tBrake','b
 function clearTouch(){for(const[id,key]of TOUCH_BTNS){T_IN[key]=false;$(id).classList.remove('active')}}
 function ctrlHintText(gpOn){
  if(gpOn)return 'Controller ready: L-Stick/D-Pad steer, RT/A gas, LT brake/reverse, B/X drift, Y reset, LB camera, RB look behind, Start pause.';
- if(mobileUI)return 'Tap Start Race for landscape play. Use Full for true full-screen play on supported devices. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake, CAM switches view, REAR (hold) looks behind.';
+ if(mobileUI)return 'Tap Start Race for landscape play. Full screen starts automatically where supported. Left/Right to steer, GAS / BRAKE pedals, DRIFT for handbrake, CAM switches view, REAR (hold) looks behind.';
  return 'W A S D or arrow keys to drive. S brakes, then reverses. Space is the handbrake. R resets the car. C changes camera. B (hold) looks behind. M mutes.';
 }
 function enableMobileUI(){
@@ -2063,21 +2064,56 @@ function checkOrientation(){
   paused=hold;
   if(paused){clearTouch();GYRO.resetMotion();for(const k in K)K[k]=0;if(AC&&AC.state==='running')AC.suspend()}
   else{if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();resize()}}}
+// A remote race can start without a local gesture. Arm the next tap in that case.
+let autoFullPending=true,fullRequestActive=false;
+function inFullscreen(){
+ return !!(document.fullscreenElement||document.webkitFullscreenElement||matchMedia('(display-mode: fullscreen)').matches)
+}
+function tryMobileFullscreen(){
+ if(!mobileUI||!autoFullPending||fullRequestActive)return;
+ if(inFullscreen()){autoFullPending=false;return}
+ if(navigator.userActivation?.isActive===false)return;
+ autoFullPending=false;
+ void enterFullscreen()
+}
+function armRaceFullscreen(){
+ if(!mobileUI)return;
+ autoFullPending=!inFullscreen();
+ if(autoFullPending)tryMobileFullscreen();
+ else lockMobileLandscape()
+}
+document.addEventListener('click',e=>{
+ if(!e.isTrusted||e.target.closest('#fsBtn,#fsSettingsBtn,#goBtn,#restartRaceBtn'))return;
+ if(e.target.closest('#startRaceBtn,#readyBtn.go'))armRaceFullscreen();
+ else tryMobileFullscreen()
+});
+// Driving controls suppress synthetic clicks.
+$('touchUI').addEventListener('touchend',tryMobileFullscreen,{passive:true});
 async function enterFullscreen(){
+ if(fullRequestActive)return;
+ fullRequestActive=true;
  const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
- if(req&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{await req.call(el,{navigationUI:'hide'})}catch(_){}}
- if(/Android/i.test(navigator.userAgent))try{await screen.orientation?.lock?.('landscape')}catch(_){}
+ try{
+  if(req&&!inFullscreen())await req.call(el,{navigationUI:'hide'})
+ }catch(_){
+  // A denied request must not block play or repeat on every control tap.
+ }finally{fullRequestActive=false}
+ await lockMobileLandscape();
  resize();checkOrientation();syncFsUI()}
+async function lockMobileLandscape(){
+ if(/Android/i.test(navigator.userAgent))try{await screen.orientation?.lock?.('landscape')}catch(_){}
+}
 function syncFsUI(){
  const supported=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
  const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
- const standalone=isStandalone();
+ const standalone=!active&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||inFullscreen());
  $('fsBtn').hidden=standalone;
  $('fsBtn').textContent=active?'Exit full screen':mobileUI?'Full':'Full screen (F)';
  $('fsSettingsBtn').hidden=!supported||standalone;
  $('fsSettingsBtn').textContent=active?'Exit full screen':'Full screen';
 }
 function toggleFullscreen(){
+ autoFullPending=false;
  if(document.fullscreenElement||document.webkitFullscreenElement){const ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex)try{ex.call(document)}catch(_){}}
  else if(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)enterFullscreen();
  else showIosInstallInstructions();
@@ -2591,9 +2627,10 @@ $('gyroAuto').onchange=e=>{GYRO.autoGas=e.target.checked;GYRO.savePrefs();GYRO.s
 // Ask for motion access first: iOS only allows the prompt directly from a tap.
 function loadRace(){
  if(Loading.active)return;
+ armRaceFullscreen();
  return Loading.run('Preparing '+APEX_MAPS.LIST[selectedMap].name,init,400);
 }
-const startRace=()=>{if(Loading.active)return;LAPS=normalizeLapCount($('lapCount').value);hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();if(mobileUI)enterFullscreen();loadRace()};
+const startRace=()=>{if(Loading.active)return;LAPS=normalizeLapCount($('lapCount').value);hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();loadRace()};
 $('goBtn').onclick=startRace;
 $('homeBtn').onclick=()=>{S='menu';splitRace=false;splitNoAiRace=false;assignGrid(false);newGrid();$('end').hidden=true;$('start').hidden=false;syncViewportRestrictions();scheduleInstallNotice()};
 

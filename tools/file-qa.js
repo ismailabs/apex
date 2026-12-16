@@ -40,6 +40,10 @@ fs.mkdirSync(folder,{recursive:true});
       return i.src;
     });
     assert.equal(icon,new URL('./favicon.svg',file).href);
+    for(const selector of ['.signature img','.wordmark img']){
+      const src=await page.locator(selector).evaluate(async img=>{await img.decode();return img.src});
+      assert.equal(src,icon);
+    }
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.apexSettings2).master),52);
     assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.apexSettings2),'manual')),false);
     await page.click('#settingsBtn');
