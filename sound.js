@@ -2,15 +2,25 @@
 let AC=null,master,muted=false,mix;
 try{muted=localStorage.getItem('apexMute')==='1'}catch{}
 function aud(){
- if(AC){AC.resume();return}
+ if(AC&&AC.state!=='closed'){resumeAudio();return}
  try{
    AC=new(window.AudioContext||window.webkitAudioContext)();
    const limiter=AC.createDynamicsCompressor();
    limiter.threshold.value=-8;limiter.ratio.value=14;limiter.attack.value=.003;limiter.connect(AC.destination);
    master=AC.createGain();master.gain.value=muted?0:.8;master.connect(limiter);
    mix=createMix(AC,master);
+   resumeAudio();
  }catch{AC=null}
 }
+function resumeAudio(){
+ if(!document.hidden&&!paused&&AC.state!=='running')AC.resume().catch(()=>{});
+}
+// A saved room can reopen before the browser grants audio playback.
+function retryAudio(event){
+ if(event.isTrusted&&AC&&AC.state!=='running'&&!paused&&!document.hidden)aud();
+}
+for(const type of ['pointerdown','touchend','keydown'])
+ document.addEventListener(type,retryAudio,{capture:true,passive:true});
 function createMix(ac,output){
  const gain=(dest,v=0)=>{const g=ac.createGain();g.gain.value=v;g.connect(dest);return g};
  const set=(p,v,s=.028)=>p.setTargetAtTime(v,ac.currentTime,s);
@@ -74,7 +84,8 @@ function createMix(ac,output){
      if(!c){set(level.gain,0);return}
      const m=c.spec;
      if(m.id!==id){id=m.id;body.osc.setPeriodicWave(exhaust(m));bank?.osc.setPeriodicWave(exhaust(m));peak.frequency.value=colours[id][1];last=c.gear||1}
-     const speed=c.spd,load=count?c.thr:c.load??.65;
+     // Remote snapshots omit throttle. Idle those engines during countdown.
+     const speed=c.spd,load=count?(c.thr??0):c.load??.65;
      const predicted=m.gears.find(n=>speed*3.6<n)||m.gears.at(-1);
      const rpm=count?m.idle+(m.limit*.74-m.idle)*load:c.rpm||Math.max(m.idle,m.limit*speed*3.6/predicted);
      const rev=rpm/m.limit,cut=c.shiftTime>0;

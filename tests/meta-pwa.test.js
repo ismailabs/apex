@@ -58,9 +58,9 @@ for (const icon of manifest.icons) {
 }
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v13'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v14'"), 'service worker cache version must be bumped');
 for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','circuits.js','graphics.js','sound.js','vehicles.js','dynamics.js','garage.js','garage.css','lobby-ui.js']){
-  const version=['assets/nurburgring24h.js','assets/suzuka.js','maps.js','garage.css','circuits.js','lobby-ui.js'].includes(file)?13:file==='vehicles.js'?12:['dynamics.js','sound.js'].includes(file)?11:10;
+  const version=['sound.js','lobby-ui.js'].includes(file)?14:['assets/nurburgring24h.js','assets/suzuka.js','maps.js','garage.css','circuits.js'].includes(file)?13:file==='vehicles.js'?12:file==='dynamics.js'?11:10;
   const asset=file+'?v='+version;
   assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
 }

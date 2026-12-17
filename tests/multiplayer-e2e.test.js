@@ -38,7 +38,7 @@ function sleep(ms) {
 }
 
 // ---------- Stateful Supabase SQL + Realtime + Edge Function Simulator ----------
-function createSupabaseCoordinator() {
+function createSupabaseCoordinator(countdownMs = 2200) {
   const rooms = new Map(); // code -> room row
   const playersByUser = new Map(); // userId -> player row
   const sseClients = new Map(); // clientId -> { res, userId, channelTopic }
@@ -227,7 +227,7 @@ function createSupabaseCoordinator() {
       if (!roster.every(p => p.peer_id && p.peer_id.length > 0)) throw new Error('all players must be connected');
       if (!roster.every(p => p.ready)) throw new Error('all players must be ready');
       const now = Date.now();
-      const startAt = now + 2200; // fast 2.2s countdown for automated E2E speed
+      const startAt = now + countdownMs;
       room.status = 'racing';
       room.race_seed = Math.floor(Math.random() * 2147483647);
       room.start_at = new Date(startAt).toISOString();
@@ -765,12 +765,12 @@ async function waitFor(predicate, timeoutMs, label, intervalMs = 120) {
   throw new Error(`Timed out after ${timeoutMs}ms waiting for ${label}${lastErr ? ` (${lastErr.message})` : ''}`);
 }
 
-async function runTests() {
+async function startCoordinator(countdownMs) {
   const [threeJs, peerJs] = await Promise.all([
     fetch('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js').then(r => r.text()),
     fetch('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js').then(r => r.text()),
   ]);
-  const coordinator = createSupabaseCoordinator();
+  const coordinator = createSupabaseCoordinator(countdownMs);
   const server = http.createServer((req, res) => {
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     if (coordinator.handleHttp(req, res, baseUrl)) return;
@@ -810,6 +810,13 @@ async function runTests() {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const shimScript = buildSupabaseShimScript(baseUrl);
 
+  return { coordinator, server, baseUrl, shimScript };
+}
+
+module.exports = { startCoordinator };
+
+async function runTests() {
+  const { coordinator, server, baseUrl, shimScript } = await startCoordinator();
   const browsers = [];
   try {
     // 1. PeerJS 5-second Loopback Test in real Edge
@@ -1144,7 +1151,7 @@ async function runTests() {
   }
 }
 
-runTests().then(() => process.exit(0)).catch(err => {
+if (require.main === module) runTests().then(() => process.exit(0)).catch(err => {
   console.error('MULTIPLAYER E2E FAILED:', err);
   process.exit(1);
 });

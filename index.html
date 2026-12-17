@@ -869,7 +869,7 @@ function skidSeg(a,b,w,y=.056){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
 </script>
-<script src="sound.js?v=11"></script>
+<script src="sound.js?v=14"></script>
 <script>
 
 /* ================= GAME STATE ================= */
@@ -1018,6 +1018,7 @@ function prepareOnlineMap(mapId){
 function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,options={}){
  hideInstallNotice();
  const mapIndex=prepareOnlineMap(mapId);if(mapIndex<0)return false;
+ aud();
  armRaceFullscreen();
  LAPS=normalizeLapCount(options.lapCount);
  const sorted=players.slice(0,8);onlineLocalSlot=Math.max(0,sorted.findIndex(p=>p.user_id===localUserId));onlineLeader=localUserId===leaderId;
@@ -2087,7 +2088,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyM')setMute(!muted)});
 addEventListener('keyup',e=>{K[e.code]=0;if(driving()&&e.code==='Space')e.preventDefault()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;clearTouch();GYRO.resetMotion();GAMEPAD.resetState()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();GYRO.resetMotion();GAMEPAD.resetState()}else{onlineTickLastAt=performance.now();onlineTickAcc=0}if(!AC)return;document.hidden||paused?AC.suspend():AC.resume()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouch();GYRO.resetMotion();GAMEPAD.resetState()}else{onlineTickLastAt=performance.now();onlineTickAcc=0}if(!AC)return;document.hidden||paused?AC.suspend():aud()});
 function pick(i){
  selected=i;
  document.querySelectorAll('#carList button').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',k===i)});
@@ -2140,7 +2141,7 @@ function checkOrientation(){
  if(hold!==paused){
   paused=hold;
   if(paused){clearTouch();GYRO.resetMotion();for(const k in K)K[k]=0;if(AC&&AC.state==='running')AC.suspend()}
-  else{if(AC&&AC.state==='suspended'&&!document.hidden)AC.resume();resize()}}}
+  else{if(AC&&!document.hidden)aud();resize()}}}
 // A remote race can start without a local gesture. Arm the next tap in that case.
 let autoFullPending=true,fullRequestActive=false,manualWindow=false;
 const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
@@ -2976,7 +2977,7 @@ window.APEX_MULTIPLAYER = Object.freeze({
  selectMapId:id=>{const i=APEX_MAPS.LIST.findIndex(map=>map.id===id);if(i<0)return false;pickMap(i);return true},
  prepareOnlineMap:mapId=>Loading.run('Preparing circuit',()=>prepareOnlineMap(mapId)),
  loadOnlineGrid:build=>Loading.run('Joining the grid',build),
- prepareOnlineControls:()=>{if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')void GYRO.requestAccess()},
+ prepareOnlineControls:()=>{aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')void GYRO.requestAccess()},
  startOnlineRace,receiveSnapshot:receiveOnlineSnapshot,resetRemoteSnapshots,receiveFinish:receiveOnlineFinish,setOnlineFinishDeadline,markRemoteDnf,syncRoomFinishState,setRemotePaused:setOnlineRemotePaused,setConnectionWarning:setOnlineConnectionWarning,endOnlineRace,
  setOnlineLeader:value=>{onlineLeader=!!value},
  isOnlineEndScreen:()=>onlineRaceMode&&S==='end',
@@ -3005,7 +3006,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=13');
+ await import('./lobby-ui.js?v=14');
 }
 </script>
 </body>

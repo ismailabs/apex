@@ -278,3 +278,11 @@ Medium cockpit, shadows and low mirrors confirmed active. For 90 frames solo, MP
 - [x] Garage before/after 53/53 calls and 17,004/16,576 triangles. Intel UHD Graphics 0x8A56, ANGLE D3D11. Auto Low at 1280×720 solo, 90 frame intervals per run, p50/p95 before 16.2/37.0 ms and after 16.6/21.6 ms. Short samples with varying traffic. High capture runs showed slow frames. No physical mobile run.
 - [x] All 12 Node suites passed with APEX_GPU=1 and test concurrency 1. Local coordinator verified the visible remote 499p in a rematch. Direct-file QA passed.
 - [x] User approved the refined car for release.
+
+## 2026-12-17 Online audio
+
+- [x] Reproduced on 03dc684. Both clients reached GO without an AudioContext or mixer. Initializing audio also exposed an invalid countdown frequency because remote snapshots omit throttle.
+- [x] Run node tests/audio-playwright.js with playwright-core and APEX_BROWSER pointing to Edge. Two isolated Chromium contexts used the local coordinator, real PeerJS, gesture-required playback and desktop mouse / emulated mobile touch. Master, driver and opponent peak samples measured 0.066 / 0.068 / 0.022 on host and 0.155 / 0.154 / 0.022 on guest.
+- [x] Verified 520 Hz countdown, 1040 Hz GO and finish oscillator starts on both clients. Exercised collision and boost tones directly and triggered a gear change in the mixer. Replaced a closed peer link, simulated visibility changes, resumed by touch, reused contexts on rematch and retained mute on guest reload into the active race. Unmuted guest master peak measured 0.073 after rejoin.
+- [x] All 13 Node test files passed across runs. Updated the cache version assertion. Software rendering timed out on host Ready. The unchanged timing checks passed with APEX_GPU=1 on Intel UHD Graphics, with race p95 frame intervals of 50.4 / 50.5 ms. Direct-file QA and separate solo and split master signal checks passed.
+- [ ] Firefox and WebKit Playwright binaries were unavailable. Physical mobile playback and live authenticated cross-network play remain unverified.

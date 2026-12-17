@@ -1599,6 +1599,7 @@ $('readyBtn').addEventListener('click', async () => {
   if (!activeRoomCode || !currentUser || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby') return;
   const me = roomPlayers.find(player => player.user_id === currentUser.id);
   const nextReady = !me?.ready;
+  if (nextReady) gameUI.prepareOnlineControls();
   readyPending = true;
   updateLobbyActionButtons();
   try {
