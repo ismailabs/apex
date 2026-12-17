@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v14';
+const CACHE_NAME = 'apex-v15';
 const PRECACHE = [
   '/assets/barlow-condensed-500.woff2', '/assets/barlow-condensed-700.woff2', '/assets/barlow-condensed-800.woff2',
   '/assets/nurburgring24h.js?v=13', '/assets/suzuka.js?v=13', '/circuits.js?v=13', '/maps.js?v=13', '/dynamics.js?v=11', '/graphics.js?v=10', '/sound.js?v=14',
