@@ -112,6 +112,55 @@ const ApexCircuits = (() => {
     monaco:[3337,2360,8,[[0,3],[280,5],[500,17],[730,32],[815,39],[990,38],[1190,29],[1330,19],[1515,6],[1770,4],[2100,1],[2440,1],[2670,1],[2840,1],[3040,2],[3220,3],[3337,3]],
       {'Sainte Dévote':280,Massenet:810,Casino:990,Mirabeau:1200,Fairmont:1340,Portier:1515,Tunnel:1790,'Nouvelle Chicane':2190,Tabac:2460,Pool:2680,Rascasse:2990,'Anthony Noghès':3100}]
   };
+  // Surveyed samples keep their native scale. Never feed these through the
+  // legacy layout's target-length normalization.
+  function surveyed(rows,landmarks) {
+    let x=0,z=0,h=0,length=0;
+    const cp=[],Y=[],width=[],bank=[];
+    for(let i=0;i<rows.length;i+=5){
+      cp.push([(x+=rows[i])/100,(z+=rows[i+1])/100]);
+      Y.push((h+=rows[i+2])/100);
+      width.push(rows[i+3]/200);
+      bank.push(rows[i+4]/1000);
+    }
+    for(let i=0;i<cp.length;i++){
+      const a=cp[i],b=cp[(i+1)%cp.length];
+      length+=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    }
+    const floor=Math.min(...Y);
+    return {cp,length,landmarks,sc:1,ox:0,oy:0,profile:{Y:Y.map(y=>y-floor),width,bank}};
+  }
+
+  // Only contiguous forward passage through every sector arms the finish.
+  // Keep grid entry separate from the first timed lap.
+  function timing(c,previous,N,side,forward) {
+    const i=c.idx,delta=(i-previous+N)%N;
+    const near=i<4||i>N-4;
+    const crossed=near&&c.lineSide<0&&side>=0&&forward;
+    c.lineSide=near?side:null;
+    if(delta>3&&delta<N-3)c.gate=0;
+    if(!c.maxLaps){
+      if(!crossed)return false;
+    }else{
+      const next=Math.ceil((c.gate+1)*N/64);
+      if(c.gate<63&&delta>0&&delta<=3&&previous<next&&i>=next)c.gate++;
+      if(!crossed||c.gate!==63)return false;
+    }
+    c.gate=0;
+    return true;
+  }
+
+  // A nearest-sample index wraps half a sample before the timing plane.
+  // Keep a car on the grid or at the very end of its lap until it crosses.
+  function rankIndex(c,N) {
+    return c.idx===0&&c.lineSide<0 ? N-1 : c.idx;
+  }
+  function rankLap(c,N) {
+    // Reversing over the seam after starting a lap must not move a car
+    // ahead of competitors. Leave the validated lap count intact.
+    return c.laps>0 && c.gate===0 && rankIndex(c,N)>N/2 ? c.laps-1 : c.laps;
+  }
+
   function layout(id) {
     const [length,start,width,heights,landmarks]=profiles[id];
     const src=points[id], xs=src.map(p=>p[0]), zs=src.map(p=>p[1]);
@@ -136,6 +185,7 @@ const ApexCircuits = (() => {
   }
   // Unit tangent Hermite interpolation avoids overshoot from uneven GPS spacing.
   function path(def) {
+    if(def.profile)return def.cp;
     const {cp,length,start}=def, dense=[], arc=[0];
     const unit=(a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],d=Math.hypot(x,y)||1;return [x/d,y/d]};
     const tangents=cp.map((p,i)=>{
@@ -163,6 +213,26 @@ const ApexCircuits = (() => {
   }
   function sections(def,N,curv,smooth) {
     const street=def.id==='monaco', station=d=>Math.round(d/def.length*N+N)%N;
+    if(def.profile){
+      const {width,Y}=def.profile;
+      // GSI resolves longitudinal grade, not camber to survey precision.
+      // Use the existing GP camber model outside the crossing and grid.
+      const bank=def.crossover?smooth(curv.map((k,i)=>{
+        const d=i*def.length/N;
+        return d<220||d>def.length-200||Math.abs(d-def.landmarks.Overpass)<38?0:
+          Math.max(-.05,Math.min(.05,-1.9*k));
+      }),4):def.profile.bank;
+      const verge=width.map((w,i)=>{
+        const d=i*def.length/N;
+        if(def.crossover){
+          const bridge=Math.max(0,1-Math.max(0,Math.abs(d-def.landmarks.Overpass)-26)/24);
+          const chicane=Math.max(0,1-Math.max(0,Math.abs(d-5440)-62)/40);
+          return w+2.3+(1-bridge)*(1-chicane)*(2.2+Math.min(7,Math.abs(curv[i])*140));
+        }
+        return w+Math.min(d>4400&&d<25000?2.1:4.5,Math.max(1.45,8.8-w));
+      });
+      return {width,bank,Y,left:verge,right:verge.slice(),station};
+    }
     const width=[],bank=[],left=[],right=[],Y=[];
     let k=0;
     for(let i=0;i<N;i++){
@@ -184,6 +254,11 @@ const ApexCircuits = (() => {
     return {Y:smooth(smooth(Y,4),4),width:smooth(width,3),bank:smooth(bank,4),
       left:smooth(left,6),right:smooth(right,6),station};
   }
-  return {layout,path,sections};
+  function sameDeck(a,b,N){
+    const diff=Math.abs(a-b);
+    // The longest AI interaction is well below 32 four-metre samples.
+    return Math.min(diff,N-diff)<32;
+  }
+  return {layout,path,sections,surveyed,timing,sameDeck,rankIndex,rankLap};
 })();
 if(typeof module!=='undefined')module.exports=ApexCircuits;

@@ -1,12 +1,12 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v12';
+const CACHE_NAME = 'apex-v13';
 const PRECACHE = [
   '/assets/barlow-condensed-500.woff2', '/assets/barlow-condensed-700.woff2', '/assets/barlow-condensed-800.woff2',
-  '/circuits.js?v=10', '/maps.js', '/dynamics.js?v=11', '/graphics.js?v=10', '/sound.js?v=11',
-  '/vehicles.js?v=12', '/garage.js?v=10', '/garage.css?v=10', '/net-codec.js', '/lobby-ui.js?v=10', '/net.js',
-  ...['classic', 'monaco', 'sepang', 'spa', 'silverstone'].map(id => '/assets/' + id + '.svg'),
-  '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
+  '/assets/nurburgring24h.js?v=13', '/assets/suzuka.js?v=13', '/circuits.js?v=13', '/maps.js?v=13', '/dynamics.js?v=11', '/graphics.js?v=10', '/sound.js?v=11',
+  '/vehicles.js?v=12', '/garage.js?v=10', '/garage.css?v=13', '/net-codec.js', '/lobby-ui.js?v=13', '/net.js',
+  ...['classic', 'monaco', 'sepang', 'spa', 'silverstone', 'nurburgring24h', 'suzuka'].map(id => '/assets/' + id + '.svg'),
+  '/CIRCUIT-LICENSE.md', '/', '/index.html', '/favicon.svg', '/manifest.webmanifest',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',
   '/apple-touch-icon.png?v=2'
 ];

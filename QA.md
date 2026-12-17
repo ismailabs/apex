@@ -1,3 +1,73 @@
+## Nürburgring 24h and Suzuka · 17 December 2026
+
+### Geometry
+
+The two adapted route datasets and their licences are documented in [CIRCUIT-LICENSE.md](CIRCUIT-LICENSE.md). The 25 supplied images informed the visual work only.
+
+| Circuit | Official | Horizontal | Difference | 3D | Allowed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nürburgring 24h | 25,378 m | 25,343.92 m | −0.134% | 25,385.93 m | ±0.25% |
+| Suzuka | 5,807 m | 5,809.64 m | +0.046% | 5,812.20 m | ±0.25% |
+
+- [x] Independently summed sampled road edges including closure. Selector and minimap use the runtime geometry. No scaling to match published distances.
+- [x] GP timing at the tower, Yokohama-S, southern GP loop, motorcycle chicane, outbound link near 4,261 m and GP return near 24,997 m. Excluded the Arena and sprint routes. Tested ordered sectors, reversal, a reset at the line and jumping between the two connectors.
+- [x] One Suzuka crossing. Interpolated separation is 6.209 m. In a separate simultaneous-car fixture both drivers retained their deck indices at reset, had zero collision displacement and advanced from 638 to 640 and 1233 to 1235 without changing laps or gates. The remote-car filter excluded the other deck too.
+- [x] No additional racing width applied. Retained varying widths with tapered transitions. Unspecified GP and connector widths are estimates. Rail offsets and run-off are separate from the racing surface. Banking is estimated from terrain in Germany and modelled from curvature in Japan. Deck heights use approach grades.
+
+### Lap evidence
+
+Playwright CLI 0.1.22 in Chromium-based Edge. Scripted drivers supplied steering, throttle and braking via the AI policy through normal player physics. The simulation ran extra fixed 1/120 s steps between frames. No direct writes to positions, progress or finish state in the lap runs. Each local grid finished 16/16 with zero resets and all 64 sectors visited per car. Local times below are timed laps in simulation seconds.
+
+| Build | Single player with AI | Split P1 / P2 | Two online clients, control ticks | Received packets |
+| --- | ---: | ---: | ---: | ---: |
+| Nürburgring road | 493.650 | 492.933 / 495.167 | 58,272 / 58,499 | 3,681 / 4,545 |
+| Nürburgring scenery | 497.092 | 493.833 / 499.750 | 58,250 / 58,501 | 3,271 / 4,468 |
+| Suzuka road | 119.750 | 120.300 / 120.992 | 14,210 / 14,428 | 1,055 / 1,255 |
+| Suzuka scenery | 119.750 | 120.533 / 121.667 | 14,214 / 14,379 | 895 / 1,025 |
+
+Both WebRTC clients completed all sectors without resets, agreed on classification and returned to the lobby. The scenery results showed 54.932 / 55.394 s and 15.395 / 15.413 s respectively. These are accelerated wall-clock finish times, unsuitable for lap pace comparisons. The local coordinator supplied test accounts and room events with real PeerJS transport. No production authentication or cross-network device test. The first Nürburgring road run logged storage access errors in the harness on non-HTTP pages. Scoping setup to HTTP eliminated them. No Supabase change was needed or applied.
+
+The repeatable local test is `playwright-cli run-code --filename=tools/circuit-laps.js` with the game on port 8000. It covers one-car Solo, the AI grid and split-screen on each circuit. One-car Solo also finished in 484.367 s and 117.367 s.
+
+### Hardware measurements
+
+Intel UHD Graphics 0x8A56 via ANGLE D3D11, 1366×768, Medium, cockpit, mirrors and shadows enabled. Five loads per mode alternating with Sepang. Timed from selection and initialization through two animation frames on the grid. At least 30 s of full rendered frame intervals during a 16-car race in each case. Measured again after a complete Nürburgring lap in the same race. Samples include the mirrors and both split views. All load and frame percentiles below are in ms.
+
+
+| Circuit | Mode | Loads | Median | FPS | p50 | p95 | p99 | Geometries / textures |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spa | Single | 4172, 2351, 1926, 6290, 1452 | 2351 | 41.17 | 16.9 | 35.4 | 66.7 | 286 / 28 |
+| Spa | Split | 2568, 4195, 2106, 16114, 26984 | 4195 | 22.06 | 49.5 | 66.5 | 99.0 | 414 / 30 |
+| Nürburgring 24h | Single | 4433, 2302, 1857, 6883, 3760 | 3760 | 50.85 | 16.7 | 33.4 | 50.0 | 214 / 17 |
+| Nürburgring 24h | After lap | — | — | 52.77 | 16.7 | 33.3 | 34.2 | 214 / 17 |
+| Nürburgring 24h | Split | 2649, 3277, 2107, 1587, 1730 | 2107 | 30.85 | 33.2 | 49.9 | 66.5 | 353 / 19 |
+| Suzuka | Single | 3222, 1382, 1233, 2064, 1372 | 1382 | 49.00 | 16.7 | 33.5 | 50.0 | 223 / 16 |
+| Suzuka | Split | 3896, 854, 2788, 1128, 1489 | 1489 | 29.22 | 33.3 | 50.0 | 66.8 | 346 / 19 |
+
+The Spa baseline sets limits of 4,702 ms solo and 8,000 ms split for median loads, 21.125 / 44.25 ms for solo p50 / p95 and 33.3 / 66.7 ms for split p50 / p95. The target for post-lap degradation is at most 15%. These limits combine the absolute and relative criteria. A slow baseline does not waive an absolute limit.
+
+Earlier development runs showed large load variation. The five Spa split loads were 2,568 / 4,195 / 2,106 / 16,114 / 26,984 ms. Before reducing spectator geometry and ground overdraw, one Nürburgring solo swap took 79,260 ms under heavy memory pressure. That run measured 16.9 / 49.8 ms solo p50 / p95, 16.8 / 34.6 ms after a 489.383 s lap and 33.4 / 66.4 ms split. Suzuka measured 17.0 / 49.9 ms solo and 48.8 / 66.8 ms split. No retained geometry or texture count growth across each set of five swaps. The counters do not measure all browser or driver memory.
+
+### Regression checks
+
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed 19/19, including 16 AI finishers per track at all five difficulties and the existing PeerJS reconnect and rematch regression. The first run had a PeerJS timeout and the isolated grid fixture lacked the new deck helper. Updated the fixture and allowed the Nürburgring the same minimum average speed as Spa. The existing multiplayer test's staged finishes are excluded from the lap evidence above.
+- [x] `node tools/file-qa.js` passed direct-file launch, loader, driving and restart. `node tools/browser-qa.js --mobile` passed mobile emulation. No physical mobile device was tested.
+- [x] Playwright checked seven picker entries and their bounds at 640×360, 844×390, 1024×560, 1366×768, 1920×1080 and 2560×1080. Updated the desktop fixture's stale Monte Carlo label to the existing 3.337 km measurement and added both measured labels.
+
+- [x] Desktop QA passed at all six sizes including split-screen from 1024×560 and an eight-player lobby. The first small-screen lobby test overflowed by 40 px. Inline labels and tighter spacing restored the room actions without scrolling.
+- [x] Captured minimaps and track views of the GP link, Eifel forest, Karussell, Döttinger Höhe, Esses, Degner underpass, Spoon, west straight bridge, 130R and final chicane. The comparison plots superimpose the final sampled centreline on the underlying OSM ways. They also include local details and relative height profiles.
+- [x] The final hardware runs passed both absolute and Spa-relative limits. The split p50 margins were 0.1 ms at Nürburgring and 0.0 ms at Suzuka. After a 488.908 s Nürburgring lap p50 held at 16.7 ms, p95 went from 33.4 to 33.3 ms and p99 from 50.0 to 34.2 ms. Retained geometry and texture counters were stable across all five loads per mode.
+- [x] Results were sensitive to system load. Before the final Eifel hillside adjustment the Nürburgring split median was 33.4 ms and post-lap p99 increased from 34.5 to 66.2 ms. The table above records the final revision. The archive also contains earlier results.
+
+### Final cross-check
+
+On localhost, a fresh service worker cached both datasets and both previews in apex-v13. Reloading under its control, selecting each new circuit, starting Solo and driving with W showed seven entries, a working minimap and a speed over 12 m/s on each road. No page errors.
+
+After the standings fix and scenery optimizations all 16 cars again visited all 64 sectors and finished with zero resets. Nürburgring single and split driver times were 496.692 s and 495.425 / 492.683 s. Suzuka returned 120.567 s and 120.033 / 121.233 s. Two cars at the maximum width of 2.15 m each fit across even the narrowest paved sections, which were 7 m in Germany and 11 m in Japan.
+On each circuit a separate two-client run closed the guest's active PeerJS connection during the race and waited for a new open connection. Both clients finished after reconnection, with 64 sectors and no resets. The Nürburgring clients recorded 58,230 / 58,572 control ticks and received 3,905 / 4,417 packets. Suzuka recorded 14,200 / 14,360 ticks and received 1,201 / 1,374 packets. Both pairs agreed on results and returned to the lobby. The original Nürburgring rerun targeted a stopped coordinator. The successful test used port 8105.
+
+The local evidence archive is `Apex-GP-circuit-QA.zip` under the system temporary directory in `apex24qa`. It includes the two plotted comparisons, screenshots, raw results and CLI scripts. The original Nürburgring online script used an earlier coordinator on port 8099. Use the reconnect scripts for the 8105 fixture. The performance scripts are `spa.js`, `benchN2.js` and `benchS.js`. Their final reports are `spa.json`, `ridgeN.json` and `lastS.json`. The online fixture uses `node path/to/scripts/serve.cjs` from the project root on loopback port 8105 with the test coordinator from the multiplayer regression suite.
+
 ## Apex GP upgrade · December 2026
 
 - [x] Ran both requested skills commands, reviewed their output and used isolated Edge sessions. QA dependencies and screenshots live in the temporary directory.

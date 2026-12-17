@@ -101,7 +101,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex5';
+const SIM_VERSION = 'apex6';
 const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
 const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
 const incompatible = players => players.some(p => p.user_id !== currentUser?.id && p.peer_id && !compatiblePeer(p.peer_id));

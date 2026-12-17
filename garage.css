@@ -79,7 +79,17 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #roomPlayers li{padding:.5vh 2px;gap:.45vw;font-size:clamp(12px,2.3vh,20px)}
 #roomPlayers li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roomLobby .lv{margin:0 0 1vh}
-#lobbyMapHost #mapList{grid-template-columns:repeat(5,minmax(0,1fr))}
+#lobbyMapHost #mapList{grid-template-columns:repeat(7,minmax(0,1fr))}
+#mapList button b{white-space:normal;overflow-wrap:anywhere}
+#mapList .routeCredit{grid-column:1/-1;color:#afbed1;text-align:right;font-size:12px;line-height:1.15}
+#mapList .routeCredit a{color:inherit;text-decoration:underline}
+#start #picker #mapList{grid-template-columns:repeat(4,minmax(0,1fr));max-height:72dvh;overflow-y:auto}
+#start #picker #mapList .routeCredit{grid-column:4;align-self:center;text-align:center}
+@media(max-width:850px){
+ #lobbyMapHost #mapList{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #lobbyMapHost #mapList .routeCredit{grid-column:4;align-self:center;text-align:center;font-size:10px}
+ #start #gridSetup #circuit{font-size:clamp(11px,1.8vw,15px);white-space:normal;line-height:1.05}
+}
 #lobbyMapHost img{height:8vh}
 #roomLobby .lv button{font-size:clamp(13px,2vh,20px);min-height:5vh}
 #online p,#online .btnRow,#online .accountBar{margin-block:1vh;min-height:0}
@@ -152,6 +162,14 @@ body.mobile #lights{top:30%}
  #roomLobby #roomMessage{line-height:1.1}
 }
 #roomLobby #roomMessage{max-height:2.25em;overflow:auto}
+@media(max-height:450px) and (max-width:850px){
+ #roomLobby #mapList{gap:3px;margin:2px 0}
+ #roomLobby #mapList button{flex-direction:row;gap:4px;padding:0;min-height:24px}
+ #roomLobby #mapList b,#roomLobby #mapList small{margin:0;padding:0;line-height:1;letter-spacing:0}
+ #roomLobby #mapList small{white-space:nowrap}
+ #roomLobby #roomPlayers li{padding-block:0}
+ #roomLobby #carList{margin:2px 0}
+}
 #end .box{display:flex;flex-direction:column;max-height:calc(100dvh - 42px);width:min(720px,92vw)}
 #end #singleEnd,#end #splitEnd,#end .endActions{flex-shrink:0}
 #end #table{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#69788a #121923;margin:1vh 0}
