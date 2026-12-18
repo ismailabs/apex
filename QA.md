@@ -1,3 +1,38 @@
+## Marina Bay and eight-circuit regression · 18 December 2026
+
+The 2024 layout has 19 named turns and 1,235 segments. Summing every horizontal segment including the closing one gives **4,940.000 m**. The 3D sum is **4,940.178 m**. See [sources and calibration](CIRCUIT-LICENSE.md) for the estimated sections. Existing circuit lengths are unchanged. The Suzuka deck test measured 6.209 m separation.
+
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed all 30 tests with Chromium and `APEX_E2E_TRACK=singapore`. The first concurrent run timed out waiting for host load. The separate multiplayer run and full serial rerun passed. AI completed 16-car grids at all five difficulties on all eight circuits.
+- [x] Playwright `tools/circuit-laps.js` ran 24 one-lap races through the game loop. AI supplied the player inputs. The script accelerated fixed simulation steps. Solo, 16-car grid and 16-car split finished with every entrant visiting all 64 sections and no respawns. Singapore grid player time was 105.492 s.
+- [x] `tools/circuit-contact.js` checked all eight vehicle models along each route at Low and High. Maximum absolute vertical error was 0.713 mm for the transformed bottom point of a tyre against the computed road, sampled one metre either side of centre. The separate triangle scan found zero non-instanced intrusions 0.08–2.5 m above the road at the centre and one metre inside each edge. These are samples, not continuous coverage.
+- [x] Singapore multiplayer verified real local PeerJS transport with a simulated Supabase coordinator, host/guest models, stale contact exclusion, mid-race disconnect, fresh snapshots on reconnect, spectator camera proximity, results and a rematch with different cars. This fixture places drivers on the final approach. Full laps were local. No cross-network OAuth or physical phone test.
+- [x] Direct file launch, Classic controls and restart, Singapore solo acceleration, offline reload and driving with the v17 PWA cache. Desktop menus and a full lobby passed at 640×360, 844×390, 1024×560, 1366×768, 1920×1080 and 2560×1080 after correcting the extra circuit row. Mobile browser emulation passed the fullscreen and HUD checks.
+
+### Full frame measurements
+
+`node tools/circuit-frames.js` ran in headless Chromium at 1280×720, Medium, on ANGLE Intel UHD Graphics 0x00008A56 D3D11. Both cockpit views used mirrors and shadows. Solo has one car and split has 16. The script measures frame intervals for about 3.3 seconds after warming up for 1.5 seconds at the start of each race, then switches to chase. The lap times come from the separate accelerated runs. Frame sampling preceded the final terrain clearance and lobby spacing corrections.
+
+| Circuit | Mode | Player lap (s) | Frames | FPS | p50 ms | p95 ms | p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Classic | solo | 41.292 | 114 | 46 | 16.7 | 49.9 | 116.2 |
+| Classic | split | 42.150 / 42.950 | 109 | 33.2 | 33.2 | 34.2 | 66.6 |
+| Sepang | solo | 99.692 | 198 | 60.1 | 16.7 | 16.8 | 17.1 |
+| Sepang | split | 103.100 / 104.775 | 78 | 23.7 | 33.4 | 83.5 | 116.5 |
+| Monaco | solo | 70.033 | 96 | 56.5 | 16.6 | 17.2 | 83.3 |
+| Monaco | split | 74.333 / 75.058 | 104 | 31.5 | 33.3 | 49.9 | 50 |
+| Spa | solo | 116.783 | 160 | 52.8 | 16.7 | 18.5 | 100.2 |
+| Spa | split | 119.800 / 121.958 | 125 | 37.7 | 33.2 | 33.6 | 49.9 |
+| Silverstone | solo | 102.950 | 197 | 59.8 | 16.7 | 16.9 | 18.9 |
+| Silverstone | split | 104.758 / 105.517 | 119 | 36.1 | 32.9 | 49.9 | 66.5 |
+| Nürburgring 24h | solo | 484.358 | 78 | 55.8 | 16.7 | 17.1 | 99.8 |
+| Nürburgring 24h | split | 494.525 / 495.008 | 148 | 44.9 | 16.8 | 33.5 | 50 |
+| Suzuka | solo | 117.358 | 198 | 60.1 | 16.6 | 16.8 | 16.8 |
+| Suzuka | split | 121.167 / 123.025 | 146 | 44.3 | 16.8 | 33.7 | 50.1 |
+| Marina Bay | solo | 102.242 | 190 | 57.6 | 16.6 | 16.8 | 17.1 |
+| Marina Bay | split | 107.333 / 105.550 | 169 | 51 | 16.7 | 33.5 | 34.7 |
+
+Singapore stayed near 60 FPS solo and averaged 51 FPS split. The 16.7 ms target was missed on some frames. Sepang split averaged 23.7 FPS, below the 30 FPS fallback target. These short samples do not predict sustained performance on other hardware.
+
 ## Road contact and multiplayer · 18 December 2026
 
 - [x] Reproduced in Playwright at 1d8ee3c. A one metre backward probe at Spa's steepest sample returned zero height change and changing heading by 180° left the grade at +0.14616. After the fix the probe measured 0.14597 m and the two grades were +0.14616 and −0.14616. Hold at rest now gives zero speed on all seven tracks. The manual reverse trace still passes.

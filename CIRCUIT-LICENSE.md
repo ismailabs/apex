@@ -16,6 +16,16 @@ The 17 December 2026 extract was obtained via api.openstreetmap.org. Each row of
 
 Project to local azimuthal equidistant metres, use distance-weighted cubic Hermite segments with unit tangents, sample at roughly 4 m, and smooth sharp vertices only where needed for inner rail clearance. Blend neighbouring width tags. No length normalization. Photos and official maps were used for study only.
 
+## Marina Bay, Singapore · 2024
+
+The adapted centreline in `circuits.js` and the preview in `assets/singapore.svg` use [Tomislav Bacinger’s sg-2008 GeoJSON](https://github.com/bacinger/f1-circuits/blob/fda4a2f74728fa033c81ba8d3b628966a4a095d2/circuits/sg-2008.geojson) under the [MIT licence](https://github.com/bacinger/f1-circuits/blob/fda4a2f74728fa033c81ba8d3b628966a4a095d2/LICENSE.md). The copyright and permission notice below applies to these data too.
+
+The file name refers to the inaugural year. This revision includes the straight that replaced the old Bay Grandstand detour. See the [organiser’s description](https://singaporegp.sg/en/news/22/2022-updates-to-the-marina-bay-street-circuit/) and [FIA 2024 event map, page 2](https://www.fia.com/sites/default/files/decision-document/2024%20Singapore%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map%2C%20Pit%20Lane%20Drawing%20and%20Red%20Zones.pdf#page=2) for the 19 bends, control line and 4.940 km target.
+
+Reverse the source order. Project east and south from 103.864144° E, 1.291728° N using 111,291 and 110,575 metres per degree respectively. The projected source loop measures about 4,931 m. Fit a smooth path, place the game timing line about 120 m before the source origin, resample and uniformly calibrate the closed horizontal loop to 4,940 m. Apex uses one line for timing and the grid. The FIA map shows separate start and control lines.
+
+The 11–16 m road widths, crossfall, corner stations, bridge grades and 5.3 m elevation range are modelling estimates. The source contains no surveyed vertical profile. The range follows [Formula 1’s historical comparison](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc). The architecture, skyline, water edges and light positions are stylised. All geometry and textures in `singapore.js` are original procedural work. The supplied images and official diagrams were used for visual study only.
+
 ## Existing circuits
 
 Plan coordinates adapted from [Tomislav Bacinger's F1 circuits](https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2), be-1925, gb-1948, my-1999, mc-1929. Converted to a local metric plane, resampled, reoriented and scaled. Elevation and road sections are Apex approximations informed by venue references including [Spa altitude markers](https://www.spa-francorchamps.be/assets/e70cff50-ae5d-4aaa-896b-54c8a953a357/all-plan-acces.pdf). No photographs embedded.
