@@ -41,6 +41,17 @@ assert.strictEqual(codec.toSnapshot(new Uint8Array(32)), null, 'short packets ar
 assert.strictEqual(codec.toSnapshot(new Uint8Array(new ArrayBuffer(40), 1, 36)), null, 'unaligned packets are rejected');
 assert.strictEqual(codec.toSnapshot([1, 2, 3]), null, 'unsupported input types are rejected');
 
+// Visual flags stay separate from the integer progress value even at the
+// highest representable route index and after a reconnect.
+for(let flags=0;flags<512;flags++){
+ const car={brake:flags&1,hb:flags&2,thr:flags&4,onTrack:!(flags&8),vf:flags&16?-2:2,vl:(flags>>5)*.8};
+ const frame=codec.encodeInto(codec.createPacket(),1,1,2,3,.5,12,0,2,8191,car);
+ const q=codec.createSnapshotBuffer(4),out=codec.createPacket();
+ assert.equal(frame.byteLength,36);assert(q.push(frame,100));assert(q.sample(100,out));
+ assert.equal(out[8],8191);assert.equal(q.latestIndex,8191);assert.equal(q.latestEffects,flags);
+ q.reset();assert.equal(q.latestEffects,0);
+}
+
 // 2. Single PeerJS fast channel only (no ctrl DataConnection)
 assert(!lobby.includes("label: 'ctrl'"), 'PeerJS uses only one fast DataConnection per peer');
 assert(lobby.includes("label: 'fast', reliable: false, serialization: 'raw'"), 'PeerJS fast channel is unreliable raw');

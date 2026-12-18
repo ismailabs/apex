@@ -1,13 +1,14 @@
 // Three r128. Budget all passes together, separately from the 120 Hz simulation.
 const Graphics=(()=>{
   const presets=['Low','Medium','High','Epic','Ultra'];
-  const defaults={quality:'Auto',map:true,timing:true,fps:false};
+  const defaults={quality:'Auto',mapView:'circuit',fps:false};
   const prefs={...defaults};
   try {
     const saved=JSON.parse(localStorage.getItem('apexSettings2')||'{}');
     for(const [k,v] of Object.entries(defaults))if(typeof saved[k]===typeof v)prefs[k]=saved[k];
   }catch{}
   if(!['Auto',...presets].includes(prefs.quality))prefs.quality='Auto';
+  if(prefs.mapView!=='follow')prefs.mapView='circuit';
   // Rewrite older settings with only the controls that still exist.
   try {
     const stored=localStorage.getItem('apexSettings2');
@@ -27,15 +28,13 @@ const Graphics=(()=>{
   }
   const level=()=>prefs.quality==='Auto'?auto:presets.indexOf(prefs.quality);
   function viewDistance(){
-    const q=level();
-    if(q===0&&(stats.target===30||splitRace))return 320;
-    return [450,720,1100,1750,2600][q];
+    return [1200,1800,2700,3700,4800][level()];
   }
   let currentRange=0;
   function view(){
     const range=currentRange=viewDistance();
-    scene.fog.far=Math.min(activeMap.sky.fogFar,range);
-    scene.fog.near=Math.min(activeMap.sky.fogNear,range*.55);
+    scene.fog.far=range;
+    scene.fog.near=Math.max(activeMap.sky.fogNear,range*(activeMap.weather?.type==='rain'?.25:.4));
     for(const c of [camera,camera2]){c.far=range;c.updateProjectionMatrix()}
   }
   function begin(){
@@ -115,6 +114,7 @@ const Graphics=(()=>{
 
   }
   // Divide repeaters into spatial cells with explicit r128 bounding spheres.
+  const scenery=[];
   function batches(geo,mat,list,shadow){
     const cells=new Map(),size=300;
     for(const o of list){
@@ -138,6 +138,12 @@ const Graphics=(()=>{
       });
       g.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
       m.frustumCulled=true;m.castShadow=!!shadow;m.matrixAutoUpdate=false;
+      // Keep tall landmarks and structural meshes. Small props and crowds
+      // use a tighter budget than road ribbons and barriers.
+      if(items.length>8&&geo.boundingSphere.radius<6&&items.every(o=>Math.max(o.s||1,o.sy||1)<3)){
+        m.layers.set(1);
+        scenery.push(m);
+      }
       mapGroup.add(m);disposeList.push(g,mat,m);first=first||m;
     }
     if(cells.size!==1)geo.dispose();
@@ -150,8 +156,8 @@ const Graphics=(()=>{
   function surface(g){
     const p=g.attributes.position;
     if(p.count<900)return;
-    const chunks=[],ib=new THREE.BufferAttribute(new Uint16Array(p.count),1);
-    if(p.count>65535)return;
+    const Index=p.count>65535?Uint32Array:Uint16Array;
+    const chunks=[],ib=new THREE.BufferAttribute(new Index(p.count),1);
     for(let start=0;start<p.count;start+=96){
       const end=Math.min(start+96,p.count);
       let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
@@ -168,6 +174,12 @@ const Graphics=(()=>{
     const key=distance+':'+cell(a)+(b?'/'+cell(b):'');
     if(key===lastCell)return;
     lastCell=key;
+    const detail=[350,520,820,1200,1650][level()];
+    for(const mesh of scenery){
+      const {center,radius}=mesh.geometry.boundingSphere,reach=(detail+radius+32)**2;
+      const near=c=>(center.x-c.x)**2+(center.z-c.z)**2<=reach;
+      mesh.visible=near(a)||!!(b&&near(b));
+    }
     const range=distance+Math.max(50,distance*.12);
     const visible=(c,k)=>c.x+range>k.l&&c.x-range<k.r&&c.z+range>k.b&&c.z-range<k.t;
     for(const {g,ib,chunks} of surfaces){
@@ -179,7 +191,7 @@ const Graphics=(()=>{
     }
   }
   function dispose(root,owned){
-    surfaces.length=0;lastCell='';
+    scenery.length=surfaces.length=0;lastCell='';
     const resources=new Set(owned);
     root.traverse(o=>{
       if(o.geometry)resources.add(o.geometry);

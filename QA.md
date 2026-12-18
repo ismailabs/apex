@@ -1,3 +1,51 @@
+## Race upgrade · local validation against b9ffdbb
+
+- [x] Reviewed the 12 driver views against the supplied references. Per-car eye position, field of view, pitch, selective body hiding and the steering display keep the road visible. No reference photographs or third-party artwork ship with the game.
+- [x] Checked lamps and outlet geometry across 32 separate instances covering all 12 models. Exercised brake, reverse, handbrake, lateral slip, release, gear-dependent bursts from third through seventh where fitted, smoke, skid marks and impact debris. Effects use procedural noise and one pooled point draw per view. They approximate volume with overlapping sprites.
+- [x] Checked speed, gear and RPM against simulation state, separate split maps, Follow driver across reload and Full circuit as the default. Timing and maps remain on. Checked menu controls from 640×360 to 2560×1080 and split from 1024×560. Chromium touch emulation passed fullscreen toggles, denial recovery, HUD and restart.
+- [x] Verified 32 grid slots and result rows, split with matching cars, one-car Solo and all eight circuits across the five quality levels. Tested local WebRTC with the mock coordinator, including reconnect and rematch. The nine-field packet now includes visual flags. Clients must use matching versions.
+- [x] All 30 Node tests passed in the serial run. Reran the grid test after final AI tuning. Direct-file smoke checks passed. No new uncaught errors observed. Physical devices and authenticated play across networks were outside this local run.
+
+### Visibility
+
+The new main, second-player and mirror far planes are 1200 / 1800 / 2700 / 3700 / 4800 m from Low through Ultra. Previous main planes were 450 / 720 / 1100 / 1750 / 2600 m, with 320 m on reduced Low. The prior mirror used 900 m at Sepang. The old fog could cap effective visibility below the projection limit.
+
+On Sepang's straight, the W11 Low run projected centreline samples until fog reached 50% opacity. Chase improved from 309 to 625 m, cockpit from 307 to 627 m, both rear views from 308 to 624 m and centre mirror from 310 to 624 m. The upgraded views reached the end of the sampled straight on every preset. These are projection and fog measurements. Hills, corners, other cars and buildings still obstruct sightlines.
+
+### AI calibration
+
+One seeded one-lap race per level per circuit with 32 automated entrants, including a proxy in the player slot. The harness uses the game steering, 120 Hz physics, timing gates, barriers and car contacts. It omits optional obstacles. All 1,280 entrants finished. The median timed lap and winning race time improved at each step on every circuit.
+
+For each track, subtract a fixed solo attack lap at player power from the field median, then divide by the Slipstream median. Average this recovery margin equally across the eight tracks. Difficulty is the Slipstream margin divided by each level's margin. Smaller margins give less time to recover from a mistake. The two target ratios have a ±4 percentage point tolerance.
+
+| Level | Difficulty | Median vs baseline | Field spread | Deliberate errors | Contacts | Sum of winning times (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Ignition | 0.522× | 116.62% | 3.36% | 815 | 515 | 1378.22 |
+| Slipstream | 1.000× | 100.00% | 2.48% | 337 | 460 | 1203.79 |
+| Apex | 1.330× | 95.50% | 2.13% | 104 | 476 | 1154.65 |
+| Redline | 2.637× | 88.75% | 1.63% | 12 | 511 | 1084.81 |
+| Overdrive | 5.566× | 85.13% | 1.32% | 0 | 523 | 1046.89 |
+
+Apex measured 50.4% of Redline and Redline 47.4% of Overdrive. Spread is the average within-field coefficient of variation of timed laps, a consistency proxy. Errors count deliberate AI lapses. Contacts include repeated impacts with cars or barriers above 3 m/s. Zero injected errors does not imply contact-free racing.
+
+In Playwright CLI, an automated player started P13 at Suzuka on Overdrive, won the three-lap race in 5:16.458 and used zero resets. The results listed 32 drivers. The pilot only supplied steering, throttle, brake and handbrake inputs. This demonstrates a possible win under normal player physics. Human win rates remain unknown.
+
+### Full-frame performance
+
+Headless Chromium, Intel UHD Graphics 0x8A56 via ANGLE D3D11. Classic, 1280×720 Medium cockpit with shadows and mirrors. 30 warm-up frames followed by 150 full draw intervals including all views. Both stress cases held two opponents in tyre slip and staged collisions every 250 ms of simulation. The original grid supported 16, so the benchmark added independent clones to match the new 32-car workload.
+
+| Mode | FPS before → after | Before p50 / p95 / p99 (ms) | After p50 / p95 / p99 (ms) | Mean draw calls before → after |
+|---|---:|---:|---:|---:|
+| Solo | 59.7 → 57.8 | 16.6 / 16.8 / 17.1 | 16.6 / 17.4 / 33.4 | 197 → 186 |
+| Grid | 59.7 → 52.1 | 16.7 / 16.8 / 17.2 | 16.7 / 33.4 / 50.3 | 339 → 331 |
+| Split | 41.9 → 38.3 | 16.8 / 33.5 / 34.4 | 33 / 33.6 / 49.9 | 641 → 526 |
+
+Solo and grid medians met 16.7 ms. Split met 33.3 ms at the median. Both stress cases exceeded 33.3 ms at p95, with some frames near 50 ms. Average FPS declined despite fewer draw calls. These short warmed runs exclude first use. Shader compilation and loading produced stalls in cold runs. Results vary with device and background load.
+
+### Reproduction
+
+Use `python -m http.server 8000`, Chromium at `APEX_BROWSER`, `APEX_GPU=1` and playwright-core on the Node path. Run `node --test --test-concurrency=1 tests/*.test.js`, `node tools/file-qa.js` and `node tools/browser-qa.js --mobile` (also needs Three r128). Set `OUT` to an external capture directory. Put the baseline runtime at `OUT/base` from `git archive b9ffdbb`. Run `node tools/upgrade-qa.js before shots` and repeat with `sight` and `bench`, then use `after` for the workspace. `node tools/race-review.js` checks instruments, geometry, staged effects, grid, results and viewport bounds. The local review gallery includes all comparison images, the individual race times in `race-data.json` and the Playwright CLI driver in `play.js`.
+
 ## Vehicle review · 12 cars
 
 ### Scope and reference material

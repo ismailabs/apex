@@ -13,7 +13,7 @@ const dA=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 ${part('let P,N,LEN','applyTrack(APEX_MAPS')}
 applyTrack(td);
 let events=0,skN=0,skDirty=false;
-const lapEv=()=>events++,puff=()=>{},skPos=new Float32Array(18),MAXS=1;
+const lapEv=()=>events++,impact=()=>{},skPos=new Float32Array(18),MAXS=1;
 ${part('const SLOPE_G=','function lapEv(')}
 ${part('function skidSeg','function clearSkids')}
 const c={spec:{width:2,length:5},x:0,z:0,vx:0,vz:0,st:0,idx:N-1,laps:0,maxLaps:0,gate:0,lineSide:null,onTrack:true};

@@ -11,7 +11,7 @@
     return new Float32Array(SNAPSHOT_SIZE);
   }
 
-  function encodeInto(packet, seq, x, y, z, yaw, speed, steer, laps, idx) {
+  function encodeInto(packet, seq, x, y, z, yaw, speed, steer, laps, idx, car) {
     packet[0] = seq;
     packet[1] = x;
     packet[2] = y;
@@ -20,7 +20,12 @@
     packet[5] = speed;
     packet[6] = steer;
     packet[7] = laps;
-    packet[8] = idx;
+    // The route index is an integer below 8192. Its fractional part can
+    // carry nine exact visual bits without adding a tenth Float32. Strip
+    // these before interpolation, crossover checks or ranking.
+    const effects=car?((car.brake?1:0)|(car.hb?2:0)|(car.thr>.5?4:0)|(car.onTrack?0:8)|
+      (car.vf<-.25?16:0)|(Math.min(15,Math.round(Math.abs(car.vl)/.8))<<5)):0;
+    packet[8] = idx+effects/2048;
     return packet;
   }
 
@@ -50,7 +55,7 @@
     let head = -1;
     let lastSeq = -1;
     let latestLap = 0;
-    let latestIndex = 0;
+    let latestIndex = 0,latestEffects = 0;
     let offsetInitialized = false;
     let clockOffsetMs = 0;
     let lastPlayoutStamp = -Infinity;
@@ -87,6 +92,7 @@
       get count() { return count; },
       get lastSeq() { return lastSeq; },
       get latestLap() { return latestLap; },
+      get latestEffects() { return latestEffects; },
       get latestIndex() { return latestIndex; },
       get jitterMs() { return jitterMs; },
       get lastArrivalTime() { return lastArrivalTime; },
@@ -130,6 +136,7 @@
         expectedCount = 0;
         outOfOrderCount = 0;
         duplicateCount = 0;
+        latestEffects = 0;
         if (resetProgress) {
           latestLap = 0;
           latestIndex = 0;
@@ -221,7 +228,8 @@
         count = Math.min(capacity, count + 1);
         lastSeq = seq;
         latestLap = snapshot[7];
-        latestIndex = snapshot[8];
+        latestIndex = values[base+8] = Math.floor(snapshot[8]);
+        latestEffects = Math.round((snapshot[8]-latestIndex)*2048)&511;
         return true;
       },
       sample(targetTime, out, maxExtrapolationMs = tickMs > 0 ? 120 : 150) {

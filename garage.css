@@ -98,13 +98,9 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #online p:empty{display:none}
 #roomLobby .btnRow button{padding:1vh 1vw;font-size:clamp(15px,2.4vh,24px)}
 #perf{position:absolute;left:50%;top:11%;transform:translateX(-50%);color:white;background:transparent;text-shadow:0 1px 3px #000;padding:4px 10px;pointer-events:none;z-index:6}
-.noMap #map,.noTiming #hr,.noTiming #hr2{display:none}
 .hud,#map,#spectateBar{background:linear-gradient(115deg,#080d15f5,#0b1321c9);border-left-width:3px;border-radius:2px}
 .hud b,#lights,#pos,.splitRank{font-style:normal}
 .hud small{font-size:13px;color:var(--blue)}
-#hs,#hs2{border-left:none;border-bottom:2px solid var(--acc);padding:7px 18px}
-#gear,#gear2{padding:.1em .35em;background:#202c3d;color:white;border-radius:3px}
-#rev,#rev2{mask-image:repeating-linear-gradient(90deg,#000 0 5.4%,transparent 5.4% 6.25%);height:7px}
 #lights{letter-spacing:-.025em;text-shadow:0 4px 16px #050609;font-size:clamp(52px,14vh,132px);line-height:1}
 body.split #lights{top:50%;left:68%;right:auto;transform:translate(-50%,-50%);font-size:clamp(40px,7vh,72px);line-height:1}
 body.split #lights:not(:empty){background:#080c13e6;padding:0 .3em .1em;border-bottom:3px solid var(--acc)}
@@ -289,10 +285,10 @@ em,i{font-style:normal}
 #end #pos{font-size:clamp(34px,min(12vh,9vw),92px);line-height:1;text-transform:uppercase;white-space:nowrap}
 #end #singleEnd .st{display:flex;justify-content:center;gap:4vw}
 #end #singleEnd{text-align:center}
-#end #table,#end .st,.hud,.dashRow{font-variant-numeric:tabular-nums}
+#end #table,#end .st,.hud{font-variant-numeric:tabular-nums}
 
 /* Separate timing and driving instruments around the sightline. */
-.hud,#map,#dashHud{background:linear-gradient(100deg,#080c13f2,#111925d9);box-shadow:0 2px 10px #0003}
+.hud,#map{background:linear-gradient(100deg,#080c13f2,#111925d9);box-shadow:0 2px 10px #0003}
 .hud small{color:#bbcbe0;letter-spacing:.12em;font-weight:700}
 #hl>div+div,#hr>div+div,#hl2>div+div,#hr2>div+div{border-left:1px solid #ffffff38;padding-left:1.2vw}
 #hl,#hr,#hl2,#hr2{gap:1.2vw;border-left-color:var(--acc)}
@@ -300,15 +296,7 @@ em,i{font-style:normal}
 #hl,#hl2{align-items:center}
 #hr,#hr2{border-left:none;border-right:3px solid var(--acc)}
 #bt,#bt2{color:#b9f7d9}
-#hs,#hs2{line-height:1;padding:9px 14px;min-width:172px;border:none;box-shadow:inset 0 -2px #ffffff20}
-#hs .unit,#hs2 .unit{font-size:15px;letter-spacing:.04em;color:#ccd9ea}
-#gear,#gear2,.dashRow #dashGear{background:#ec233c;color:white;min-width:1ch;border-radius:2px;padding:.1em .37em;text-align:center;vertical-align:.15em}
-#gear2{background:#1281bc}
-#rev,#rev2{background:#536175;height:6px;margin-top:5px}
 #map{border:0;background:#080e19a8}
-#dashHud{border-radius:4px}
-#dashHud .dashRow{line-height:1;gap:8px}
-#dashHud .dashRow small{color:#d2dce7}
 #tools button{background:#131b27e8;border:1px solid #ffffff2b}
 #tCam:before,#tLook:before{margin-right:.2em}
 #tGas,#tBrake,#tHb,#tLeft,#tRight,#tCam,#tLook{border-radius:6px}
@@ -344,7 +332,7 @@ em,i{font-style:normal}
  body.mobile #hl,body.mobile #hr{top:6px}
  body.mobile #hl b,body.mobile #hr b{font-size:23px}
  body.mobile #map{width:102px;height:75px;top:57px}
- body.mobile #hs .unit{font-size:12px}
+
  #end .endActions .go{padding:7px 12px;font-size:17px}
 }
 @media(max-width:720px) and (orientation:landscape){
@@ -428,3 +416,23 @@ body.split #tools button{padding:5px 9px}
  .roomShowcase #roomPlayers{grid-template-columns:1fr}
  #roomPlayers .driverInfo small{display:inline;margin-left:6px}
 }
+
+/* Wheel-speed readout and engine dial share the centre of each viewport. */
+.dial{position:absolute;left:50%;transform:translateX(-50%);bottom:max(9px,env(safe-area-inset-bottom));font-size:clamp(13px,2.45vh,24px);width:10em;height:8.09em;line-height:1;color:#fff;font-style:italic;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 2px 5px #000;background:radial-gradient(ellipse at 50% 59%,#07101eda 12%,#0c131d88 52%,transparent 74%);filter:drop-shadow(0 1px 2px #0008)}
+.dial canvas{width:100%;height:100%}
+.dial span,.dial b{position:absolute;left:50%;transform:translateX(-50%)}
+.dial b{top:54%;font-size:2.95em;font-weight:600;letter-spacing:-.035em}
+.dial .ratio{top:32%;font-size:1.86em;font-weight:800}
+.dial .unit{top:42%;left:70%;font-size:.72em;font-weight:700;letter-spacing:.06em}
+.dial .rpm{top:91%;font-size:.72em;font-weight:700;color:#a7efff;letter-spacing:.07em;white-space:nowrap}
+.cam-cockpit .dial{font-size:clamp(12px,1.85vh,20px)}
+body.split .dial{font-size:clamp(11px,1.5vh,17px);bottom:4px}
+body.mobile .dial{font-size:12px}
+@media(max-height:440px){body:not(.split) .dial{font-size:10.5px;bottom:3px}}
+#map{background:radial-gradient(ellipse,#06111b77,transparent 75%);box-shadow:none}
+#map2{display:none}
+body.split #map,body.split #map2{display:block;position:absolute;right:12px;bottom:calc(50% + 8px);top:auto;width:clamp(135px,22vh,210px);height:clamp(92px,16vh,160px);transform:none;pointer-events:none}
+body.split #map2{bottom:8px}
+body.split #hr2{top:12px;bottom:auto}
+#hl,#hr,#hl2,#hr2{background:linear-gradient(100deg,#070e18df,#0a162380);border-radius:0;box-shadow:none;text-shadow:0 1px 3px #000}
+#hl b,#hl2 b{font-style:italic}

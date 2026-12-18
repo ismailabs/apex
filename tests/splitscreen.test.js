@@ -45,11 +45,11 @@ assert.deepStrictEqual(resolveSplitDeviceChange(['gp:0', 'kbd'], 1, 'kbd'), ['gp
  assert.deepStrictEqual(p2, { th: 1, br: 0, st: 1, rate: 0, hb: false }, 'P2 keys move P2');
 }
 
-// 4. Required DOM hooks present (single shared #map, no #map2, keyboard settings section)
-for (const id of ['modeSingleBtn', 'modeSplitBtn', 'splitSetup', 'p1InputSel', 'p2InputSel', 'carListP2', 'splitAiOnBtn', 'splitAiOffBtn', 'hudP2', 'map', 'splitDivider', 'splitResizeWarn', 'splitEnd', 'keyboardSection', 'mirSingleChk', 'mirP1Chk', 'mirP2Chk']) {
+// 4. Required DOM hooks present (independent player maps, keyboard settings section)
+for (const id of ['modeSingleBtn', 'modeSplitBtn', 'splitSetup', 'p1InputSel', 'p2InputSel', 'carListP2', 'splitAiOnBtn', 'splitAiOffBtn', 'hudP2', 'map', 'map2', 'splitDivider', 'splitResizeWarn', 'splitEnd', 'keyboardSection', 'mirSingleChk', 'mirP1Chk', 'mirP2Chk']) {
  assert(html.includes(`id="${id}"`), `Missing DOM element #${id}`);
 }
-assert(!html.includes('id="map2"'), '#map2 should be removed in favor of shared #map');
+assert(html.includes('drawMapFor(map2C,map2X,map2Base,map2T,pl2)'), 'P2 follow view must use the second car');
 assert(!html.includes('id="mirrorQuality"'), '#mirrorQuality setting should be removed');
 
 console.log('split-screen tests passed');

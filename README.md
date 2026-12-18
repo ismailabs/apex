@@ -16,12 +16,12 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 - **Choose your car** — select from 12 cars with shared arcade handling, individual styling and distinct engine sounds.
 - **Race on eight circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka or the 2024 Marina Bay night race in Singapore.
-- **Race against AI** — take on computer-controlled opponents with multiple difficulty settings.
+- **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
 - **Configure your race** — choose 1–20 laps and switch from Auto graphics to Low, Medium, High, Ultra or Epic.
 - **Choose how you control the car** — use a keyboard, gamepad, touch controls or mobile gyroscope steering.
-- **Race with sound and race information** — follow the on-screen racing HUD, minimap and audio feedback while driving.
+- **Race with sound and race information** — read the centred tachometer, speed, gear and lap times. Under HUD, choose Full circuit or Follow driver. Split screen gives each player a map.
 
 ## Controls
 
@@ -65,6 +65,7 @@ The game is intentionally kept straightforward to run and explore. The main game
 | `singapore.js` | Procedural night scenery for Marina Bay. |
 | `circuits.js`, `assets/` | Local circuit coordinates and previews. See [data licence](CIRCUIT-LICENSE.md). Regenerate outlines with `node tools/previews.js` |
 | `vehicles.js`, `dynamics.js` | Original car meshes, levels of detail, dimensions and engine telemetry |
+| `effects.js` | Pooled tyre smoke, impact debris, rear lamp glow and exhaust jets |
 | `graphics.js`, `sound.js` | Adaptive graphics, preferences and original Web Audio synthesis |
 | `maps.js` | Circuit definitions, track-data generation, environments, weather and map outlines |
 | `net.js` | Supabase integration, online room state, shared race clock and peer networking bridge |

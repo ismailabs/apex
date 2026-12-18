@@ -50,7 +50,7 @@ async page => {
         }
       }, [id,mode]);
       if (run.id !== id || run.state !== 'end' || run.sectors !== 64 || run.resets ||
-          run.finishers !== (mode === 'solo' ? 1 : 16) ||
+          run.finishers !== (mode === 'solo' ? 1 : 32) ||
           run.playerTimes.length !== (mode === 'split' ? 2 : 1)) {
         throw Error(JSON.stringify(run));
       }

@@ -234,14 +234,12 @@ window.Garage=(()=>{
       if(input.type==='checkbox')input.checked=prefs[key];else input.value=prefs[key];
     }
     $('perf').hidden=!prefs.fps;
-    document.body.classList.toggle('noMap',!prefs.map);
-    document.body.classList.toggle('noTiming',!prefs.timing);
   }
   for(const [name,ids,settings,help] of [
     ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and reduces detail on slower devices. Ultra gives the longest view, highest resolution and sharpest shadows.'],
     ['Controls',['keyboardSection','gamepadSection','tiltSection'],{},'Use the throttle to accelerate. Hold the brake after stopping to reverse. Gears change automatically.'],
     ['Camera',['camToggle','mirrorSection'],{},'Switch views with C or the camera button. Mirrors use additional render passes.'],
-    ['HUD',[],{map:'Circuit map',timing:'Lap timing',fps:'Performance monitor'},'The performance monitor shows frame rate, quality and 95th percentile frame time.']
+    ['HUD',[],{mapView:'Circuit map view',fps:'Performance monitor'},'The performance monitor shows frame rate, quality and 95th percentile frame time.']
   ]){
     const p=panels[name]=document.createElement('section'),b=p.button=document.createElement('button');
     b.dataset.tab=name;b.textContent=name;b.onclick=()=>tab(name);nav.append(b);box.insertBefore(p,$('raceActions'));
@@ -249,10 +247,13 @@ window.Garage=(()=>{
     const info=document.createElement('p');info.textContent=help;p.append(info);
     for(const [key,label] of Object.entries(settings)){
       const row=document.createElement('label');row.className='gopt';row.textContent=label;
-      const input=inputs[key]=document.createElement(key==='quality'?'select':'input');
+      const input=inputs[key]=document.createElement(typeof prefs[key]==='string'?'select':'input');
       row.append(input);p.append(row);
       if(key==='quality')for(const v of ['Auto',...Graphics.presets])input.add(new Option(v,v));
-      else input.type='checkbox';
+      else if(key==='mapView'){
+        input.add(new Option('Full circuit','circuit'));
+        input.add(new Option('Follow driver','follow'));
+      }else input.type='checkbox';
       input.addEventListener('change',()=>{
         prefs[key]=input.type==='checkbox'?input.checked:input.value;
         Graphics.save(key);reflect();dirty=true;

@@ -202,6 +202,7 @@ function chassis(L, o) {
 
 function tailpipes(c, xs, y, zs, rad, len) {
   for (const z of zs) {
+    (c.outlets??=[]).push([xs-len/2-.002,y,z,rad]);
     const p = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * .9, len, 12), metal); p.rotation.z = Math.PI / 2; p.position.set(xs, y, z); c.body.add(p);
     const h = new THREE.Mesh(new THREE.CircleGeometry(rad * .72, 12), PH(0x050505)); h.rotation.y = -Math.PI / 2; h.position.set(xs - len / 2 - .002, y, z); c.body.add(h);
   }
@@ -210,9 +211,16 @@ function finish(c, tcam, extra) {
   c.body.add(c.helmet, c.visor);
   const rain = BA(0x4a0000), run = BA(0xb01414);
   extra(rain, run);
+  // Merge every rear strip, ring and endplate LED into one independent
+  // material before batching. Brake calipers belong to the wheel groups.
+  c.body.traverse(o=>{
+    if(o.material===tail||o.material===ruby||o.material===run)o.material=rain;
+  });
+  run.dispose();
+  rain.color.setHex(0x820818);
   const out = {
     group: c.g, body: c.body, wheels: c.wheels, pivots: c.pivots, helmet: c.helmet, visor: c.visor, rain,
-    tcam, flap:c.flap, cockpitHide: c.cockpitHide || [],
+    tcam, outlets:c.outlets, flap:c.flap, cockpitHide: c.cockpitHide || [],
     setLivery: l => { c.M.color.set(l.m); if(c.D!==carbon)c.D.color.set(l.d); c.A.color.set(l.a); }
   };
   scene.add(c.g);
@@ -783,6 +791,7 @@ function roadCar(id,L){
   const head=(s,rows)=>topStrip(s,rows,screen,.015);
   const exhaust=(z,y,r,wide=1)=>{
     const [x]=face(false,z,y,.069);
+    (c.outlets??=[]).push([x-.009,y,z,r]);
     const p=ring(body,r,.009,0,metal,22);p.rotation.y=Math.PI/2;p.position.set(x,y,z);p.scale.x=wide;
     ball([x+.008,y,z],[.016,r,r*wide],ink);
   };
@@ -974,7 +983,7 @@ function roadCar(id,L){
     const outline=[[.185,.112],[.244,.337],...arch.slice(1),[-.185,.112],[.185,.112]].map(([z,y])=>face(true,z,y,.059));
     plate(body,outline,ink);draw(outline,.015,A);
     for(let k=-8;k<=8;k++)draw([face(true,k*.021,.13,.067),face(true,k*.022,.337,.068),face(true,k*.022,.527-.0019*k*k,.065)],.004,graphite);
-    ball(face(true,0,.474,.081),[.013,.028,.048],ruby);
+    ball(face(true,0,.474,.081),[.013,.028,.048],BA(0x810310));
     wing(-2.089,.855,.889,.21,M,'lip');
   }
   if(jesko){
@@ -1051,6 +1060,7 @@ function roadCar(id,L){
       draw(lip,.014,D);
     }
   }
+  if(speed)for(const side of [-1,1])exhaust(side*.138,.282,.049,1.45);
   if(!bug)ball(top(front-.141,0,.019),[.044,.011,speed?.052:.029],lambo||aperta?BA(0xffca1a):graphite);
   return finish(c,[o.seat,roof(o.seat),seatZ],rain=>{
     const y=speed?.435:aperta?.496:bug?.349:valk?.296:.54;
@@ -1332,8 +1342,8 @@ function formula(id,L){
     c.cockpitHide.push(tube(body,[[-.19,.786,.059*s],[-.097,.807,.119*s],[.018,.792,.107*s],[.064,.783,0]],.009,ferrari?lamp:A));
     tube(body,[[-.311,.656,.216*s],[-.194,.669,.231*s],[.101,.663,.218*s],[.361,.632,.128*s]],.021,D);
   }
-  strut([.36,.635,0],[.286,.843,0],.016,D,body);
-  for(const s of [-1,1])tube(body,[[-.41,.658,s*.246],[-.32,.803,s*.26],[-.14,.86,s*.258],[.112,.861,s*.222],[.245,.852,s*.14],[.286,.843,0]],.029,graphite);
+  c.cockpitHide.push(strut([.36,.635,0],[.286,.843,0],.016,D,body));
+  for(const s of [-1,1])c.cockpitHide.push(tube(body,[[-.41,.658,s*.246],[-.32,.803,s*.26],[-.14,.86,s*.258],[.112,.861,s*.222],[.245,.852,s*.14],[.286,.843,0]],.029,graphite));
   // x, upper edge, outside radius, lower edge, undercut
   const pods=ferrari?[[-1.565,.287,.358,.127,.069],[-1.222,.48,.682,.126,.142],[-.984,.591,.806,.132,.154],[-.59,.664,.869,.149,.151],[-.214,.681,.899,.156,.136],[.087,.675,.891,.197,.113],[.331,.662,.862,.236,.131],[.487,.599,.767,.29,.173]]:classic?[[-1.53,.33,.32,.18,.03],[-1,.48,.58,.16,.09],[-.54,.604,.761,.17,.09],[.06,.612,.787,.21,.085],[.344,.55,.722,.277,.068]]:
     bull?[[-1.49,.25,.33,.146,.04],[-1,.39,.542,.132,.15],[-.55,.586,.785,.184,.26],[-.12,.664,.845,.24,.305],[.32,.652,.816,.342,.32]]:
@@ -1638,8 +1648,16 @@ function refineVehicle(m,id){
     return result;
   }
   const midCar=bake();
+  m.lampCenters=[];
   for(const part of m.body.children){
     if(part.material===m.rain||(part.material?.map&&part.material!==HC.carbon&&!m.cockpitHide.includes(part))){
+      if(part.material===m.rain){
+        part.geometry.computeBoundingBox();
+        const box=part.geometry.boundingBox,center=box.getCenter(new V3());
+        center.x=box.min.x-.06;
+        if(box.max.z>.5)for(const side of [-1,1])m.lampCenters.push(new V3(center.x,box.max.y-.04,side*box.max.z*.8));
+        else m.lampCenters.push(center);
+      }
       const label=part.clone();label.castShadow=false;midCar.add(label);
     }
   }
@@ -1651,6 +1669,10 @@ function refineVehicle(m,id){
   }
   distant.clear();
   distant.add(bake());
+  // At silhouette distances show a single low-poly light when active.
+  const beacon=new THREE.Mesh(new THREE.BoxGeometry(.04,.13,size.z*.54),m.rain);
+  beacon.position.set(bounds.min.x-.02,size.y*.38,0);beacon.visible=false;
+  distant.add(beacon);
   midCar.visible=false;midCar.castShadow=true;root.add(midCar);
   m.detail=detail;m.distant=distant;m.midCar=midCar;
 }
@@ -1690,7 +1712,7 @@ function secondLivery(source,original,alternate){
     for(const key of ['position','normal'])geo.setAttribute(key,mesh.geometry.attributes[key]);
     geo.setAttribute('color',colors);objects.get(mesh).geometry=geo;
   }
-  const copy={group,midCar,carId:source.carId,tcam:source.tcam,rain:materials.get(source.rain)||source.rain.clone()};
+  const copy={group,midCar,outlets:source.outlets,lampCenters:source.lampCenters,carId:source.carId,tcam:source.tcam,rain:materials.get(source.rain)||source.rain.clone()};
   for(const key of ['body','shell','flap','helmet','visor','distant'])copy[key]=objects.get(source[key]);
   for(const key of ['wheels','pivots','detail','glass','cockpitHide'])copy[key]=source[key].map(o=>objects.get(o)).filter(Boolean);
   // A pooled car may already have been driven or have a first-person rig.
