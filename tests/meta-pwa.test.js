@@ -58,7 +58,8 @@ for (const icon of manifest.icons) {
 }
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v17'"), 'service worker cache version must be bumped');
+assert(serviceWorker.split('const THREE_URL')[0].includes("'/google-logo.svg'"), 'precache the sign-in icon for offline reloads');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v18'"), 'service worker cache version must be bumped');
 for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','singapore.js','circuits.js','graphics.js','sound.js','vehicles.js','dynamics.js','garage.js','garage.css','lobby-ui.js']){
   const version=['maps.js','circuits.js','singapore.js','lobby-ui.js','garage.css'].includes(file)?17:
     file==='sound.js'?14:file.startsWith('assets/')?13:file==='vehicles.js'?12:file==='dynamics.js'?11:10;
