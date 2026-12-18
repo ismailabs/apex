@@ -101,7 +101,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex6';
+const SIM_VERSION = 'apex7';
 const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
 const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
 const incompatible = players => players.some(p => p.user_id !== currentUser?.id && p.peer_id && !compatiblePeer(p.peer_id));
@@ -311,6 +311,7 @@ function scheduleRaceDisconnectDnf(userId) {
     void reportPlayerDisconnected(userId).catch(() => {});
   }
   if (disconnectTimers.has(userId)) return;
+  gameUI.resetRemoteSnapshots?.(userId,true);
   const roomCode = activeRoomCode;
   const timer = setTimeout(() => {
     disconnectTimers.delete(userId);
@@ -579,6 +580,7 @@ function bindPeerConnection(userId, peerId, connection) {
   }
 
   connection.on('data', data => {
+    if (peerLinks.get(userId) !== entry || entry.fast !== connection) return;
     const debug = window.APEX_MULTIPLAYER_DEBUG;
     const remote = debugRemote(userId);
     if (remote) remote.received++;
@@ -600,6 +602,7 @@ function bindPeerConnection(userId, peerId, connection) {
   });
   watchIceConnectionState(userId, entry, connection);
   connection.on('open', () => {
+    if (peerLinks.get(userId) !== entry || entry.fast !== connection) return;
     console.info('[conn] open', connection.peer, 'fast');
     clearEntryTimers(entry);
     const remote = debugRemote(userId);
@@ -614,6 +617,7 @@ function bindPeerConnection(userId, peerId, connection) {
     refreshConnectionDots();
   });
   connection.on('close', () => {
+    if (peerLinks.get(userId) !== entry || entry.fast !== connection) return;
     console.info('[conn] close', connection.peer, 'fast');
     clearEntryTimers(entry);
     const remote = debugRemote(userId);

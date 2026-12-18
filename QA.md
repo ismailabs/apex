@@ -1,3 +1,12 @@
+## Road contact and multiplayer · 18 December 2026
+
+- [x] Reproduced in Playwright at 1d8ee3c. A one metre backward probe at Spa's steepest sample returned zero height change and changing heading by 180° left the grade at +0.14616. After the fix the probe measured 0.14597 m and the two grades were +0.14616 and −0.14616. Hold at rest now gives zero speed on all seven tracks. The manual reverse trace still passes.
+- [x] A forward probe 0.25 m before the timing plane credited the crossing on Classic, Sepang, Monaco, Spa and Silverstone. It now waits for the line. Reverse and repeat crossings do not earn a second lap. No new gates, penalties or automatic resets.
+- [x] Sampled scenery bounds at car height between the rails. Moved braking boards, runoff stands and encroaching Eifel foliage outside. Repeat scan found no further hits for those objects. Broad bounds on terrain and decals alone do not prove obstruction.
+- [x] Playwright driving via AI inputs and accelerated 120 Hz steps on seven circuits in solo, grid and split. All 21 runs reached results with every entrant finishing, all 64 sections visited and no respawns.
+- [x] Chromium with local Supabase coordinator and real PeerJS on Monaco. Checked stale overlap, recovery after link closure, spectator camera proximity, results and rematch. Edge launch timed out in the CDP harness. No production accounts or database changes.
+- [x] Contact regressions sample road stations, both barrier sides, signed grades, stopped braking, skid vertices and line crossings. The original 1,520-tick handling trace passed for all eight cars.
+
 ## Nürburgring 24h and Suzuka · 17 December 2026
 
 ### Geometry

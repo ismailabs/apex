@@ -13,7 +13,7 @@ async page => {
   await page.goto('http://127.0.0.1:8000/', {waitUntil:'domcontentloaded'});
   await page.waitForFunction(() => typeof S !== 'undefined' && !Loading.active);
 
-  for (const id of ['nurburgring24h','suzuka']) {
+  for (const id of await page.evaluate(()=>APEX_MAPS.LIST.map(m=>m.id))) {
     for (const mode of ['solo','grid','split']) {
       const run = await page.evaluate(async ([id,mode]) => {
         const frame = () => new Promise(requestAnimationFrame);
@@ -23,6 +23,8 @@ async page => {
         $('opponents').value = mode === 'solo' ? 'solo' : 'ai';
         $('lapCount').value = '1';
         startRace();
+        while (S === 'menu' || Loading.active) await frame();
+        if(S==='count')cd=.01;
         while (S !== 'race') await frame();
         const controls = playerInput, reset = respawn;
         let resets = 0;
@@ -52,7 +54,7 @@ async page => {
           run.playerTimes.length !== (mode === 'split' ? 2 : 1)) {
         throw Error(JSON.stringify(run));
       }
-      results.push(run);
+      console.log(JSON.stringify(run));results.push(run);
     }
   }
   if (errors.length) throw Error(errors.join('\n'));

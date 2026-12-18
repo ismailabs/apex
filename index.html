@@ -597,7 +597,7 @@ const Loading=(()=>{
 <script src="circuits.js?v=13"></script>
 <script src="dynamics.js?v=11"></script>
 <script src="graphics.js?v=10"></script>
-<script src="maps.js?v=13"></script>
+<script src="maps.js?v=16"></script>
 <script src="net-codec.js"></script>
 <script>
 'use strict';
@@ -627,18 +627,52 @@ for(const id of ['lapCount','roomLapCount']){
 let P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt,width,left,right,bank,station;
 function applyTrack(td){({P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt,width,left,right,bank,station}=td)}
 const rail=(i,side)=>side<0?left[i]:right[i];
-function carY(c){
- if(activeMap.profile){
-  if(c.renderData)return c.visY;
-  // The closest sample can be ahead of the car on a grade.
-  let i=c.idx;
-  if((c.x-P[i][0])*Math.cos(T[i])+(c.z-P[i][1])*Math.sin(T[i])<0)i=(i+N-1)%N;
-  const j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1];
-  const u=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/(dx*dx+dz*dz||1),0,1);
-  return yAt(i,u)+(bank[i]+(bank[j]-bank[i])*u)*(c.lat||0)
+// Locate the strip between two road cross sections. Follow the car's route
+// even when a different deck occupies the same XZ position at Suzuka.
+const sample={};
+function roadPoint(x,z,hint,out=sample){
+ let i=hint,j,d,e;
+ for(let k=0;k<6;k++){
+  j=(i+1)%N;
+  d=(x-P[i][0])*NR[i][1]-(z-P[i][1])*NR[i][0];
+  e=(x-P[j][0])*NR[j][1]-(z-P[j][1])*NR[j][0];
+  if(k===5||d>=0&&e<=0)break;
+  i=d<0?(i+N-1)%N:j;
  }
- const i=c.idx,j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],l2=dx*dx+dz*dz||1;const f=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/l2,0,1);return yAt(i,f)+bank[i]*(c.lat||0)}
-function slopeAt(c){const i=c.idx,j=(i+1)%N,dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],l2=dx*dx+dz*dz||1;const f=clamp(((c.x-P[i][0])*dx+(c.z-P[i][1])*dz)/l2,0,1);return lerp(slope[i]||0,slope[j]||0,f)}
+ const t=clamp(d/(d-e||1),0,1);
+ const u=lerp(NR[i][0],NR[j][0],t),v=lerp(NR[i][1],NR[j][1],t);
+ const lat=((x-lerp(P[i][0],P[j][0],t))*u+(z-lerp(P[i][1],P[j][1],t))*v)/(u*u+v*v);
+ out.i=i;out.j=j;out.t=t;out.lat=lat;out.w=lerp(width[i],width[j],t);
+ out.bank=lerp(bank[i],bank[j],t);out.y=lerp(Y[i],Y[j],t)+lat*out.bank;
+ return out
+}
+function roadHeight(x,z,hint){
+ const {i,j,t,lat,w,y}=roadPoint(x,z,hint);
+ const off=Math.abs(lat),street=activeMap.id==='monaco';
+ if(off>w){
+  const exit=GRAVEL[i]===Math.sign(lat)&&activeMap.id!=='nurburgring24h'||activeMap.id==='spa'&&i*SEG>780&&i*SEG<1280;
+  if(off<=w+(street?.65:1.25)&&(Math.abs(CURV[i])>.002||exit))return y+.045;
+  return y+(exit&&!street?0:-.04);
+ }
+ // Asphalt uses two triangles per interval (left i to right j diagonal).
+ // Match their plane even when adjacent samples have different crossfall.
+ const a=P[i][0]-NR[i][0]*width[i],b=P[i][1]-NR[i][1]*width[i];
+ const dx=P[j][0]+NR[j][0]*width[j]-a,dz=P[j][1]+NR[j][1]*width[j]-b;
+ const area=dx*(z-b)-dz*(x-a),k=area>=0?i:j;
+ const denom=dx*NR[k][1]-dz*NR[k][0];
+ if(denom<.01)return y+.02;
+ const across=area/denom;
+ const f=clamp(((x-a)*NR[k][1]-(z-b)*NR[k][0])/denom,0,1);
+ const h=lerp(Y[i]-width[i]*bank[i],Y[j]+width[j]*bank[j],f)+across*bank[k];
+ return h+.02
+}
+function carY(c){return c.renderData?c.visY:roadPoint(c.x,c.z,c.idx).y+.02}
+function slopeAt(c){
+ const {i,j,t,bank:b}=roadPoint(c.x,c.z,c.idx);
+ const nx=lerp(NR[i][0],NR[j][0],t),nz=lerp(NR[i][1],NR[j][1],t);
+ const f=Math.cos(c.a),g=Math.sin(c.a);
+ return (lerp(slope[i],slope[j],t)*(f*nz-g*nx)+b*(f*nx+g*nz))/Math.hypot(nx,nz)
+}
 applyTrack(APEX_MAPS.buildTrackData(APEX_MAPS.LIST[0]));
 
 /* ================= RENDERER / SCENE ================= */
@@ -782,8 +816,8 @@ function brakingBoards(){
  for(let i=0;i<N;i++){
   if(!(Math.abs(CURV[i])>1/50&&Math.abs(CURV[(i+N-1)%N])<=1/50)||i-lastC<30)continue;lastC=i;
   const s=-Math.sign(CURV[i]);
-  for(const d of[150,100,50]){const j=((i-Math.round(d/SEG))%N+N)%N;if(Math.abs(CURV[j])>1/70)continue;const p=at(j,s*(rail(j,s)-.5));
-   const m=new THREE.Mesh(bGeo,mats[d]);m.position.set(p[0],Y[j]+1.9,p[1]);m.rotation.y=-T[j]-Math.PI/2;m.castShadow=true;mapGroup.add(m)}}
+  for(const d of[150,100,50]){const j=((i-Math.round(d/SEG))%N+N)%N;if(Math.abs(CURV[j])>1/70)continue;const off=s*(rail(j,s)+1.15),p=at(j,off);
+   const m=new THREE.Mesh(bGeo,mats[d]);m.position.set(p[0],Y[j]+off*bank[j]+2.15,p[1]);m.rotation.y=-T[j]-Math.PI/2;m.castShadow=true;mapGroup.add(m)}}
 }
 
 function addObstacle(o){
@@ -863,8 +897,9 @@ skGeo.setAttribute('position',new THREE.BufferAttribute(skPos,3));
 const skids=new THREE.Mesh(skGeo,new THREE.MeshBasicMaterial({color:0x07070a,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-10,polygonOffsetUnits:-10}));
 skids.frustumCulled=false;scene.add(skids);
 let skN=0,skDirty=false;
-function skidSeg(a,b,w,y=.056){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz);if(l<.01||l>5)return;const nx=-dz/l*w,nz=dx/l*w,
- q=[a[0]+nx,y,a[1]+nz,a[0]-nx,y,a[1]-nz,b[0]-nx,y,b[1]-nz,a[0]+nx,y,a[1]+nz,b[0]-nx,y,b[1]-nz,b[0]+nx,y,b[1]+nz];
+function skidSeg(a,b,w,idx){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz);if(l<.01||l>5)return;const nx=-dz/l*w,nz=dx/l*w,
+ y=0,q=[a[0]+nx,y,a[1]+nz,a[0]-nx,y,a[1]-nz,b[0]-nx,y,b[1]-nz,a[0]+nx,y,a[1]+nz,b[0]-nx,y,b[1]-nz,b[0]+nx,y,b[1]+nz];
+ for(let i=0;i<18;i+=3)q[i+1]=roadHeight(q[i],q[i+2],idx)+.012;
  skPos.set(q,(skN%MAXS)*18);skN++;skDirty=true}
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
@@ -1032,7 +1067,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
   if(Number.isFinite(sp.x)&&Number.isFinite(sp.z)&&Number.isFinite(sp.a)){
    pl.x=sp.x;pl.z=sp.z;pl.a=sp.a;pl.idx=clamp(Math.round(sp.idx||0),0,N-1);
    pl.laps=Math.max(0,sp.laps|0);pl.maxLaps=Math.max(pl.laps,sp.maxLaps|0);
-   pl.gate=clamp(sp.gate|0,0,63);
+   pl.gate=clamp(sp.gate|0,0,63);pl.lineSide=Number.isFinite(sp.lineSide)?sp.lineSide:null;
    if(Number.isFinite(sp.lapStart))pl.lapStart=sp.lapStart;
    if(Number.isFinite(sp.best)&&sp.best>0)pl.best=sp.best;
    if(sp.done){pl.done=true;pl.finishT=sp.finishT||0}
@@ -1116,9 +1151,12 @@ function startOnlineTicker(){
   runOnlineTick();
  },1);
 }
+function remoteStale(r,now){
+ return r.linkLost||(!r.paused&&S==='race'&&(r.lastPacket?now-r.lastPacket>3000:raceT>3))
+}
 function syncOnlineRemoteCollisionState(now){
  for(let ri=0;ri<onlineRemoteCars.length;ri++){const r=onlineRemoteCars[ri];
-  if(!r.snapshots.count||!r.snapshots.sample(now-r.playoutDelayMs,r.renderData))continue;
+  if(r.paused||remoteStale(r,now)||!r.snapshots.count||!r.snapshots.sample(now-r.playoutDelayMs,r.renderData))continue;
   r.hasSnapshot=true;
   r.x=r.renderData[1];r.z=r.renderData[3];r.a=r.renderData[4];r.spd=r.renderData[5];r.st=r.renderData[6];
   const vel=APEX_NET_CODEC.computeRemoteVelocity(r.spd,r.a);r.vx=vel.vx;r.vz=vel.vz;
@@ -1127,7 +1165,7 @@ function syncOnlineRemoteCollisionState(now){
 function updateOnlineRemoteCars(now,dt=0){
  const maxDelaySlew=Math.max(.5,dt*15);
  for(let ri=0;ri<onlineRemoteCars.length;ri++){const r=onlineRemoteCars[ri];
-  const stale=!r.paused&&!r.done&&!r.dnf&&S==='race'&&(r.lastPacket?now-r.lastPacket>3000:raceT>3);
+  const stale=!r.done&&!r.dnf&&remoteStale(r,now);
   if(stale!==r.disconnected){r.disconnected=stale;r.marker.visible=stale}
   if(r.snapshots.count){
    const targetDelay=r.snapshots.recommendedDelayMs;
@@ -1147,10 +1185,8 @@ function updateOnlineRemoteCars(now,dt=0){
    r.visX+=(r.x-r.visX)*k;r.visY+=(ty-r.visY)*k;r.visZ+=(r.z-r.visZ)*k;
    r.visA+=dA(r.a,r.visA)*k;
   }
-  r.position.set(r.visX,r.visY,r.visZ);r.quaternion.setFromAxisAngle(r.axis,-r.visA);r.model.group.position.copy(r.position);r.model.group.quaternion.copy(r.quaternion);
-  const segment=clamp(Math.round(r.renderData[8]),0,N-1);
-  if(activeMap.profile)r.idx=segment;
-  r.model.group.rotation.order='YXZ';r.model.group.rotation.z=Math.atan(slope[segment]);r.model.group.rotation.x=-Math.atan(bank[segment]);
+  r.idx=clamp(Math.round(r.renderData[8]),0,N-1);
+  r.visY=groundModel(r.model,r.visX,r.visZ,r.visA,r.idx);
   vehicleLOD(r.model,onlineSpectating?0:Math.hypot(r.x-pl.x,r.z-pl.z));
   if(dt>0&&r.model.wheels){for(const w of r.model.wheels)w.rotation.z-=r.spd/w.userData.r*dt}
   if(r.model.pivots){const stA=-r.st*(.42-Math.min(r.spd,70)*.0032);for(const p of r.model.pivots)p.rotation.y=stA}
@@ -1168,7 +1204,7 @@ function sameDeck(a,b){
 function collideOnlineCars(){
  for(let i=0;i<onlineRemoteCars.length;i++){
   const r=onlineRemoteCars[i];
-  if(!r.hasSnapshot||r.done||r.dnf||!sameDeck(pl,r))continue;
+  if(!r.hasSnapshot||r.paused||r.done||r.dnf||remoteStale(r,performance.now())||!sameDeck(pl,r))continue;
   const res=APEX_NET_CODEC.resolveCarCollision(pl,r);
   if(res.hit&&res.relSpeed>4&&S==='race'){
    if(clock-lastThud>.18){lastThud=clock;thud(res.relSpeed/50);shake=Math.max(shake,Math.min(.7,res.relSpeed/20));camStates[0].shake=Math.max(camStates[0].shake,Math.min(.7,res.relSpeed/20));GAMEPAD.rumblePlayer(0,Math.min(.9,res.relSpeed/28),Math.min(.7,res.relSpeed/20),140)}
@@ -1197,10 +1233,11 @@ function renderSpectateStandings(force=false){
   li.append(rk,nm,tm);return li;
  }));
 }
+const spectatable=r=>r.hasSnapshot&&!r.done&&!r.dnf&&!remoteStale(r,performance.now());
 function getSpectateTarget(){
  if(!onlineRaceMode||!onlineSpectating)return pl;
- let target=onlineRemoteCars.find(r=>r.id===onlineSpectateUserId&&!r.done&&!r.dnf);
- if(!target)target=onlineRemoteCars.find(r=>!r.done&&!r.dnf);
+ let target=onlineRemoteCars.find(r=>r.id===onlineSpectateUserId&&spectatable(r));
+ if(!target)target=onlineRemoteCars.find(spectatable);
  if(target){
   onlineSpectateUserId=target.id;
   setText('spectateLabel',`${pl.dnf?'DNF':'Finished'} — Spectating: ${target.name}`);
@@ -1210,7 +1247,7 @@ function getSpectateTarget(){
  return pl;
 }
 function cycleSpectateTarget(){
- const active=onlineRemoteCars.filter(r=>!r.done&&!r.dnf);
+ const active=onlineRemoteCars.filter(spectatable);
  if(!active.length)return;
  const idx=active.findIndex(r=>r.id===onlineSpectateUserId);
  onlineSpectateUserId=active[(idx+1)%active.length].id;
@@ -1289,15 +1326,21 @@ function syncRoomFinishState(players,finishDeadlinePerf,forceEnd=false){
 function receiveOnlineSnapshot(userId,data){
  let r=null;for(let i=0;i<onlineRemoteCars.length;i++)if(onlineRemoteCars[i].id===userId){r=onlineRemoteCars[i];break}
  const arrivalTime=performance.now();if(!r||!data||!r.snapshots.push(data,arrivalTime)){if(multiplayerDebug){const stats=multiplayerDebug.remotes[userId]||(multiplayerDebug.remotes[userId]={sent:0,received:0,rejected:0,lastSnapshotAt:0,txPerSecond:0,rxPerSecond:0,rejectPerSecond:0});stats.rejected++;stats.lastReject=!r?'unknown userId':'invalid/old snapshot'}return}
- r.lastPacket=arrivalTime;const rider=onlineNames.find(entry=>entry.id===userId);if(rider){rider.laps=r.snapshots.latestLap;rider.idx=r.snapshots.latestIndex}
+ r.linkLost=false;r.lastPacket=arrivalTime;const rider=onlineNames.find(entry=>entry.id===userId);if(rider){rider.laps=r.snapshots.latestLap;rider.idx=r.snapshots.latestIndex}
  if(multiplayerDebug){const stats=multiplayerDebug.remotes[userId]||(multiplayerDebug.remotes[userId]={sent:0,received:0,rejected:0,lastSnapshotAt:0,txPerSecond:0,rxPerSecond:0,rejectPerSecond:0});stats.lastSnapshotAt=r.lastPacket}
 }
-function resetRemoteSnapshots(userId){
+function resetRemoteSnapshots(userId,lost=false){
  const r=onlineRemoteCars.find(entry=>entry.id===userId);
  if(!r)return;
- r.snapshots.reset();r.lastPacket=performance.now();r.disconnected=false;r.marker.visible=false;r.hasSnapshot=false;if(Number.isFinite(r.playoutDelayMs))r.playoutDelayMs=40;
+ r.snapshots.reset();r.lastPacket=0;r.linkLost=lost;r.disconnected=lost;r.marker.visible=lost;r.hasSnapshot=false;if(Number.isFinite(r.playoutDelayMs))r.playoutDelayMs=40;
 }
-function setOnlineRemotePaused(userId,paused){onlinePausedUsers.set(userId,!!paused);const remote=onlineRemoteCars.find(entry=>entry.id===userId);if(remote){remote.paused=!!paused;if(paused){remote.disconnected=false;remote.marker.visible=false}}}
+function setOnlineRemotePaused(userId,paused){
+ onlinePausedUsers.set(userId,!!paused);
+ const remote=onlineRemoteCars.find(entry=>entry.id===userId);
+ if(!remote)return;
+ if(remote.paused&&!paused)resetRemoteSnapshots(userId);
+ remote.paused=!!paused
+}
 function setOnlineConnectionWarning(message){if(S==='count'||S==='race')$('msg').textContent=message||''}
 function receiveOnlineFinish(userId,time,finishDeadlineMs=null,serverNowMs=null){
  const entry=onlineNames.find(v=>v.id===userId);if(entry&&Number.isFinite(time)){entry.finish=time;entry.dnf=false}
@@ -1352,10 +1395,14 @@ function phys(c,dt,u){
  c.brk=0;
  if(u.br>0){
   if(vf>1){vf=Math.max(0,vf-(c.onTrack?44:24)*u.br*dt);if(vf>25)c.brk=1}
-  else if(!u.th)vf-=9*u.br*dt} // reverse
+  else if(!u.th&&!u.hold)vf-=9*u.br*dt} // reverse
  let drag=.035*vf+(u.th?0:.09*vf+Math.sign(vf)*Math.min(1.5,Math.abs(vf)*3));
  if(!c.onTrack)drag+=vf*(c.surf==='gravel'?1.5:.85);
 vf-=(drag+SLOPE_G*slopeAt(c))*dt;
+ if(u.hold&&v0<=1){
+  vf=Math.sign(v0)*Math.max(0,Math.abs(v0)-24*dt);
+  vl=Math.sign(vl)*Math.max(0,Math.abs(vl)-24*dt)
+ }
  if(vf<-13)vf=-13;
  if(u.hb){vf-=Math.sign(vf)*Math.min(Math.abs(vf),9*dt)}
  const gripT=u.hb?1.25:c.onTrack?8.5:4.2;
@@ -1369,8 +1416,19 @@ vf-=(drag+SLOPE_G*slopeAt(c))*dt;
 function trk(c,dt){
  let b=1e18,bi=c.idx;for(let k=-8;k<=12;k++){const j=(c.idx+k+N)%N,d=(P[j][0]-c.x)**2+(P[j][1]-c.z)**2;if(d<b){b=d;bi=j}}
  const pv=c.idx;c.idx=bi;
- const n=NR[bi];let lat=(c.x-P[bi][0])*n[0]+(c.z-P[bi][1])*n[1];
- const rel=dA(c.a,T[bi]),ext=(Math.abs(Math.sin(rel))*c.spec.length+Math.abs(Math.cos(rel))*c.spec.width)*.5,lim=rail(bi,lat)-.12-ext;
+ const road=roadPoint(c.x,c.z,bi);
+ let lat=road.lat;
+ const side=lat<0?-1:1;
+ const {i,j}=road,ra=side*rail(i,side),rb=side*rail(j,side);
+ // Use the same segment endpoints as the rendered rail, including tapers.
+ const ax=P[i][0]+NR[i][0]*ra,az=P[i][1]+NR[i][1]*ra;
+ const dx=P[j][0]+NR[j][0]*rb-ax,dz=P[j][1]+NR[j][1]*rb-az;
+ const len=Math.hypot(dx,dz)||1;
+ const n=dx*NR[i][1]-dz*NR[i][0]>0?[-dz/len,dx/len]:NR[bi];
+ const rel=dA(c.a,Math.atan2(-n[0],n[1]));
+ const ext=(Math.abs(Math.sin(rel))*c.spec.length+Math.abs(Math.cos(rel))*c.spec.width)*.5;
+ const gap=side*((ax-c.x)*n[0]+(az-c.z)*n[1]);
+ const lim=Math.max(0,Math.abs(lat)+gap-.12-ext);
  if(Math.abs(lat)>lim){
   const s=Math.sign(lat),over=Math.abs(lat)-lim;c.x-=n[0]*s*over;c.z-=n[1]*s*over;lat=s*lim;
   const vn=(c.vx*n[0]+c.vz*n[1])*s;
@@ -1385,19 +1443,28 @@ function trk(c,dt){
     }}}
   const scrape=Math.exp(-.5*dt);c.vx*=scrape;c.vz*=scrape}
  c.lat=lat;
- const al=Math.abs(lat),w=width[bi],street=activeMap.id==='monaco';
+ const al=Math.abs(lat),w=road.w,street=activeMap.id==='monaco';
  c.onCurb=al>w&&al<=w+(street?.65:1.25)&&(Math.abs(CURV[bi])>.002||GRAVEL[bi]===Math.sign(lat));
  c.onTrack=al<=w||c.onCurb;
  c.surf=c.onTrack||street?'road':GRAVEL[bi]===Math.sign(lat)?'gravel':'grass';
+ const fx=Math.cos(T[0]),fz=Math.sin(T[0]);
+ const plane=(c.x-P[0][0])*fx+(c.z-P[0][1])*fz;
+ const forward=c.vx*fx+c.vz*fz>0;
  if(activeMap.profile){
-  const fx=Math.cos(T[0]),fz=Math.sin(T[0]);
-  const side=(c.x-P[0][0])*fx+(c.z-P[0][1])*fz;
-  if(ApexCircuits.timing(c,pv,N,side,c.vx*fx+c.vz*fz>0)){
-   c.laps=++c.maxLaps;lapEv(c)
-  }
+  if(ApexCircuits.timing(c,pv,N,plane,forward)){c.laps=++c.maxLaps;lapEv(c)}
   return
  }
- if(pv>N*.8&&bi<N*.2){c.laps++;if(c.laps>c.maxLaps){c.maxLaps=c.laps;lapEv(c)}}else if(pv<N*.2&&bi>N*.8)c.laps--}
+ // The nearest index wraps up to half a segment before the painted line.
+ // Keep reverse crossings in the running position, never in the lap record.
+ const near=bi<4||bi>N-4;
+ if(near&&c.lineSide!=null){
+  if(c.lineSide<0&&plane>=0&&forward){
+   c.laps++;
+   if(c.laps>c.maxLaps){c.maxLaps=c.laps;lapEv(c)}
+  }else if(c.lineSide>=0&&plane<0)c.laps--;
+ }
+ c.lineSide=near?plane:null
+}
 function lapEv(c){
  if((S!=='race'&&S!=='end')||c.done)return;
  if(c.laps>=2){
@@ -1508,22 +1575,40 @@ function collide(skipCarPairs=false){
 function fx(c){
  const f=Math.cos(c.a),g=Math.sin(c.a),sp=c.spd,gy=carY(c);
  c.skid=Math.abs(c.vl)>3||c.hb&&sp>8;
- const W=[-1,1].map(s=>[c.x-f*c.spec.base*.5-g*s*.81,c.z-g*c.spec.base*.5+f*s*.81]);
- if(c.skid&&c.onTrack){if(c.lw){if(Math.hypot(W[0][0]-c.lw[0],W[0][1]-c.lw[1])>.45){skidSeg(c.lw,W[0],.2,gy+.056);skidSeg(c.rw,W[1],.2,gy+.056);c.lw=W[0];c.rw=W[1]}}else{c.lw=W[0];c.rw=W[1]}}else c.lw=c.rw=null;
+ const W=[2,3].map(k=>{const p=c.m.wheels[k].parent.position,s=c.m.group.scale;return [c.x+f*p.x*s.x-g*p.z*s.z,c.z+g*p.x*s.x+f*p.z*s.z]});
+ if(c.skid&&c.onTrack){if(c.lw){if(Math.hypot(W[0][0]-c.lw[0],W[0][1]-c.lw[1])>.45){skidSeg(c.lw,W[0],.2,c.idx);skidSeg(c.rw,W[1],.2,c.idx);c.lw=W[0];c.rw=W[1]}}else{c.lw=W[0];c.rw=W[1]}}else c.lw=c.rw=null;
  for(const w of W){
   if(c.skid&&c.onTrack&&sp>8&&Math.random()<(c.brk&&Math.abs(c.vl)<4?.05:.2))puff(w[0],gy+.35,w[1],c.vx*.15+(Math.random()-.5)*2,1+Math.random(),c.vz*.15+(Math.random()-.5)*2,.7+Math.random()*.5,.7,2.8,[.88,.89,.92],.34);
   if(!c.onTrack&&sp>7&&Math.random()<.16)puff(w[0],gy+.3,w[1],c.vx*.2+(Math.random()-.5)*4,1.2+Math.random()*1.5,c.vz*.2+(Math.random()-.5)*4,.55+Math.random()*.4,.6,2.4,c.surf==='gravel'?[.72,.62,.42]:offTrackCol,.6)}}
 
 /* ---------- car model sync ---------- */
+// Fit the chassis to both axles, then take up the residual at each wheel.
+// All builders mount the four pivots on the root, front pair first.
+const tyreY=new Float64Array(4);
+function groundModel(m,x,z,a,idx){
+ const f=Math.cos(a),g=Math.sin(a),w=m.wheels,s=m.group.scale;
+ for(let k=0;k<4;k++){
+  const p=w[k].parent.position;
+  tyreY[k]=roadHeight(x+p.x*s.x*f-p.z*s.z*g,z+p.x*s.x*g+p.z*s.z*f,idx)
+ }
+ const front=w[0].parent.position,rear=w[2].parent.position;
+ const fy=(tyreY[0]+tyreY[1])*.5,ry=(tyreY[2]+tyreY[3])*.5;
+ const grade=(fy-ry)/((front.x-rear.x)*s.x),cross=(tyreY[1]-tyreY[0]+tyreY[3]-tyreY[2])/(-2*(front.z+rear.z)*s.z);
+ const y=fy-front.x*s.x*grade,roll=-Math.atan(cross),pitch=Math.atan(grade*Math.cos(roll));
+ m.group.position.set(x,y,z);m.group.rotation.set(roll,-a,pitch,'YXZ');
+ const scale=Math.cos(roll)*Math.cos(pitch);
+ for(let k=0;k<4;k++){
+  const p=w[k].parent.position;
+  p.y=(w[k].userData.r+(tyreY[k]-y-p.x*s.x*grade-p.z*s.z*cross)*scale)/s.y
+ }
+ return y
+}
 function syncModel(c,dt=0){
- const m=c.m,g=m.group,gy=carY(c);
- const rough=c.spd>3?(!c.onTrack?.045:c.onCurb?.022:0):0;
- g.position.set(c.x,gy+(rough?Math.abs(Math.sin(clock*47+c.slot))*rough:0),c.z);g.rotation.y=-c.a;
+ const m=c.m;
+ groundModel(m,c.x,c.z,c.a,c.idx);
  if(dt){
   c.roll+=(clamp((c.ay||0)*.003,-.06,.06)-c.roll)*damp(8,dt);c.pitch+=(clamp((c.ax||0)*.002,-.045,.045)-c.pitch)*damp(9,dt);
   for(const w of m.wheels){const rear=w.userData.rear!==undefined?w.userData.rear:w.userData.r>.45;if(!(c.hb&&rear))w.rotation.z-=c.vf/w.userData.r*dt}}
- c.sl=c.sl===undefined||!dt?slopeAt(c):c.sl+(slopeAt(c)-c.sl)*damp(16,dt);
- g.rotation.order='YXZ';g.rotation.z=Math.atan(c.sl);g.rotation.x=-Math.atan(bank[c.idx]);
  m.body.rotation.x=-c.roll;m.body.rotation.z=c.pitch;
  // Cancel excess visual travel in reverse rotation order on the 499P fairing.
  if(m.shell)m.shell.rotation.set(.86*c.roll,0,-.86*c.pitch);
@@ -1567,7 +1652,7 @@ function playerInput(playerIdx=0){
  }
 }
 const rankLap=c=>activeMap.profile?ApexCircuits.rankLap(c,N):c.laps;
-const rankIndex=c=>activeMap.profile?ApexCircuits.rankIndex(c,N):c.idx;
+const rankIndex=c=>ApexCircuits.rankIndex(c,N);
 const score=c=>c.done?1e9-order.indexOf(c):rankLap(c)*N+rankIndex(c);
 function step(dt){
  clock+=dt;
@@ -1583,7 +1668,7 @@ function step(dt){
    if(onlineRaceMode&&racing&&onlineStartAtPerf>0)raceT=Math.max(0,(performance.now()-onlineStartAtPerf)/1000);
    else raceT+=dt;
    for(const c of cars){
-    const u=(c.done||(onlineRaceMode&&onlineInputPaused))?{th:0,br:1,st:0,hb:false}:(racing&&c.isP)?playerInput(c.playerIdx>=0?c.playerIdx:0):ai(c,dt);
+    const u=(c.done||(onlineRaceMode&&onlineInputPaused))?{th:0,br:1,st:0,hb:false,hold:true}:(racing&&c.isP)?playerInput(c.playerIdx>=0?c.playerIdx:0):ai(c,dt);
     const before=c.vf;
     phys(c,dt,u);Dynamics.telemetry(c,dt,before);trk(c,dt);
    }
@@ -1625,7 +1710,7 @@ function updatePlayerHUD(c,ids,fallbackSlot){
  }else{
   setText(ids.rk,ord[S==='count'?fallbackSlot:cars.filter(o=>score(o)>ps).length]);
  }
- setText(ids.lap,clamp(c.laps,1,LAPS)+'/'+LAPS);
+ setText(ids.lap,clamp(c.maxLaps,1,LAPS)+'/'+LAPS);
  setText(ids.lt,fmt(c.done?c.finishT:Math.max(0,raceT-c.lapStart)));
  setText(ids.bt,fmt(c.best));
  const kmh=Math.round(c.spd*3.6),revPct=clamp((c.rpm||0)/c.spec.limit*100,0,100);
@@ -1820,6 +1905,7 @@ function buildCockpitRig(m){
 function ensureCockpit(c){if(c&&c.m&&!c.m.cockpit)c.m.cockpit=buildCockpitRig(c.m)}
 function updateCameraFor(dt,cam,c,cs){
  if(!c||!c.m)return;
+ if(c.renderData)c={...c,x:c.visX,z:c.visZ,a:c.visA};
  const aspect=cam.aspect,sp=Math.min(1,c.spd/VMAX),gy=carY(c);
  cs.y=cs.snap?gy:cs.y+(gy-cs.y)*damp(7,dt);
  const racing=S==='race'||S==='count';
@@ -1875,7 +1961,7 @@ function restoreInterior(c){
  if(c.m.glass)for(const o of c.m.glass)o.visible=true;
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=true;
 }
-function updateCamera(dt){updateCameraFor(dt,camera,onlineRaceMode&&onlineSpectating?getSpectateTarget():pl,camStates[0])}
+
 const MIR={pref:'auto',tier:'high',on:false,single:_camPrefs.mirSingle,p1:_camPrefs.mirP1,p2:_camPrefs.mirP2,last:{c:0,l:0,r:0,c0:0,c1:0},rt:{},hz:{low:15,high:30},slow:0,cam:new THREE.PerspectiveCamera(30,3.4,.3,900),
  scene:new THREE.Scene(),ortho:new THREE.OrthographicCamera(0,1,1,0,-1,1),quads:{},key:''};
 MIR.scene.add(MIR.ortho);
@@ -2759,7 +2845,8 @@ function render(dt){
  Graphics.apply();resize();
  if(S==='menu'){hideMirrors();Garage.render(dt);return}
  Garage.invalidate();
- Graphics.cull(onlineSpectating?getSpectateTarget():pl,splitRace?pl2:null);
+ const focus=onlineSpectating?getSpectateTarget():pl;
+ Graphics.cull(focus,splitRace?pl2:null);
  updateParts(dt);weather.update(camera.position,dt);
  for(const fn of mapTicks)fn(dt,clock);
  if(skDirty){skGeo.setDrawRange(0,Math.min(skN,MAXS)*6);skGeo.attributes.position.needsUpdate=true;skDirty=false}
@@ -2772,7 +2859,9 @@ function render(dt){
   renderer.setViewport(0,hBot,W,hTop);renderer.setScissor(0,hBot,W,hTop);renderer.clear();
   const simplifyOther=Graphics.level()===0||(activeMap.profile&&Graphics.level()===1);
   if(simplifyOther)vehicleLOD(pl2.m,22);
-  updateCameraFor(dt,camera,pl,camStates[0]);updateSun(pl);
+  const cs=camStates[0];
+  if(cs.target!==focus){restoreInterior(cs.target);cs.target=focus;cs.snap=true}
+  updateCameraFor(dt,camera,focus,cs);updateSun(focus);
   pMat.uniforms.scale.value=(hTop*pr)/(2*Math.tan(camera.fov*Math.PI/360));
   renderer.render(scene,camera);
   restoreInterior(pl);
@@ -2793,7 +2882,9 @@ function render(dt){
  }else{
   if(Math.abs(camera.aspect-W/Math.max(1,H))>.001){camera.aspect=W/Math.max(1,H);camera.updateProjectionMatrix()}
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;
-  updateCameraFor(dt,camera,pl,camStates[0]);updateSun(pl);
+  const cs=camStates[0];
+  if(cs.target!==focus){restoreInterior(cs.target);cs.target=focus;cs.snap=true}
+  updateCameraFor(dt,camera,focus,cs);updateSun(focus);
   pMat.uniforms.scale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
   renderer.render(scene,camera);
   drawMirrors(dt);
@@ -2981,7 +3072,7 @@ window.APEX_MULTIPLAYER = Object.freeze({
  startOnlineRace,receiveSnapshot:receiveOnlineSnapshot,resetRemoteSnapshots,receiveFinish:receiveOnlineFinish,setOnlineFinishDeadline,markRemoteDnf,syncRoomFinishState,setRemotePaused:setOnlineRemotePaused,setConnectionWarning:setOnlineConnectionWarning,endOnlineRace,
  setOnlineLeader:value=>{onlineLeader=!!value},
  isOnlineEndScreen:()=>onlineRaceMode&&S==='end',
- getLocalProgress:()=>onlineRaceMode?{raceEpoch:onlineRaceEpoch,x:pl.x,z:pl.z,a:pl.a,idx:pl.idx,laps:pl.laps,maxLaps:pl.maxLaps,gate:pl.gate,lapStart:pl.lapStart,best:pl.best,done:pl.done,finishT:pl.finishT}:null,
+ getLocalProgress:()=>onlineRaceMode?{raceEpoch:onlineRaceEpoch,x:pl.x,z:pl.z,a:pl.a,idx:pl.idx,laps:pl.laps,maxLaps:pl.maxLaps,gate:pl.gate,lineSide:pl.lineSide,lapStart:pl.lapStart,best:pl.best,done:pl.done,finishT:pl.finishT}:null,
  backToLobby:()=>window.APEX_MULTIPLAYER_NET?.backToLobbyFromEnd?.()
 });
 $('spectateNextBtn').addEventListener('click',cycleSpectateTarget);
@@ -3006,7 +3097,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=14');
+ await import('./lobby-ui.js?v=16');
 }
 </script>
 </body>

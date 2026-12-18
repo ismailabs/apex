@@ -337,6 +337,14 @@ const APEX_MAPS = (() => {
   }
 
   // Tiered grandstands with instanced crowd. spots: [[trackIdx, side], ...]
+  // A fixed offset from the centreline can put a whole row of spectators
+  // inside a wide runoff. Clear the largest rail under the full stand.
+  function standRail(track,i,side,len){
+    const rail=side<0?track.left:track.right,n=Math.ceil(len/track.SEG/2)+1;
+    let distance=track.WALL;
+    for(let k=-n;k<=n;k++)distance=Math.max(distance,rail[(i+k+track.N)%track.N]);
+    return distance;
+  }
   function addStands(ctx, added, spots, o = {}) {
     const { THREE, scene, track, instanced, lam, rand } = ctx;
     const { N, T, NR, WALL, Y, at, clearOf } = track;
@@ -349,7 +357,7 @@ const APEX_MAPS = (() => {
       m.position.set(x, y, z); g.add(m); ctx.disposeList.push(geo); return m;
     };
     for (const [idx, side] of spots) {
-      const i = ((idx % N) + N) % N, c = at(i, side * (WALL + 8.5)), a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
+      const i = ((idx % N) + N) % N, c = at(i, side * (standRail(track,i,side,len) + 8.5)), a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
       let ok = true;
       for (let u = -len; u <= len; u += 5) for (let v = -4.5; v <= 4.5; v += 4.5) if (clearOf(c[0] + fx * u * 0.5 + nx * v, c[1] + fz * u * 0.5 + nz * v) < WALL + 2.5) ok = false;
       if (!ok || placed.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < step)) continue;
@@ -850,7 +858,7 @@ const APEX_MAPS = (() => {
     for (const [idx, side, withRoof] of spots) {
       const i = ((idx % N) + N) % N;
       if (i < 14 || i > N - 36) { report.push([idx, 'near start']); continue; }
-      const a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side, B = at(i, side * (WALL + 3.2));
+      const a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side, B = at(i, side * (standRail(track,i,side,len) + 3.2));
       const W = (u, v) => [B[0] + fx * u + nx * v, B[1] + fz * u + nz * v];
       let ok = true;
       for (let u = -len / 2; u <= len / 2; u += 4) for (const v of [0, depth / 2, depth]) {
@@ -2236,7 +2244,8 @@ function mcPrism(THREE, w, h, d) {
           if(row===0&&rand()<.36)continue;
           const u=4+row*10+rand()*(6+row*6);
           const [x,z]=at(i,off+side*u);
-          if(nearest(x,z).d<rail[i]+3)continue;
+          const q=nearest(x,z);
+          if(q.d<Math.max(left[q.i],right[q.i])+6.4)continue;
           const base=y+rise*Math.min(24,u)-1.3,ht=9+rand()*8+row*2;
           const color=[0x1d3925,0x2c4528,0x25472b,0x385029,0x435b2f,0x233f2a][Math.floor(rand()*6)];
           crowns.push({x,z,y:base+ht*.59,r:rand()*6.28,sx:3+rand()*3,sy:ht,sz:3+rand()*3,c:color});
@@ -2295,9 +2304,9 @@ function mcPrism(THREE, w, h, d) {
       boxes.push({x,z,y:Y[i]+h,r:-T[i],sx,sy,sz,c});
     }
     function stand(d,side,rows){
-      const i=track.station(d),r=-T[i];
+      const i=track.station(d),r=-T[i],extra=standRail(track,i,side,25)-track.WALL;
       for(let j=0;j<rows;j++){
-        const off=side*(16+j*1.5);
+        const off=side*(16+extra+j*1.5);
         block(i,off,j*.54,24,2+j*1.1,1.55,j%2?0xc9c9bf:0x77848f);
         const [cx,cz]=at(i,off);
         for(let k=-11;k<12;k++){
@@ -2306,8 +2315,8 @@ function mcPrism(THREE, w, h, d) {
             sx:.5,sy:.85,sz:.46,c:[0xd9e4ec,0xe42e2a,0x214269,0x262934,0xf4bb33][Math.floor(rand()*5)]});
         }
       }
-      block(i,side*21,rows*1.1+3,25,.45,14,0xe3e5df);
-      for(const u of [-2,2])block((i+u+N)%N,side*26,5,.45,12,.45,0x3d4349);
+      block(i,side*(21+extra),rows*1.1+3,25,.45,14,0xe3e5df);
+      for(const u of [-2,2])block((i+u+N)%N,side*(26+extra),5,.45,12,.45,0x3d4349);
     }
     for(let k=-4;k<9;k++){
       const i=track.station(k*24);

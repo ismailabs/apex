@@ -1049,19 +1049,29 @@ async function runTests() {
     })()`);
     assert(collisionCheck && collisionCheck.hit === true, 'online collision check triggers against live remote car');
 
+    assert(await host.evalFn(`(() => {
+      const r=onlineRemoteCars[0], saved={x:r.x,z:r.z,lastPacket:r.lastPacket};
+      const x=pl.x,z=pl.z;
+      Object.assign(r,{x:x+1,z,lastPacket:performance.now()-4000});
+      collideOnlineCars();
+      Object.assign(r,saved);
+      return pl.x===x && pl.z===z;
+    })()`),'stale peer cannot push player before render');
     // Test temporary Realtime CHANNEL_ERROR recovery mid-race
     await host.evalFn(`window.__APEX_TEST_SUPA__.simulateChannelError(${JSON.stringify(roomCode)})`);
     await sleep(200);
 
     // Test temporary PeerJS link disconnect & automatic recovery mid-race
     await guest.evalFn(`window.APEX_MULTIPLAYER_NET.links.get('00000000-0000-4000-8000-000000000001')?.fast?.close()`);
-    await waitFor(() => host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1`), 15000, 'PeerJS auto-reconnected mid-race');
+    await waitFor(() => guest.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && onlineRemoteCars[0].hasSnapshot && !onlineRemoteCars[0].linkLost`), 15000, 'fresh guest snapshot after reconnect');
+    await waitFor(() => host.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1 && onlineRemoteCars[0].hasSnapshot`), 15000, 'PeerJS auto-reconnected mid-race');
     await verifyModels('w11','w16');
     console.log('  -> Mid-race PeerJS disconnect recovered automatically.');
 
     // Finish Race #1: place Host and Guest just before finish line on lap LAPS and drive across
     await host.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
     await waitFor(() => host.evalFn(`Boolean(pl.done && !document.getElementById('spectateBar').hidden)`), 8000, 'host finished & spectating');
+    await waitFor(() => host.evalFn(`camStates[0].target===onlineRemoteCars[0] && Math.hypot(camera.position.x-onlineRemoteCars[0].visX,camera.position.z-onlineRemoteCars[0].visZ)<12`),5000,'camera follows active guest');
     await waitFor(() => guest.evalFn(`onlineNames.some(n => n.finish != null)`), 8000, 'guest observed host finish');
 
     await guest.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
