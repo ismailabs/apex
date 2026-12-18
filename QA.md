@@ -1,3 +1,121 @@
+## Vehicle review · 12 cars
+
+### Scope and reference material
+
+The model code, procedural paint environment, woven material, instrument graphics, tyre sidewalls and decals are authored in this project. No photo, game asset, externally sourced mesh, font file or trailer frame is bundled with this update. Brand names and marks identify the depicted cars and remain the property of their respective owners. No third-party asset licence or endorsement is implied. The comparison renders are local QA captures, outside the repository.
+
+The photos supplied for this review guide the exterior modelling. Images 1–6 show the F1-75, 7–14 the Aperta, 15–19 the Mistral, 20–24 the Jesko, 25–29 the Speedtail, 30–34 the SVJ, 35–38 the GT3 RS, 39–44 the RB20 and 45–49 the W16. The supplied Astra frame informed the contrast and rear lighting review. Additional visual references were the [2020 Mercedes race livery](https://www.mercedesamgf1.com/news/silver-arrows-return-to-racing-with-renewed-purpose), [Aston Martin Valkyrie](https://www.astonmartin.com/en/models/valkyrie) and [Le Mans 2024 photo review](https://www.24h-lemans.com/en/news/2024-review-the-finest-photographs-from-the-24-hours-of-le-mans-59238).
+
+| Stable ID | Current car | What to inspect |
+|---|---|---|
+| mp44 | Ferrari F1-75 #16 | Red body, scalloped sidepods, slotted cooling panels and black wings |
+| laferrari | LaFerrari Aperta | Open cockpit, twin rear buttresses, round tail lamps |
+| chiron | Bugatti W16 Mistral | Blue roadster, four lamp blades, horseshoe grille and crossed tail lights |
+| jesko | Koenigsegg Jesko Absolut | Pearl long tail, twin fins, rear aero covers and central exhaust |
+| gt3rs | Porsche 911 GT3 RS | White haunches, four-point lamps, hood vents, swan-neck wing |
+| svj | Lamborghini Aventador SVJ | Yellow wedge, Y-shaped lights, raised exhausts, engine louvers |
+| valkyrie | Aston Martin Valkyrie | Narrow glasshouse, roof air intake and deep undercuts |
+| m720s | McLaren Speedtail | Orange taper, centre seat with two offset passengers and front wheel covers |
+| w11 | Mercedes-AMG W11 #44 | Black Arrow, burgundy airbox, bargeboards, high-profile tyres and exposed rims |
+| rb20 | Red Bull RB20 #1 | Navy, yellow nose, red graphic, shaped inlet lip and exhaust |
+| w16 | Mercedes-AMG W16 #12 | Silver nose, turquoise shoulder and AMG rear strip, larger covered rims |
+| 499p | Ferrari 499P #50 | Revised roof duct, fender vents, diffuser channels, fin and illuminated bridge |
+
+The ID mapping preserves saved selections and network packets. The older collision sizes, engine telemetry and gearing stay in place, including for the longer F1-75 and Speedtail. The displayed make and engine descriptions changed. Visual wheel positions and tyre radii follow the bodies. The physical simulation still advances at 120 Hz. An older client can display a different body for the same selection.
+
+### Checks and limits
+
+- [x] Reviewed before and after captures at fixed studio angles for each ID. Serve the root on port 8000, point `REVIEW` to an external directory and run `node tools/car-review.js after --race` to capture all 12 cars. To recreate the original views, point `APEX_SOURCE` to the baf352f working copy and use `before --race`. The gallery includes front, side, rear, overhead, both three-quarter views, chase and cockpit. Driving views are real game screenshots. Separate night views show both Mercedes at Marina Bay.
+- [x] The visual pass corrected overbright garage lights, bumper surfaces, curved wing lettering, the GT3 RS wing height, fenders and projector positions, the SVJ nose and light housings, middle-distance wheels, the Speedtail seat position and the LaFerrari name. The cockpit now uses the physical halo. Looking back moves the camera beyond the tail to clear the headrest.
+- [x] Playwright CLI over HTTP and `tools/circuit-contact.js` checked 1,438,560 tyre contact points across 12 cars, both quality settings and all eight tracks. Maximum sampled absolute gap was 0.719 mm. No obstruction was found in the three sampled non-instanced scenery paths. These discrete samples do not test every possible steering and kerb combination.
+- [x] `tools/browser-qa.js` covered garage navigation, a solo finish, an AI grid, settings, both pickers, thumbnail selection, dragging and fallback when the inspected driver leaves. Buttons and scrolling checked at 640 × 360, 844 × 390, 1024 × 560, 1366 × 768, 1920 × 1080 and 2560 × 1080. The eight-slot layout is a fixture. Split-screen starts at 1024 × 560.
+- [x] `--views` checks visual dimensions, axle spacing, four wheel heights, selection across all three levels of detail in both directions, textured middle-distance models and all 12 garage names. `--switch` cycles Spa, Silverstone, Sepang and Monaco. Repeated visits gave the same geometry, texture and shader-program counts for each track.
+- [x] `node tools/file-qa.js` passed local-file launch, loader, settings migration, Classic driving, restart and Marina Bay solo. `node tools/browser-qa.js --mobile` passed touch fullscreen, denial recovery, race HUD and windowed restart in mobile emulation.
+- [x] `node tests/audio-playwright.js` measured master, player and opponent audio on both clients and checked race start, peer recovery, resume, rematch and saved-room audio.
+- [x] `playwright-cli run-code --filename=tools/vehicle-controls.js` drove the orange Speedtail over HTTP, checked the wheel pivots, handbrake, reset, camera, rear view, mute and settings, then confirmed independent wheels and brake-light materials for a matching-car split.
+- [x] The v20 service worker precached the updated vehicle and lobby scripts and garage styles. With the browser offline, reloading localhost exposed all 12 cars and the F1-75 accelerated in solo.
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed all 30 tests in the final serial run with `APEX_GPU=1` and Edge. A previous run timed out while waiting for the host's ready button. The standalone multiplayer test also passed twice.
+- [x] Two local Edge clients raced with PeerJS and the test coordinator. While the host was ready in the W11, inspecting the guest's W16 left the host's entry and ready state intact. The test also covered input, collision messages, peer reconnect during the race, both results screens, a rematch with the RB20 and 499P, removal of a driver and returning to local modes.
+- [x] Verified all 219 unique gallery images in a browser. The comparison slider and keyboard navigation work at desktop width, and the gallery also fits the mobile viewport.
+- [ ] Physical phone, physical gyro, Firefox, Safari and authenticated cross-network play were not tested. The multiplayer fixture uses real PeerJS/WebRTC with a simulated local Supabase coordinator.
+- [ ] The player makes the final visual decision. These are original procedural meshes with approximated lettering and material response. The intended benchmark is cinematic, and the game retains its existing track lighting and renderer.
+
+### Performance changes
+
+- Merged meshes by material, retained indices and shared vertex buffers with duplicate entries. The cockpit display updates when speed, gear or rev lights change. Remote models own their moving transforms and lamp materials.
+- Reused one WebGL context for the garage, online showroom and races. A driver thumbnail is rendered once per car, then copied from a local cache. A roster refresh does not allocate a scene per driver.
+- Reduced the tessellation of middle-distance surfaces, kept the livery and lighting, and used simpler models in small mirrors on Low and Medium. The primary cameras restore their original detail after a mirror render. The initial split-screen mean was 36.4 FPS before those optimisations.
+- Giving all eight circuits equal weight, the back-to-back comparison averaged 53.5 to 57.9 FPS solo and 38.7 to 46.8 FPS split. The most consistent regression was split-screen at Suzuka, which fell from 51.6 to 41.6 FPS in this comparison. Its 95th percentile rose from 33.3 to 49.5 ms. Silverstone split also fell from 50.1 to 47 FPS. The large run-to-run variation below limits any claim of improved performance.
+
+### Full-frame comparison
+
+`node tools/circuit-frames.js` ran with Edge on Intel UHD Graphics 0x8A56 through ANGLE D3D11. Medium, 1280 × 720, cockpit, solo with one car and split with 16 cars. Mirrors and shadows were active in all 16 samples. The script discards 1.5 seconds of warm-up and measures at least 48 rendered frames per run. The original checkout was baf352f. For this repeat, both runs used the same APEX_SOURCE substitution in the benchmark harness. First it pointed to the original six files, then to this working tree. Each pair shows the original followed by this revision. The final column gives current GPU resource counts. Draw and triangle counts are sampled frames, so mirror cadence, visibility and track position affect them. These are short local samples on one 4 GB machine.
+
+| Circuit | Mode | p50 ms | p95 ms | Average FPS | Draws | Triangles | Geometries / textures |
+|---|---|---:|---:|---:|---:|---:|---:|
+| classic | Solo | 16.9 / 16.7 | 66.6 / 50 | 31.3 / 46.7 | 190 / 170 | 82004 / 118200 | 220 / 19 |
+| classic | Split | 33.3 / 32.9 | 66.7 / 34 | 29 / 37.1 | 883 / 626 | 437953 / 455726 | 313 / 33 |
+| sepang | Solo | 16.7 / 16.6 | 32.9 / 16.8 | 53.1 / 59.7 | 116 / 111 | 91380 / 129622 | 247 / 48 |
+| sepang | Split | 33.5 / 17.4 | 66.6 / 33.7 | 23.5 / 39.1 | 739 / 543 | 440901 / 492758 | 252 / 48 |
+| monaco | Solo | 16.7 / 16.7 | 33.1 / 16.8 | 56 / 58.7 | 145 / 135 | 119995 / 157143 | 289 / 62 |
+| monaco | Split | 33.3 / 16.7 | 50 / 33.4 | 29.9 / 48.2 | 603 / 611 | 331316 / 468191 | 349 / 69 |
+| spa | Solo | 16.7 / 16.7 | 16.8 / 16.8 | 57.6 / 59.5 | 264 / 91 | 194004 / 115800 | 286 / 45 |
+| spa | Split | 33.1 / 16.7 | 33.6 / 34 | 36.2 / 46.1 | 715 / 376 | 443151 / 390204 | 312 / 45 |
+| silverstone | Solo | 16.7 / 16.7 | 16.9 / 16.8 | 59.8 / 60.1 | 123 / 222 | 120808 / 233646 | 265 / 47 |
+| silverstone | Split | 16.7 / 16.7 | 33.4 / 33.7 | 50.1 / 47 | 514 / 359 | 349803 / 362798 | 290 / 47 |
+| nurburgring24h | Solo | 16.7 / 16.7 | 16.8 / 16.8 | 60.1 / 58.2 | 91 / 84 | 77284 / 112964 | 211 / 34 |
+| nurburgring24h | Split | 16.7 / 16.7 | 33.3 / 32.8 | 52.1 / 57 | 445 / 388 | 351142 / 402220 | 243 / 34 |
+| suzuka | Solo | 16.6 / 16.6 | 16.9 / 16.8 | 54.9 / 60.1 | 169 / 162 | 114344 / 157526 | 227 / 33 |
+| suzuka | Split | 16.7 / 16.9 | 33.3 / 49.5 | 51.6 / 41.6 | 307 / 293 | 187595 / 277476 | 231 / 34 |
+| singapore | Solo | 16.7 / 16.6 | 33 / 16.8 | 55.2 / 60.1 | 104 / 98 | 59328 / 104732 | 221 / 38 |
+| singapore | Split | 16.9 / 16.7 | 50 / 17.1 | 37.5 / 58.2 | 472 / 355 | 288192 / 321878 | 270 / 38 |
+
+13 of 16 medians met 16.7 ms. 16 of 16 met the slower 33.3 ms budget. The 95th percentile exceeded 33.3 ms in 7 runs (classic solo, classic split, sepang split, monaco split, spa split, silverstone split, suzuka split). The fixed-step simulation and network tick rate have not changed. The timings measure complete rendered frames, not physics throughput. Short runs can vary with graphics compilation, OS load and memory pressure.
+
+### Vehicle draw budgets
+
+Studio renders include background and contact shadow. A distance of zero selects the detailed car. Medium quality selects the middle representation at 37 m and the distant one at 310 m. Each test returns to the detailed mesh to check reversibility. The review gallery enlarges the two lower levels for inspection.
+
+| ID | Close draws / triangles | Middle draws / triangles | Far draws / triangles |
+|---|---:|---:|---:|
+| mp44 | 30 / 15578 | 6 / 4966 | 3 / 344 |
+| laferrari | 29 / 35518 | 5 / 4884 | 3 / 492 |
+| chiron | 29 / 35090 | 5 / 6212 | 3 / 516 |
+| jesko | 27 / 31706 | 5 / 4772 | 3 / 528 |
+| gt3rs | 29 / 38038 | 6 / 5568 | 3 / 576 |
+| svj | 29 / 36578 | 6 / 6276 | 3 / 528 |
+| valkyrie | 28 / 31926 | 5 / 4632 | 3 / 528 |
+| m720s | 27 / 33078 | 5 / 4944 | 3 / 516 |
+| w11 | 35 / 17050 | 6 / 4658 | 3 / 368 |
+| rb20 | 31 / 15674 | 6 / 5034 | 3 / 368 |
+| w16 | 31 / 15762 | 6 / 5122 | 3 / 368 |
+| 499p | 33 / 19272 | 6 / 4318 | 3 / 300 |
+
+### Run-to-run variation
+
+A prior paired measurement averaged 54.7 FPS solo and 40.8 FPS split before the update, then 54.8 and 39.8 after the first optimisation pass. Split fell from 54.6 to 43.1 at Suzuka and from 58.5 to 46.6 at Marina Bay in that pass.
+
+After the final GT3 RS, SVJ and mirror adjustments, an additional run averaged 47.9 FPS solo and 30.2 split. Around 310 MiB of physical memory was free shortly afterward. That observation alone does not establish the cause of the slowdown. The last three columns below refer to this slower run. The comparison above repeats both builds back to back on the same machine.
+
+| Circuit | Mode | Original FPS | First optimised FPS | Slower run FPS | p50 ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|
+| classic | Solo | 37.9 | 41.2 | 53 | 16.7 | 33.3 |
+| classic | Split | 24.5 | 30.9 | 31.9 | 33.2 | 50.3 |
+| sepang | Solo | 52.4 | 51.6 | 57.5 | 16.6 | 16.8 |
+| sepang | Split | 35.4 | 36.5 | 27.4 | 33.4 | 65.3 |
+| monaco | Solo | 49.3 | 58.5 | 51.2 | 16.7 | 34.1 |
+| monaco | Split | 34.9 | 35.8 | 29.7 | 33.2 | 66.4 |
+| spa | Solo | 58.8 | 58 | 41.8 | 16.7 | 99.8 |
+| spa | Split | 36.2 | 40.4 | 21.3 | 33.8 | 85.5 |
+| silverstone | Solo | 60.1 | 59.4 | 39.5 | 16.7 | 66.8 |
+| silverstone | Split | 38.8 | 41.3 | 18.9 | 33.3 | 133.1 |
+| nurburgring24h | Solo | 58.6 | 57.7 | 47.3 | 16.7 | 33.3 |
+| nurburgring24h | Split | 43.4 | 43.6 | 34.6 | 17 | 66.5 |
+| suzuka | Solo | 60.1 | 53.6 | 51.3 | 16.7 | 33.3 |
+| suzuka | Split | 54.6 | 43.1 | 38.8 | 16.8 | 49.8 |
+| singapore | Solo | 60.1 | 58.1 | 41.5 | 16.7 | 33.9 |
+| singapore | Split | 58.5 | 46.6 | 38.8 | 16.8 | 66.5 |
+
 ## Marina Bay and eight-circuit regression · 18 December 2026
 
 The 2024 layout has 19 named turns and 1,235 segments. Summing every horizontal segment including the closing one gives **4,940.000 m**. The 3D sum is **4,940.178 m**. See [sources and calibration](CIRCUIT-LICENSE.md) for the estimated sections. Existing circuit lengths are unchanged. The Suzuka deck test measured 6.209 m separation.

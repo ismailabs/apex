@@ -370,7 +370,8 @@ body.split #tools button{padding:5px 9px}
 #settingsPanel .gbox>section>button.restore{background:transparent;border-color:transparent;color:#c1cbd8;margin-top:6px;width:auto}
 #settingsPanel .gbox>section>button.restore:hover{background:#ffffff0b}
 #gridSetup #chooseMap small{text-transform:none}
-#start #machine #model{padding-bottom:.08em}
+#start #machine #model{padding-bottom:.08em;overflow:hidden}
+#model span{display:inline-block;white-space:nowrap;transform-origin:left center}
 #start.splitMenu #machine{width:25%}
 @media(max-height:460px){
  #settingsPanel .gbox>section>button.restore{margin-top:0}
@@ -427,4 +428,3 @@ body.split #tools button{padding:5px 9px}
  .roomShowcase #roomPlayers{grid-template-columns:1fr}
  #roomPlayers .driverInfo small{display:inline;margin-left:6px}
 }
-

@@ -145,6 +145,8 @@ fs.mkdirSync(folder,{recursive:true});
     }
     for(let i=0;i<12;i++){
       await p.evaluate(i=>pick(i),i);
+      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Absolut','911 GT3 RS','Aventador SVJ','Valkyrie','Speedtail','W11','RB20','W16','499P #50'];
+      assert.equal(await p.textContent('#model'),expected[i]);
       await snap('studio-'+i);
       for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
         await p.evaluate(t=>{

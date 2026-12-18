@@ -298,7 +298,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=19" rel="stylesheet">
+<link href="garage.css?v=21" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -383,7 +383,7 @@ const Loading=(()=>{
  <section id="machine">
   <div id="garageMeter" aria-hidden="true"></div>
   <span id="brand"></span>
-  <h1 id="model"></h1>
+  <h1 id="model"><span></span></h1>
   <div class="arrows"><button id="prevCar" aria-label="Previous car"></button><button id="carLabel">Garage</button><button id="nextCar" aria-label="Next car"></button></div>
  </section>
  <div class="drawer" id="picker" role="dialog" aria-labelledby="pickTitle" hidden>
@@ -878,7 +878,7 @@ function loadMap(i){
 }
 
 </script>
-<script src="vehicles.js?v=19"></script>
+<script src="vehicles.js?v=21"></script>
 <script>
 let selected=1;
 
@@ -995,7 +995,7 @@ function tuneAI(d){const D=DIFFS[selectedDiff];
 const AI_CFG=Array.from({length:TOTAL_CARS},(_,s)=>s===PLAYER_SLOT?null:AI_SPEC[s<PLAYER_SLOT?s:s-1]);
 // CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s, w11, rb20, w16, 499p
 const ALT_LIV=CARS.map(({id,liv})=>({...liv,
- a:({laferrari:'#dfdfea',gt3rs:'#ffd341',chiron:'#91e4ff',jesko:'#f67827',svj:'#f8f8fb',valkyrie:'#ffe776',
+ a:({laferrari:'#dfdfea',gt3rs:'#ffd341',chiron:'#91e4ff',jesko:'#a0db28',svj:'#f8f8fb',valkyrie:'#ffe776',
      w11:'#00b9b2',w16:'#00e4d5',rb20:'#ffcc22',mp44:'#ffc321',m720s:'#ecf0f5','499p':'#ffcf15'})[id]}));
 const POOL_A=CARS.map(c=>c.build());
 const POOL_B=POOL_A.map((car,i)=>secondLivery(car,CARS[i].liv,ALT_LIV[i]));
@@ -1624,7 +1624,7 @@ function syncModel(c,dt=0){
  if(m.detail){
   const distance=c.isP?0:Math.min(Math.hypot(c.x-pl.x,c.z-pl.z),pl2?Math.hypot(c.x-pl2.x,c.z-pl2.z):Infinity);
   // In a half-height viewport the same car occupies fewer pixels.
-  vehicleLOD(m,activeMap.profile&&splitRace?distance*1.8:distance)
+  vehicleLOD(m,splitRace?distance*1.8:distance)
  }
  m.rain.color.set(c.brk||c.hb?0xff2020:0x4a0000)}
 
@@ -1966,7 +1966,8 @@ function updateCameraFor(dt,cam,c,cs){
   const eye=cockpitEye(m,_eye),hs=cs.head;
   hs.x+=(clamp(-(c.pitch||0)*3,-.04,.04)-hs.x)*damp(6,dt);
   hs.z+=(clamp((c.st||0)*sp*.06,-.05,.05)-hs.z)*damp(5,dt);
-  const ex=eye.x+hs.x,ey=eye.y,ez=eye.z+hs.z;
+  // A rear-facing camera clears the headrest, engine cover and rear wing.
+  const ex=cs.look?-2.81:eye.x+hs.x,ey=cs.look?1.073:eye.y,ez=cs.look?0:eye.z+hs.z;
   cam.position.copy(m.body.localToWorld(tmp.set(ex,ey,ez)));
   cam.lookAt(m.body.localToWorld(tmp.set(ex+Math.cos(lookA)*20,ey-1.1,ez+Math.sin(lookA)*20)));
   fov=COCKPIT_FOV+sp*sp*12}
@@ -2871,16 +2872,40 @@ function resize(){
  mapT.w=0}
 // Reuse this frame's world transforms in additional views. Only the
 // sky, lighting and the active driver's interior move between cameras.
+// Mirrors use a shorter detail range because each car covers far fewer pixels.
+// The scene and the driver rigs are shared with the primary views. Restore the
+// original levels before another camera or the following frame uses them.
+const mirrorModels=[],mirrorPrevious=[];
+function mirrorDetail(m,cam){
+ if(!m||!m.group.visible||m.distant.visible)return;
+ const distance=m.group.position.distanceToSquared(cam.position);
+ if(distance<25||(m.midCar.visible&&distance<625))return;
+ mirrorModels.push(m);mirrorPrevious.push(m.midCar.visible);
+ setVehicleDetail(m,false,distance>=625);
+}
 function renderExtraView(cam,driver){
- if(!activeMap.profile){renderer.render(scene,cam);return}
- sky.updateMatrixWorld();
- if(driver){
-  sun.updateMatrixWorld();sun.target.updateMatrixWorld();
-  driver.m.cockpit?.root.updateMatrixWorld()
+ const reduced=cam===MIR.cam&&Graphics.level()<=1;
+ if(reduced){
+  // A centre mirror hides its own car before this pass. In split-screen
+  // the other player still needs the same distance check as the grid.
+  for(const car of cars)mirrorDetail(car.m,cam);
+  for(const remote of onlineRemoteCars)mirrorDetail(remote.model,cam);
  }
  const auto=scene.autoUpdate;
- scene.autoUpdate=false;
- try{renderer.render(scene,cam)}finally{scene.autoUpdate=auto}
+ try{
+  if(activeMap.profile){
+   sky.updateMatrixWorld();
+   if(driver){
+    sun.updateMatrixWorld();sun.target.updateMatrixWorld();
+    driver.m.cockpit?.root.updateMatrixWorld();
+   }
+   scene.autoUpdate=false;
+  }
+  renderer.render(scene,cam);
+ }finally{
+  scene.autoUpdate=auto;
+  while(mirrorModels.length)setVehicleDetail(mirrorModels.pop(),!mirrorPrevious.pop(),false);
+ }
 }
 function render(dt){
  Graphics.apply();resize();
@@ -2898,7 +2923,7 @@ function render(dt){
   if(Math.abs(camera2.aspect-aBot)>.001){camera2.aspect=aBot;camera2.updateProjectionMatrix()}
   renderer.autoClear=false;renderer.setScissorTest(true);
   renderer.setViewport(0,hBot,W,hTop);renderer.setScissor(0,hBot,W,hTop);renderer.clear();
-  const simplifyOther=Graphics.level()===0||(activeMap.profile&&Graphics.level()===1);
+  const simplifyOther=Graphics.level()<=1;
   if(simplifyOther)vehicleLOD(pl2.m,22);
   const cs=camStates[0];
   if(cs.target!==focus){restoreInterior(cs.target);cs.target=focus;cs.snap=true}
@@ -3098,7 +3123,7 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=19"></script>
+<script src="garage.js?v=21"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,

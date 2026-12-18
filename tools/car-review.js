@@ -48,11 +48,26 @@ fs.mkdirSync(dir,{recursive:true});
         if(j>1)ctx.drawImage(renderer.domElement,((j-2)%2)*560,Math.floor((j-2)/2)*315,560,315);
       }
       out.sheet=sheet.toDataURL('image/jpeg',.94);
+      const levels={};
+      {
+        cam.position.set(.89,.28,-1).normalize().multiplyScalar(10.22);cam.position.y+=.55;
+        cam.lookAt(0,.55,0);
+        const m=POOL_A[i],proxy={midCar:null,distant:null,detail:[]};
+        for(const key of ['midCar','distant'])proxy[key]=car.children[m.group.children.indexOf(m[key])];
+        proxy.detail=m.detail.map(o=>car.children[m.group.children.indexOf(o)]);
+        for(const [name,distance] of [['hero',0],['mid',37],['far',310],['restore',0]]){
+          vehicleLOD(proxy,distance);
+          renderer.info.reset();renderer.render(room,cam);
+          const {calls,triangles}=renderer.info.render;
+          levels[name]=[calls,triangles];
+          if(name==='mid'||name==='far')out[name]=renderer.domElement.toDataURL('image/jpeg',.93);
+        }
+      }
       const {calls,triangles}=renderer.info.render;
-      return {out,stats:{calls,triangles}};
+      return {out,stats:{calls,triangles,levels}};
     },i);
     for(const [name,data] of Object.entries(result.out))fs.writeFileSync(path.join(dir,id+'-'+name+'.jpg'),Buffer.from(data.split(',')[1],'base64'));
-    console.log(id,result.stats);
+    console.log(id,JSON.stringify(result.stats));
     if(process.argv.includes('--race')){
       await page.evaluate(()=>{pickMap(0);$('opponents').value='solo';init();cd=900;setCam(0)});
       for(const view of ['chase','driver']){
@@ -61,10 +76,17 @@ fs.mkdirSync(dir,{recursive:true});
         await page.screenshot({path:path.join(dir,id+'-'+view+'.jpg'),quality:92});
       }
       await page.evaluate(()=>quitToHome());
+      if(id==='w11'||id==='w16'){
+        await page.evaluate(()=>{
+          pickMap(APEX_MAPS.LIST.findIndex(m=>m.id==='singapore'));
+          $('opponents').value='solo';init();cd=900;setCam(0);
+        });
+        await page.waitForTimeout(750);
+        await page.screenshot({path:path.join(dir,id+'-night.jpg'),quality:94});
+        await page.evaluate(()=>quitToHome());
+      }
     }
   }
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
-
-

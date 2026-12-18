@@ -1,0 +1,57 @@
+// Run with playwright-cli run-code --filename=tools/vehicle-controls.js over HTTP.
+async page=>{
+  const fault=[];
+  page.on('pageerror',e=>fault.push(e.message));
+  const expect=(ok,note)=>{if(!ok)throw Error(note)};
+  await page.waitForFunction(()=>typeof S!=='undefined'&&S==='menu'&&!Loading.active);
+  const click=selector=>page.locator(selector).click();
+  const start=await page.evaluate(()=>selected);
+  await click('#nextCar');
+  expect(await page.evaluate(start=>selected===(start+1)%CARS.length,start),'garage next');
+  await click('#prevCar');
+  expect(await page.evaluate(start=>selected===start,start),'garage previous');
+  await click('#carLabel');await click('#b7');
+  await page.selectOption('#opponents','solo');
+  await click('#goBtn');
+  await page.waitForFunction(()=>S==='race');
+  await page.keyboard.down('w');
+  await page.waitForFunction(()=>pl.spd>6);
+  const top=await page.evaluate(()=>({speed:pl.spd,id:pl.m.carId,solo:cars.length}));
+  expect(top.id==='m720s'&&top.solo===1,'Speedtail solo');
+  await page.keyboard.down('d');
+  await page.waitForFunction(()=>Math.abs(pl.m.pivots[0].rotation.y)>.005);
+  await page.keyboard.up('d');
+  await page.keyboard.up('w');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(()=>pl.hb);
+  await page.keyboard.up('Space');
+  await page.keyboard.press('r');
+  await page.waitForFunction(()=>pl.spd<1);
+  await page.keyboard.press('c');
+  await page.waitForFunction(()=>camStates[0].mode===CAM_COCKPIT&&pl.m.cockpit?.root.visible);
+  const center=await page.evaluate(()=>pl.m.helmet.position.z);
+  expect(center===0,'central seat');
+  await page.keyboard.down('b');
+  await page.waitForFunction(()=>camStates[0].look===1&&!pl.m.cockpit.root.visible);
+  const rear=await page.evaluate(()=>pl.m.body.worldToLocal(camera.position.clone()).x);
+  expect(rear< -2.57,'rear camera blocked by canopy');
+  await page.keyboard.up('b');
+  await page.waitForFunction(()=>pl.m.cockpit.root.visible);
+  const mutedStart=await page.evaluate(()=>muted);
+  await page.keyboard.press('m');
+  expect(await page.evaluate(()=>muted)!==mutedStart,'sound toggle');
+  await page.keyboard.press('m');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#settingsPanel');
+  await click('#settingsClose');
+  await page.waitForFunction(()=>$('settingsPanel').hidden);
+  await page.evaluate(()=>{setCam(0);quitToHome()});
+  await page.setViewportSize({width:1024,height:560});
+  await page.evaluate(()=>{setMode(true);pick(7);pickP2(7);init();cd=900;setCamFor(1,CAM_COCKPIT)});
+  await page.waitForFunction(()=>splitRace&&pl2?.m.cockpit);
+  expect(await page.evaluate(()=>pl.m!==pl2.m&&pl.m.carId===pl2.m.carId&&pl.m.wheels[0]!==pl2.m.wheels[0]&&
+    pl.m.rain!==pl2.m.rain&&pl.m.midCar.geometry.attributes.position===pl2.m.midCar.geometry.attributes.position),'independent duplicate');
+  await page.evaluate(()=>{quitToHome();setMode(false)});
+  expect(!fault.length,fault.join('\n'));
+  return {top,center,rear,split:'1024x560',controls:'passed'};
+}

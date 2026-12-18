@@ -50,6 +50,13 @@ window.Garage=(()=>{
   zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=()=>{
     drag=null;idleAt=performance.now()+2000;
   };
+  const model=$('model'),title=model.firstElementChild;
+  function fitTitle(){
+    // Preserve the line box so the arrows never move between models.
+    if(model.clientWidth&&title.offsetWidth)title.style.transform='scaleX('+Math.min(1,model.clientWidth/title.offsetWidth)+')';
+  }
+  const titleSize=new ResizeObserver(fitTitle);
+  titleSize.observe(model);titleSize.observe(title);
   function refresh(){
     const car=CARS[selected],spec=Dynamics.profiles[car.id],map=APEX_MAPS.LIST[selectedMap];
     if(current!==cache[selected]||!current){
@@ -61,7 +68,8 @@ window.Garage=(()=>{
     if(me&&inspectId===me)inspect(me);
     ticks.forEach((tick,i)=>tick.classList.toggle('active',i===selected));
     $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
-    $('model').textContent=car.short||car.name.replace(spec.make+' ','');
+    const prefix=spec.make+' ';
+    title.textContent=car.short||(car.name.startsWith(prefix)?car.name.slice(prefix.length):car.name);
     $('garageIndex').textContent='Garage   /   '+String(selected+1).padStart(2,'0')+'   —   '+CARS.length;
     $('carLabel').textContent=splitMode?'Player 1 car':'Choose car';
     $('outline').src='assets/'+map.id+'.svg';
@@ -69,6 +77,7 @@ window.Garage=(()=>{
     $('chooseMap').querySelector('small').textContent=circuitDistances[selectedMap];
     $('diffLabel').innerHTML='<small>AI difficulty</small><strong>'+DIFFS[selectedDiff].name+'</strong>';
     $('start').classList.toggle('splitMenu',splitMode);
+    fitTitle();
   }
   // Render from the same scene and WebGL context as the garage. Only the large
   // preview changes during a drag. Each other angle is copied once per model.

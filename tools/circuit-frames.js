@@ -1,5 +1,6 @@
 // Run with NODE_PATH pointing to playwright-core and APEX_BROWSER set.
 // Use a clean browser and the HTTP server on port 8000.
+// Set APEX_SOURCE to a previous checkout for a matched vehicle comparison.
 'use strict';
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
@@ -7,6 +8,15 @@ const assert=require('node:assert/strict');
   const browser=await chromium.launch({executablePath:process.env.APEX_BROWSER,headless:true});
   try{
     const p=await browser.newPage({viewport:{width:1280,height:720}});
+    if(process.env.APEX_SOURCE){
+      const path=require('node:path');
+      // Only substitute the vehicle update's files. The circuits, renderer,
+      // browser settings and timing loop are identical in both measurements.
+      await p.route(/^http:\/\/127\.0\.0\.1:8000\/(index\.html|vehicles\.js|dynamics\.js|garage\.(css|js)|lobby-ui\.js)?(\?.*)?$/,r=>{
+        const name=new URL(r.request().url()).pathname.slice(1)||'index.html';
+        return r.fulfill({path:path.join(process.env.APEX_SOURCE,name)});
+      });
+    }
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
@@ -37,7 +47,8 @@ const assert=require('node:assert/strict');
         const pct=f=>+ms[Math.ceil(ms.length*f)-1].toFixed(1);
         const out={id:activeMap.id,split:splitRace,n:ms.length,fps:+(1000*ms.length/ms.reduce((a,b)=>a+b)).toFixed(1),
           p50:pct(.5),p95:pct(.95),p99:pct(.99),mirrors:MIR.on,shadows:renderer.shadowMap.enabled,
-          cars:cars.length,speed:pl.spd,draws:Graphics.stats.calls,tris:Graphics.stats.triangles};
+          cars:cars.length,speed:pl.spd,draws:Graphics.stats.calls,tris:Graphics.stats.triangles,
+          geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
         setCamFor(0,CAM_CHASE);if(split)setCamFor(1,CAM_CHASE);
         await wait();await wait();
         if(!Number.isFinite(camera.position.y)||MIR.on)throw Error('camera swap');

@@ -14,7 +14,7 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 ### What you can do
 
-- **Choose your car** — select from eight cars with shared arcade handling, individual styling and distinct engine sounds.
+- **Choose your car** — select from 12 cars with shared arcade handling, individual styling and distinct engine sounds.
 - **Race on eight circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka or the 2024 Marina Bay night race in Singapore.
 - **Race against AI** — take on computer-controlled opponents with multiple difficulty settings.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
@@ -38,6 +38,8 @@ Apex GP supports different input methods so you can play on desktop and mobile.
 Gears change automatically. Use WASD or the arrow keys to drive, Space for the handbrake and hold the brake after stopping to reverse. Split screen needs at least 1024 × 560 CSS pixels.
 
 In the garage, drag the vehicle to rotate it. Pick a car and circuit with the arrow keys or gallery buttons. During a race use Escape for settings, R to recover, C to change camera and M to mute. Online races keep running while settings are open.
+
+In an online room, select a driver’s thumbnail to inspect their car. Drag the model or focus the preview and press the left or right arrow. Home resets its angle. Use the car picker to change your own entry. Inspecting another driver leaves your car and ready status unchanged.
 
 ## Technology
 
@@ -105,7 +107,7 @@ For the browser-based PeerJS loopback check, serve the project locally and open 
 
 Append `?debug=1` to the game URL to display multiplayer diagnostics, including connection state, packet rates, remote snapshots and FPS. Browser-console messages are also available for network troubleshooting.
 
-See [QA.md](QA.md) for validation, hardware results and outstanding work. The active eight-car registry and builders live in vehicles.js. The older hypercars.js is historical.
+See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 12-car registry and builders live in vehicles.js. The older hypercars.js is historical.
 
 ## Multiplayer and compatibility notes
 

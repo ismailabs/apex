@@ -777,6 +777,11 @@ async function startCoordinator(countdownMs) {
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     if (coordinator.handleHttp(req, res, baseUrl)) return;
     const reqPath = new URL(req.url, baseUrl).pathname;
+    if (reqPath === '/__e2e/coordinator.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      res.end(shimScript);
+      return;
+    }
     if (reqPath === '/__e2e/three.min.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(threeJs);
@@ -797,6 +802,7 @@ async function startCoordinator(countdownMs) {
     if (rel === 'index.html' || rel === 'tests/peer-loopback.html') {
       const html = fs.readFileSync(filePath, 'utf8')
         .replace('<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap" rel="stylesheet">', '')
+        .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"]+/, '/__e2e/coordinator.js')
         .replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', '/__e2e/three.min.js')
         .replace('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', '/__e2e/peerjs.min.js');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -846,10 +852,9 @@ async function runTests() {
     const host = await createIsolatedPage(hostBrowser.cdp, shimScript, 'host');
     const guest = await createIsolatedPage(guestBrowser.cdp, shimScript, 'guest');
     console.log('  -> Navigating Host & Guest...');
-    await Promise.all([
-      host.navigate(`${baseUrl}/?debug=1`),
-      guest.navigate(`${baseUrl}/?debug=1`),
-    ]);
+    // Separate shader compilation during boot on low-memory machines.
+    await host.navigate(`${baseUrl}/?debug=1`);
+    await guest.navigate(`${baseUrl}/?debug=1`);
     console.log('  -> Both pages loaded.');
 
     await waitFor(() => host.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET)'), 45000, 'host boot');
@@ -962,8 +967,16 @@ async function runTests() {
     await inspectGuest();
     assert.equal(await host.evalFn("document.getElementById('readyBtn').textContent"),'Not Ready');
     if(process.env.REVIEW){
-      const shot=await hostBrowser.cdp.send('Page.captureScreenshot',{format:'jpeg',quality:92},host.sessionId);
-      fs.writeFileSync(path.join(process.env.REVIEW,'lobby.jpg'),Buffer.from(shot.data,'base64'));
+      await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false},host.sessionId);
+      try{
+        await host.evalFn("document.getElementById('apexNetDebug').hidden=true");
+        await sleep(400);
+        const shot=await hostBrowser.cdp.send('Page.captureScreenshot',{format:'jpeg',quality:92},host.sessionId);
+        fs.writeFileSync(path.join(process.env.REVIEW,'lobby.jpg'),Buffer.from(shot.data,'base64'));
+      }finally{
+        await host.evalFn("document.getElementById('apexNetDebug').hidden=false");
+        await hostBrowser.cdp.send('Emulation.clearDeviceMetricsOverride',{},host.sessionId);
+      }
     }
     await guest.evalFn(`document.getElementById('readyBtn').click()`);
     // Immediately while Guest's set_ready is still delayed in DB, Host's Start Race MUST stay disabled!
