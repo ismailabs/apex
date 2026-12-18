@@ -298,7 +298,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=17" rel="stylesheet">
+<link href="garage.css?v=19" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -446,7 +446,13 @@ const Loading=(()=>{
   <label class="lapSetting" for="roomLapCount">Race laps <select id="roomLapCount" aria-label="Race laps"></select></label>
   <div class="accountBar"><span id="roomLobbySignedIn"></span><span aria-hidden="true">·</span><button type="button" id="roomLobbySignOut">Sign out</button></div>
   <p id="roomMapLine" hidden>Circuit <b id="roomMapName"></b></p>
-  <ol id="roomPlayers" aria-label="Room players"></ol>
+  <div class="roomShowcase">
+   <figure>
+    <canvas id="lobbyStudio" width="640" height="288" tabindex="0" aria-label="Inspect car. Drag or use arrow keys to rotate."></canvas>
+    <figcaption><strong id="lobbyModel" aria-live="polite"></strong><span>Drag to rotate</span></figcaption>
+   </figure>
+   <ol id="roomPlayers" aria-label="Room players"></ol>
+  </div>
   <div class="lvLabel">Choose your car</div><div id="lobbyCarHost"></div>
   <div id="lobbyMapPicker" hidden><div class="lvLabel">Choose circuit (leader)</div><div id="lobbyMapHost"></div></div>
   <p id="roomMessage" role="status" aria-live="polite"></p>
@@ -595,7 +601,7 @@ const Loading=(()=>{
 <script src="assets/nurburgring24h.js?v=13"></script>
 <script src="assets/suzuka.js?v=13"></script>
 <script src="circuits.js?v=17"></script>
-<script src="dynamics.js?v=11"></script>
+<script src="dynamics.js?v=19"></script>
 <script src="graphics.js?v=10"></script>
 <script src="singapore.js?v=17"></script>
 <script src="maps.js?v=17"></script>
@@ -872,7 +878,7 @@ function loadMap(i){
 }
 
 </script>
-<script src="vehicles.js?v=12"></script>
+<script src="vehicles.js?v=19"></script>
 <script>
 let selected=1;
 
@@ -988,10 +994,9 @@ function tuneAI(d){const D=DIFFS[selectedDiff];
   obsLook:D.obsLook,obsClear:D.obsClear,mistake:D.mistake*d.err}}
 const AI_CFG=Array.from({length:TOTAL_CARS},(_,s)=>s===PLAYER_SLOT?null:AI_SPEC[s<PLAYER_SLOT?s:s-1]);
 // CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s, w11, rb20, w16, 499p
-const ALT_LIV=[
- {m:'#ee2a1b',d:'#15161a',a:'#f1f1ec'},{m:'#f2c200',d:'#101010',a:'#d40000'},{m:'#1c1f26',d:'#0e1013',a:'#2f7bff'},{m:'#8a3df0',d:'#15181d',a:'#ffd23f'},
- {m:'#0f9d8a',d:'#17181c',a:'#f2f2f2'},{m:'#ff4fa3',d:'#15171a',a:'#ffffff'},{m:'#c9ccd2',d:'#14161c',a:'#e10600'},{m:'#3a3f4b',d:'#15161a',a:'#ff8a00'},
- {m:'#226343',d:'#F1E4C5',a:'#E9C974'},{m:'#324785',d:'#121623',a:'#ffcb26'},{m:'#8BAEC6',d:'#151C26',a:'#42F7FF'},CARS.find(car=>car.id==='499p').liv];
+const ALT_LIV=CARS.map(({id,liv})=>({...liv,
+ a:({laferrari:'#dfdfea',gt3rs:'#ffd341',chiron:'#91e4ff',jesko:'#f67827',svj:'#f8f8fb',valkyrie:'#ffe776',
+     w11:'#00b9b2',w16:'#00e4d5',rb20:'#ffcc22',mp44:'#ffc321',m720s:'#ecf0f5','499p':'#ffcf15'})[id]}));
 const POOL_A=CARS.map(c=>c.build());
 const POOL_B=POOL_A.map((car,i)=>secondLivery(car,CARS[i].liv,ALT_LIV[i]));
 const models=[],slotCar=[],slotLiv=[];
@@ -1084,7 +1089,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  $('rk').textContent=ord[onlineLocalSlot];$('lap').textContent=clamp(pl.laps,1,LAPS)+'/'+LAPS;$('lt').textContent=fmt(0);$('bt').textContent=fmt(pl.best);$('sp').textContent='0';$('gear').textContent='N';$('rev').firstChild.style.width='0';
  for(let slot=0;slot<sorted.length;slot++)if(slot!==onlineLocalSlot){
   const entry=sorted[slot],rawIdx=CARS.findIndex(c=>c.id===entry.car_id),idx=rawIdx>=0?rawIdx:0;
-  const model=CARS[idx].build();model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
+  const model=secondLivery(POOL_A[idx]);model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
   const marker=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xff3b30}));marker.position.y=3.1;marker.visible=false;model.group.add(marker);
   const name=entry.display_name||'Racer';onlineNames[slot].idx=gridIdx(slot);
   onlineRemoteCars.push({id:entry.user_id,name,color:CARS[idx].liv.m,spec:Dynamics.profiles[CARS[idx].id],model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
@@ -1612,7 +1617,7 @@ function syncModel(c,dt=0){
   c.roll+=(clamp((c.ay||0)*.003,-.06,.06)-c.roll)*damp(8,dt);c.pitch+=(clamp((c.ax||0)*.002,-.045,.045)-c.pitch)*damp(9,dt);
   for(const w of m.wheels){const rear=w.userData.rear!==undefined?w.userData.rear:w.userData.r>.45;if(!(c.hb&&rear))w.rotation.z-=c.vf/w.userData.r*dt}}
  m.body.rotation.x=-c.roll;m.body.rotation.z=c.pitch;
- // Cancel excess visual travel in reverse rotation order on the 499P fairing.
+ // Keep close-fitting wheel arches clear as the cockpit responds to body roll.
  if(m.shell)m.shell.rotation.set(.86*c.roll,0,-.86*c.pitch);
  for(const p of m.pivots)p.rotation.y=-(c.steerAngle||0);
  if(m.flap)m.flap.rotation.z=m.flap.userData.rest-(c.brk&&c.spd>28?.48:0);
@@ -1820,7 +1825,7 @@ function splitMirrorRects(W,H){
 const COCKPIT_FOV=70;
 const COCKPIT_NEAR=.1,DEFAULT_NEAR=.5;
 const WHEEL_LOCK=2.0;
-const FORCE_HALO_ALL=false;
+
 const CAM_STORE='apexCamera';
 function loadCamPrefs(){try{const p=JSON.parse(localStorage.getItem(CAM_STORE)||'{}');return{mode:CAM_ORDER.includes(p.mode)?p.mode:CAM_CHASE,mirSingle:p.mirSingle!==false,mirP1:p.mirP1!==false,mirP2:p.mirP2!==false}}catch(_){return{mode:CAM_CHASE,mirSingle:true,mirP1:true,mirP2:true}}}
 function saveCamPrefs(){try{localStorage.setItem(CAM_STORE,JSON.stringify({mode:camMode,mirSingle:typeof MIR!=='undefined'?MIR.single:true,mirP1:typeof MIR!=='undefined'?MIR.p1:true,mirP2:typeof MIR!=='undefined'?MIR.p2:true}))}catch(_){}}
@@ -1850,59 +1855,93 @@ function wantsLookBack(pIdx){
  }
  return !!(K.KeyB||T_IN.look||GAMEPAD.state.buttons.look);
 }
-const COCKPIT_PROFILES={
- w11: {style:'halo',eye:[.05,.08,0]},
- rb20: {style:'halo',eye:[.05,.08,0]},
- w16: {style:'halo',eye:[.05,.08,0]},
- mp44:     {style:'halo', eye:[.05,.08,0]},
- '499p':   {style:'cabin',eye:[.07,-.19,.045]},
- laferrari:{style:'cabin',eye:[.06,.08,0]},
- chiron:   {style:'cabin',eye:[.06,.14,0]},
- jesko:    {style:'cabin',eye:[.06,.08,0]},
- gt3rs:    {style:'cabin',eye:[.06,.10,0]},
- svj:      {style:'cabin',eye:[.06,.07,0]},
- valkyrie: {style:'cabin',eye:[.06,.07,0]},
- m720s:    {style:'cabin',eye:[.06,.08,0]}
-};
-const _eye=new V3();
-function cockpitEye(m,out=_eye){
- const p=COCKPIT_PROFILES[m.carId]||{eye:[.05,.07,0]},h=m.helmet.position;
- return out.set(h.x+p.eye[0],h.y+p.eye[1],h.z+p.eye[2]);
+function cockpitEye(m,out=new V3()){
+ const h=m.helmet.position,formula=Dynamics.profiles[m.carId].openWheel;
+ return out.set(h.x+.058,h.y+(formula?.024:m.carId==='499p'?.005:.006),h.z);
 }
+const _eye=new V3();
 function buildCockpitRig(m){
- const prof=COCKPIT_PROFILES[m.carId]||{style:'cabin'};
- const e=cockpitEye(m,new V3());
+ const e=cockpitEye(m),formula=Dynamics.profiles[m.carId].openWheel;
+ const sport=formula||['499p','valkyrie'].includes(m.carId);
  const root=new THREE.Group();root.name='cockpitRig';root.visible=false;
- const matte=new THREE.MeshPhongMaterial({color:0x0e0f12,shininess:25,specular:0x222222});
- const carbon=new THREE.MeshPhongMaterial({color:0x17181c,shininess:60,specular:0x444444});
- const bar=(a,b,r,mat)=>{
-  const A=new V3(...a),B=new V3(...b),d=B.clone().sub(A),len=d.length();
-  const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),mat);
-  o.position.copy(A).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize());root.add(o);return o};
- const tube=(pts,r,mat)=>{const c=new THREE.CatmullRomCurve3(pts.map(p=>new V3(...p)));
-  const o=new THREE.Mesh(new THREE.TubeGeometry(c,18,r,8,false),mat);root.add(o);return o};
- if(prof.style==='halo'||FORCE_HALO_ALL){
-  for(const s of[-1,1])tube([[e.x+.12,e.y-.26,e.z+s*.30],[e.x+.50,e.y+.00,e.z+s*.25],[e.x+.95,e.y+.04,e.z+s*.11],[e.x+1.30,e.y-.12,e.z]],.022,carbon);
-  bar([e.x+1.30,e.y-.12,e.z],[e.x+1.42,e.y-.42,e.z],.026,carbon);
-  bar([e.x+.12,e.y-.26,e.z-.30],[e.x+.12,e.y-.26,e.z+.30],.02,carbon);
- }else{
-  for(const s of[-1,1]){bar([e.x+.68,e.y-.32,s*.72],[e.x+.16,e.y+.32,s*.62],.02,matte)}
-  bar([e.x+.16,e.y+.32,-.62],[e.x+.16,e.y+.32,.62],.018,matte);
+ const matte=new THREE.MeshPhongMaterial({color:0x16171c,shininess:22,specular:0x14141a});
+ const accent=new THREE.MeshBasicMaterial({color:CARS.find(c=>c.id===m.carId).ui});
+ const wheelPivot=new THREE.Group(),wheelSpin=new THREE.Group();
+ wheelPivot.position.set(e.x+(formula?.26:.351),e.y-(formula?.105:.166),e.z);
+ wheelPivot.rotation.z=.21;
+ root.add(wheelPivot);wheelPivot.add(wheelSpin);
+ const part=(x,y,z,w,h,d,mat=matte,parent=wheelSpin)=>{
+   const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+   o.position.set(x,y,z);parent.add(o);return o;
+ };
+ if(!formula){
+   part(e.x+.52,e.y-.416,0,.6,.191,1.374,matte,root);
+   part(e.x+.61,e.y-.297,0,.293,.131,m.carId==='499p'?.822:1.293,matte,root);
+   part(e.x+.45,e.y-.244,0,.012,.006,1.01,accent,root);
  }
- const dash=new THREE.Mesh(new THREE.BoxGeometry(.30,.04,prof.style==='halo'?.55:1.10),matte);
- dash.position.set(e.x+.76,e.y-.34,0);dash.rotation.z=-.12;root.add(dash);
- const bin=new THREE.Mesh(new THREE.BoxGeometry(.06,.065,.24),carbon);bin.position.set(e.x+.70,e.y-.26,e.z);root.add(bin);
- const wheelPivot=new THREE.Group();wheelPivot.position.set(e.x+.55,e.y-.23,e.z);
- wheelPivot.rotation.z=.42;
- const wheelSpin=new THREE.Group();wheelPivot.add(wheelSpin);
- const R=.14;
- const rim=new THREE.Mesh(new THREE.TorusGeometry(R,.018,10,32),matte);rim.rotation.y=Math.PI/2;wheelSpin.add(rim);
- for(const a of[Math.PI/2,Math.PI*1.5]){const sp=new THREE.Mesh(new THREE.BoxGeometry(.015,R*1.7,.03),carbon);sp.rotation.x=a;wheelSpin.add(sp)}
- const hub=new THREE.Mesh(new THREE.BoxGeometry(.03,.09,.14),carbon);wheelSpin.add(hub);
- const mark=new THREE.Mesh(new THREE.BoxGeometry(.02,.03,.018),new THREE.MeshBasicMaterial({color:0xff2a1a}));mark.position.set(0,R,0);wheelSpin.add(mark);
- root.add(wheelPivot);
+ const r=formula?.124:.143;
+ if(sport){
+   for(const s of [-1,1]){
+     const grip=new THREE.Mesh(new THREE.CylinderGeometry(.018,.021,r*1.29,10),matte);
+     grip.position.set(0,0,s*r*.88);wheelSpin.add(grip);
+     grip.rotation.x=s*.13;
+     part(.001,.018,s*r*.65,.031,.121,.057);
+     for(let j=0;j<3;j++){
+       const b=new THREE.Mesh(new THREE.CylinderGeometry(.008,.009,.012,12),j===1?accent:visorMat);
+       b.rotation.z=Math.PI/2;b.position.set(-.019,.054-.029*j,s*r*.718);wheelSpin.add(b);
+     }
+   }
+ }else{
+   const rim=new THREE.Mesh(new THREE.TorusGeometry(r,.017,8,40),matte);
+   rim.rotation.y=Math.PI/2;wheelSpin.add(rim);
+   part(0,r,0,.037,.037,.012,accent);
+   part(0,-.091,0,.024,.085,.039);
+   part(0,0,0,.022,.039,.27);
+ }
+ part(0,.012,0,.037,.132,.17);
+ // Combine stationary parts by material. Only the display and steering pivot move.
+ for(const group of [wheelSpin,root]){
+   for(const mat of [matte,accent,visorMat]){
+     const pieces=group.children.filter(o=>o.isMesh&&o.material===mat);
+     if(pieces.length<2)continue;
+     const positions=[],normals=[];
+     for(const piece of pieces){
+       piece.updateMatrix();
+       const geo=piece.geometry.toNonIndexed().applyMatrix4(piece.matrix);
+       positions.push(...geo.attributes.position.array);
+       normals.push(...geo.attributes.normal.array);
+       group.remove(piece);piece.geometry.dispose();geo.dispose();
+     }
+     const batch=new THREE.BufferGeometry();
+     batch.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+     batch.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+     group.add(new THREE.Mesh(batch,mat));
+   }
+ }
+ // One emissive LCD, refreshed only when the displayed telemetry changes.
+ const display=document.createElement('canvas');display.width=256;display.height=142;
+ const ctx=display.getContext('2d'),map=new THREE.CanvasTexture(display);
+ map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
+ const lcd=new THREE.Mesh(new THREE.PlaneGeometry(.133,.074),new THREE.MeshBasicMaterial({map}));
+ lcd.rotation.y=-Math.PI/2;lcd.position.set(-.021,.025,0);wheelSpin.add(lcd);
+ let last=-1;
+ function update(c){
+   wheelSpin.rotation.x=(c.st||0)*WHEEL_LOCK;
+   const gear=c.gear||1,speed=Math.round(c.spd*3.6),rev=Math.round((c.rpm||0)*14/c.spec.limit);
+   const stamp=(speed*10+gear)*20+rev;
+   if(last===stamp)return;
+   last=stamp;
+   ctx.fillStyle='#080e16';ctx.fillRect(0,0,256,142);
+   for(let i=0;i<14;i++){
+     ctx.fillStyle=i>=rev?'#23313f':i<7?'#00ef9a':i<11?'#ff3648':'#499dff';
+     ctx.fillRect(3+i*18,5,15,14);
+   }
+   ctx.fillStyle='#fbfbfc';ctx.font='bold 98px Arial';ctx.textAlign='center';ctx.fillText(gear,47,115);
+   ctx.fillStyle='#c2f5ff';ctx.font='bold 73px monospace';ctx.fillText(speed,170,96);
+   ctx.font='bold 24px Arial';ctx.fillText('KM/H',170,127);map.needsUpdate=true;
+ }
  m.body.add(root);
- return{root,wheelSpin};
+ return {root,update};
 }
 function ensureCockpit(c){if(c&&c.m&&!c.m.cockpit)c.m.cockpit=buildCockpitRig(c.m)}
 function updateCameraFor(dt,cam,c,cs){
@@ -1927,7 +1966,7 @@ function updateCameraFor(dt,cam,c,cs){
   const eye=cockpitEye(m,_eye),hs=cs.head;
   hs.x+=(clamp(-(c.pitch||0)*3,-.04,.04)-hs.x)*damp(6,dt);
   hs.z+=(clamp((c.st||0)*sp*.06,-.05,.05)-hs.z)*damp(5,dt);
-  const ex=eye.x+hs.x,ey=eye.y+.20,ez=eye.z+hs.z;
+  const ex=eye.x+hs.x,ey=eye.y,ez=eye.z+hs.z;
   cam.position.copy(m.body.localToWorld(tmp.set(ex,ey,ez)));
   cam.lookAt(m.body.localToWorld(tmp.set(ex+Math.cos(lookA)*20,ey-1.1,ez+Math.sin(lookA)*20)));
   fov=COCKPIT_FOV+sp*sp*12}
@@ -1951,7 +1990,7 @@ function updateCameraFor(dt,cam,c,cs){
  const inCar=racing&&cs.mode!==CAM_CHASE;
  c.m.helmet.visible=c.m.visor.visible=!inCar;
  const rigOn=racing&&cs.mode===CAM_COCKPIT&&cs.look<.35;
- if(c.m.cockpit){c.m.cockpit.root.visible=rigOn;c.m.cockpit.wheelSpin.rotation.x=(c.st||0)*WHEEL_LOCK}
+ if(c.m.cockpit){c.m.cockpit.root.visible=rigOn;if(rigOn)c.m.cockpit.update(c)}
  const hideCockpit=racing&&cs.mode===CAM_COCKPIT;
  if(c.m.glass)for(const o of c.m.glass)o.visible=!hideCockpit;
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=!hideCockpit;
@@ -3059,7 +3098,7 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=10"></script>
+<script src="garage.js?v=19"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -3099,7 +3138,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=17');
+ await import('./lobby-ui.js?v=19');
 }
 </script>
 </body>

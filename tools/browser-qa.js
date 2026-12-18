@@ -10,6 +10,7 @@ fs.mkdirSync(folder,{recursive:true});
   const mobile=process.argv.includes('--mobile');
   const p=await b.newPage({hasTouch:mobile,isMobile:mobile,viewport:mobile?{width:844,height:390}:{width:1366,height:768},serviceWorkers:'block'});
   const errors=[];
+  p.on('console',m=>{if(m.text().includes('THREE.WebGLProgram'))errors.push(m.text().slice(0,300))});
   p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
   await p.route('**/*',r=>{
     const url=new URL(r.request().url());
@@ -104,6 +105,7 @@ fs.mkdirSync(folder,{recursive:true});
 }
   }else if(process.argv.includes('--views')){
     await p.setViewportSize({width:960,height:540});
+    await p.evaluate(()=>{Graphics.prefs.quality='Medium';Graphics.save('quality')});
     const dims=await p.evaluate(()=>POOL_A.map(m=>{
       const bounds=new THREE.Box3();
       m.group.updateMatrixWorld(true);
@@ -117,14 +119,31 @@ fs.mkdirSync(folder,{recursive:true});
         }
       });
       const wh=m.wheels.map(w=>w.parent.position.x*m.group.scale.x);
-      const s=Dynamics.profiles[m.carId],size=bounds.getSize(v);
+      const size=bounds.getSize(v);
+      // The old physics profiles for the replaced cars must not squash the new bodies.
+      const [length,height,width,base]=({
+        mp44:[5.46,1.15,2,3.6],chiron:[4.65,1.18,2.06,2.71],
+        jesko:[4.8,1.19,2.03,2.7],m720s:[5.14,1.15,1.98,2.67]
+      })[m.carId]||['length','height','width','base'].map(k=>Dynamics.profiles[m.carId][k]);
+      const s={length,height,width,base};
+      for(const wheel of m.wheels){
+        if(Math.abs(wheel.parent.position.y-wheel.userData.r)>.001)throw Error('Floating wheel '+m.carId);
+        if(!Number.isFinite(wheel.userData.r))throw Error('Bad tyre '+m.carId);
+      }
+      for(const [distance,lod] of [[0,0],[37,1],[310,2],[37,1],[0,0]]){
+        vehicleLOD(m,distance);
+        const levels=[m.detail.every(o=>o.visible),m.midCar.visible,m.distant.visible];
+        if(!levels[lod]||levels.filter(Boolean).length!==1)throw Error('LOD '+m.carId);
+      }
+      if(!m.midCar.children.some(o=>o.material.map))throw Error('Missing middle livery '+m.carId);
+      if(!Number.isFinite(size.x+size.y+size.z))throw Error('Bad bounds '+m.carId);
       return [m.carId,size.x/s.length,size.y/s.height,size.z/s.width,(Math.max(...wh)-Math.min(...wh))/s.base];
     }));
     for(const [name,length,height,width,base] of dims){
       console.log(name,'dimension ratios',length,height,width,base);
       assert(Math.abs(base-1)<.01&&Math.abs(length-1)<.06&&Math.abs(height-1)<.06&&Math.abs(width-1)<.13);
     }
-    for(let i=0;i<8;i++){
+    for(let i=0;i<12;i++){
       await p.evaluate(i=>pick(i),i);
       await snap('studio-'+i);
       for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
@@ -234,14 +253,17 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
  if(w===844){await p.evaluate(()=>toggleSettings(true));await snap('settings');await p.evaluate(()=>toggleSettings(false))}
 }
 await p.setViewportSize({width:900,height:510});
-for(let i=0;i<8;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
+for(let i=0;i<12;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
 
     await p.evaluate(()=>{
  $('start').hidden=true;$('online').hidden=false;$('onlineSignIn').hidden=true;
  for(const id of ['roomLobby','roomMapLine','startRaceBtn','lobbyMapPicker','retryPeersBtn'])$(id).hidden=false;
  $('roomCode').textContent='2034';$('roomLobbySignedIn').textContent='Signed in as Long user name';$('roomMapName').textContent='Spa, Belgium';$('roomMessage').textContent='A player is reconnecting.';
  $('lobbyCarHost').append($('carList'));$('lobbyMapHost').append($('mapList'));
- $('roomPlayers').innerHTML=Array.from({length:8},(_,i)=>'<li><span>Racer '+(i+1)+'</span><span>'+CARS[i].name+'</span><i class="conn-dot connected"></i><span class="ready-pill ready">Ready</span><button class="kick-btn">Kick</button></li>').join('');
+ const drivers=CARS.slice(0,8).map((c,i)=>({car_id:c.id,user_id:String(i),display_name:'Racer '+(i+1)}));
+ $('roomPlayers').innerHTML=drivers.map(({car_id,user_id,display_name},i)=>'<li data-user-id="'+user_id+'"><i class="conn-dot connected"></i><button class="previewCar"><canvas width="160" height="72" data-car-id="'+car_id+'"></canvas></button><span class="driverInfo">'+display_name+'<small>'+CARS[i].name+'</small></span><span class="ready-pill">Not Ready</span><button class="kick-btn">Remove</button></li>').join('');
+ pick(0);Garage.updateLobby(drivers,'0');
+ window.fixtureDrivers=drivers;
 });
 for(const [width,height] of [[640,360],[844,390],[1024,560],[1366,768],[1920,1080],[2560,1080]]){
  await p.setViewportSize({width,height});
@@ -253,11 +275,28 @@ for(const [width,height] of [[640,360],[844,390],[1024,560],[1366,768],[1920,108
     return width&&(top<0||bottom>innerHeight||left<0||right>innerWidth||!b.contains(document.elementFromPoint((left+right)*.5,(top+bottom)*.5)));
   }).map(b=>b.id)];
  }));
+ if([640,1024,1366,2560].includes(width))await snap('fit'+width);
  for(const [id,top,bottom,scroll,...bad] of checks){
    assert(+top>=0&&+bottom<=height&&!scroll&&!bad.length,JSON.stringify([width,id,top,bottom,scroll,bad]));
  }
  console.log('Menus passed',width,height);
- if(width===640||width===1366)await snap("lobby"+width);
+ if(width===640||width===1366){
+   await p.waitForFunction(()=>$('lobbyStudio').dataset.carId==='mp44');
+   await snap("lobby"+width);
+   const canvas=p.locator('#lobbyStudio'),rect=await canvas.boundingBox();
+   const image=()=>canvas.evaluate(el=>el.toDataURL());
+   const initial=await image();
+   await p.mouse.move(rect.x+20,rect.y+30);await p.mouse.down();
+   await p.mouse.move(rect.x+rect.width*.45,rect.y+30,{steps:4});await p.mouse.up();
+   await p.waitForTimeout(220);
+   assert.notEqual(await image(),initial);
+   await p.evaluate(()=>Garage.inspect('2'));
+   await p.waitForFunction(()=>$('lobbyStudio').dataset.carId==='chiron');
+   await p.evaluate(()=>Garage.updateLobby(window.fixtureDrivers.slice(0,2),'0'));
+   await p.waitForFunction(()=>$('lobbyStudio').dataset.carId==='mp44');
+   assert.equal(await p.evaluate(()=>selected),0);
+   await p.evaluate(()=>Garage.updateLobby(window.fixtureDrivers,'0'));
+ }
 }
   }
   assert.deepEqual(errors,[]);

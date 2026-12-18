@@ -972,6 +972,7 @@ function returnToMenu() {
 }
 
 function restorePickers() {
+  window.Garage.clearLobby();
   carHome.parent.insertBefore(carList, carHome.next);
   mapHome.parent.insertBefore(mapList, mapHome.next);
 }
@@ -1221,6 +1222,7 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
 
 function renderPlayers(room, players) {
   const list = $('roomPlayers');
+  const previous = document.activeElement?.closest('.previewCar')?.closest('li')?.dataset.userId;
   list.replaceChildren();
   const leaderId = room?.leader_id;
   for (let slot = 0; slot < 8; slot++) {
@@ -1236,9 +1238,22 @@ function renderPlayers(room, players) {
       dot.setAttribute('aria-label', 'Disconnected');
       const name = document.createElement('span');
       name.textContent = `${player.display_name || 'Racer'}${player.user_id === currentUser?.id ? ' (You)' : ''}`;
-      const car = document.createElement('span');
+      name.className = 'driverInfo';
+      const car = document.createElement('small');
       car.textContent = gameUI.getCarName(player.car_id);
-      row.append(dot, name, car);
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'previewCar';
+      preview.title = 'Inspect ' + name.textContent + ' / ' + car.textContent;
+      preview.setAttribute('aria-label', preview.title);
+      preview.onclick = () => window.Garage.inspect(player.user_id);
+      const picture = document.createElement('canvas');
+      picture.width = 160;
+      picture.height = 72;
+      picture.dataset.carId = player.car_id;
+      preview.append(picture);
+      name.append(car);
+      row.append(dot, preview, name);
       if (leaderId && player.user_id === leaderId) {
         const crown = document.createElement('span');
         crown.textContent = '♛';
@@ -1281,7 +1296,9 @@ function renderPlayers(room, players) {
       }
     }
     list.append(row);
+    if (previous && previous === row.dataset.userId) row.querySelector('.previewCar').focus({preventScroll:true});
   }
+  window.Garage.updateLobby(players, currentUser?.id);
   refreshConnectionDots();
 }
 
@@ -1580,6 +1597,7 @@ $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
 carList.addEventListener('click', async event => {
   if (!activeRoomCode || currentRoomStatus !== 'lobby' || !event.target.closest('button')) return;
   try {
+    window.Garage.inspect(currentUser?.id);
     await updateMe(gameUI.getSelectedCarId());
   } catch (error) {
     setRoomMessage(friendlyError(error));

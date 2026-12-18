@@ -641,6 +641,8 @@ async function launchBrowser(windowSize = '640,360') {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-e2e-'));
   const edge = spawn(BROWSER_BIN, [
     '--headless=new',
+    // Keep Edge connected to the CDP pipes when Windows' compatibility layer relaunches it.
+    '--edge-skip-compat-layer-relaunch',
     '--remote-debugging-port=0',
     '--no-first-run',
     '--disable-extensions',
@@ -942,11 +944,27 @@ async function runTests() {
     }
     await selectModel(host,'w11');
     await selectModel(guest,'w16');
+    await waitFor(()=>host.evalFn("document.querySelector('#lobbyStudio').dataset.carId==='w11'"),5000,'local preview');
+    const inspectGuest=async()=>{
+      await host.evalFn("document.querySelector('.previewCar canvas[data-car-id=w16]').parentElement.click()");
+      await waitFor(()=>host.evalFn("document.querySelector('#lobbyStudio').dataset.carId==='w16'"),5000,'guest preview');
+      assert.equal(await host.evalFn('CARS[selected].id'),'w11');
+      assert.equal(await host.evalFn("document.querySelectorAll('.previewCar[aria-pressed=true]').length"),1);
+    };
+    await inspectGuest();
+    await host.evalFn("document.querySelector('.previewCar canvas[data-car-id=w11]').parentElement.click()");
+    await waitFor(()=>host.evalFn("document.querySelector('#lobbyStudio').dataset.carId==='w11'"),5000,'return to host');
     // Ready -> Start Race race-condition test (400ms DB delay on set_ready)
     coordinator.setReadyDelay(450);
     await host.evalFn(`document.getElementById('readyBtn').click()`);
     await waitFor(() => host.evalFn(`document.getElementById('readyBtn').textContent === 'Not Ready'`), 5000, 'host ready committed');
 
+    await inspectGuest();
+    assert.equal(await host.evalFn("document.getElementById('readyBtn').textContent"),'Not Ready');
+    if(process.env.REVIEW){
+      const shot=await hostBrowser.cdp.send('Page.captureScreenshot',{format:'jpeg',quality:92},host.sessionId);
+      fs.writeFileSync(path.join(process.env.REVIEW,'lobby.jpg'),Buffer.from(shot.data,'base64'));
+    }
     await guest.evalFn(`document.getElementById('readyBtn').click()`);
     // Immediately while Guest's set_ready is still delayed in DB, Host's Start Race MUST stay disabled!
     const hostStartDisabledDuringPending = await host.evalFn(`document.getElementById('startRaceBtn').disabled`);

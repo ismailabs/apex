@@ -377,3 +377,54 @@ body.split #tools button{padding:5px 9px}
  #settingsPanel .gbox>section>p{font-size:14px;line-height:1.2}
  #settingsPanel .gbox>section>button{margin-bottom:2px}
 }
+
+@media(min-height:561px) and (orientation:landscape){
+ #online:has(#roomLobby:not([hidden])){padding-top:1.4vh;padding-bottom:1.4vh}
+ #online #roomLobby{padding-block:1vh}
+ #online #roomLobby .btnRow{margin-bottom:0}
+ #roomLobby #roomMapLine:not([hidden]){display:inline-flex;gap:.4em;margin-block:0}
+}
+.roomShowcase{display:grid;grid-template-columns:minmax(0,29%) minmax(0,1fr);gap:1.3vw;align-items:center;margin:.9vh 0}
+.roomShowcase figure{position:relative;margin:0;min-width:0;background:#0c1017;border:1px solid #ffffff30;border-radius:6px;overflow:hidden}
+#lobbyStudio{display:block;width:100%;height:clamp(74px,18.5vh,180px);object-fit:contain;cursor:grab;touch-action:none}
+#lobbyStudio:active{cursor:grabbing}
+#lobbyStudio:focus-visible{outline:2px solid white;outline-offset:-2px}
+.roomShowcase figcaption{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;gap:5px;font-size:clamp(12px,1.65vh,16px)}
+.roomShowcase figcaption strong,.roomShowcase figcaption span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roomShowcase figcaption span{color:#acbbcb;flex:none}
+.roomShowcase #roomPlayers{margin:0;gap:0 1vw}
+.roomShowcase #roomPlayers li{min-width:0;padding:.35vh 0;gap:.32vw;font-size:clamp(12px,2vh,18px)}
+#roomPlayers .previewCar{flex:none;background:#121921;padding:0;overflow:hidden;border:1px solid #ffffff38;cursor:pointer;border-radius:4px}
+#roomPlayers .previewCar:hover,#roomPlayers .previewCar:focus-visible{border-color:white}
+#roomPlayers .previewCar[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.previewCar canvas{display:block;width:clamp(44px,8.4vh,94px);height:auto}
+#roomPlayers .driverInfo{flex:1;line-height:1.05}
+.driverInfo small{display:block;text-overflow:ellipsis;overflow:hidden;color:#b3becd;font-size:.79em}
+#roomPlayers .ready-pill,#roomPlayers .kick-btn{flex:none}
+@media(max-width:980px),(max-height:560px){
+ .roomShowcase{gap:1vw;margin:2px 0;grid-template-columns:minmax(0,27%) minmax(0,1fr)}
+ .roomShowcase figcaption{padding:1px 4px}
+ .roomShowcase figcaption span{display:none}
+ .roomShowcase #roomPlayers li{padding:1px 0}
+ .previewCar canvas{width:clamp(37px,8.2vh,60px)}
+ #roomPlayers .driverInfo small{display:none}
+ #roomPlayers .ready-pill,#roomPlayers .kick-btn{font-size:11px;padding:2px 3px;letter-spacing:0}
+ #roomPlayers .conn-dot{width:6px;height:6px}
+}
+@media(max-height:440px){
+ #lobbyStudio{height:18vh}
+ .roomShowcase #roomPlayers .previewCar{border-radius:2px}
+ #roomPlayers .ready-pill,#roomPlayers .kick-btn{font-size:10px;padding:2px}
+}
+@media(orientation:portrait){
+ .roomShowcase{grid-template-columns:1fr}
+ #lobbyStudio{height:16vh}
+ .roomShowcase figcaption{justify-content:center}
+ .roomShowcase #roomPlayers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .previewCar canvas{width:38px}
+}
+@media(orientation:portrait) and (max-width:560px){
+ .roomShowcase #roomPlayers{grid-template-columns:1fr}
+ #roomPlayers .driverInfo small{display:inline;margin-left:6px}
+}
+

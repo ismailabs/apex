@@ -21,8 +21,8 @@ window.Garage=(()=>{
     g.shadowBlur=0;
   }
   room.background=new THREE.CanvasTexture(canvas);
-  room.add(new THREE.HemisphereLight(0xeaf4ff,0x958275,.88));
-  for(const [x,y,z,col,intensity] of [[5,5,-2,0xeaf4ff,1.16],[-4,3,3,0xb6daff,1.7],[-1,1,-6,0xffbba0,.44]]){
+  room.add(new THREE.HemisphereLight(0xeaf4ff,0x958275,.61));
+  for(const [x,y,z,col,intensity] of [[5,5,-2,0xeaf4ff,.86],[-4,3,3,0xb6daff,.9],[-1,1,-6,0xffbba0,.33]]){
     const light=new THREE.DirectionalLight(col,intensity);light.position.set(x,y,z);room.add(light);
   }
   // Keep only transforms in the showroom. Race meshes own all GPU resources.
@@ -58,6 +58,7 @@ window.Garage=(()=>{
       room.add(current);angle=0;idleAt=performance.now()+2000;
     }
     dirty=true;
+    if(me&&inspectId===me)inspect(me);
     ticks.forEach((tick,i)=>tick.classList.toggle('active',i===selected));
     $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
     $('model').textContent=car.short||car.name.replace(spec.make+' ','');
@@ -69,7 +70,96 @@ window.Garage=(()=>{
     $('diffLabel').innerHTML='<small>AI difficulty</small><strong>'+DIFFS[selectedDiff].name+'</strong>';
     $('start').classList.toggle('splitMenu',splitMode);
   }
+  // Render from the same scene and WebGL context as the garage. Only the large
+  // preview changes during a drag. Each other angle is copied once per model.
+  const studio=$('lobbyStudio'),thumbnails=new Map();
+  const studioCam=new THREE.PerspectiveCamera(15,1,.1,40);
+  let inspectId=null,me=null,drivers=[],studioAngle=0,pointer=null;
+  let previewDirty=false,previewIndex=-1,thumbsDirty=false;
+  function inspect(userId){
+    const player=drivers.find(p=>p.user_id===userId)||drivers.find(p=>p.user_id===me);
+    const idx=player?.user_id===me?selected:CARS.findIndex(car=>car.id===player?.car_id);
+    const next=idx<0?selected:idx;
+    if(inspectId!==player?.user_id||previewIndex!==next){
+      studioAngle=0;previewDirty=true;
+    }
+    inspectId=player?.user_id;
+    previewIndex=next;
+    const car=CARS[next];
+    $('lobbyModel').textContent=(inspectId===me?'You':player?.display_name||'Racer')+' / '+(car.short||car.name);
+    for(const btn of $('roomPlayers').querySelectorAll('.previewCar')){
+      btn.setAttribute('aria-pressed',btn.closest('li').dataset.userId===inspectId);
+    }
+  }
+  function updateLobby(players,localId){
+    drivers=players;me=localId;
+    inspect(inspectId||me);
+    thumbsDirty=true;
+  }
+  function clearLobby(){
+    inspectId=pointer=me=null;drivers=[];previewIndex=-1;
+    previewDirty=thumbsDirty=false;
+  }
+  studio.onpointerdown=e=>{
+    if(pointer)return;
+    studio.setPointerCapture(e.pointerId);
+    pointer={id:e.pointerId,x:e.clientX};
+  };
+  studio.onpointermove=e=>{
+    if(pointer?.id!==e.pointerId)return;
+    studioAngle+=(e.clientX-pointer.x)*Math.PI*1.7/studio.clientWidth;
+    pointer.x=e.clientX;previewDirty=true;
+  };
+  studio.onlostpointercapture=studio.onpointercancel=studio.onpointerup=e=>{
+    if(pointer?.id===e.pointerId)pointer=null;
+  };
+  studio.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;
+    e.preventDefault();
+    studioAngle=e.key==='Home'?0:studioAngle+(e.key==='ArrowLeft'?-.28:.28);
+    previewDirty=true;
+  };
+  function captureCar(target,i,yaw){
+    const model=cache[i],ratio=renderer.getPixelRatio(),glCanvas=renderer.domElement;
+    const scale=Math.min(1/ratio,W/target.width,H/target.height);
+    const w=Math.floor(target.width*scale),h=Math.floor(target.height*scale);
+    const prior=model.rotation.y;
+    if(current!==model){room.remove(current);room.add(model)}
+    model.rotation.y=yaw;
+    studioCam.aspect=w/h;
+    studioCam.fov=2*Math.atan(.301/studioCam.aspect)*180/Math.PI;
+    studioCam.position.set(6.5,2.9,-7.7);studioCam.lookAt(0,.535,0);
+    studioCam.updateProjectionMatrix();
+    renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
+    renderer.render(room,studioCam);
+    const ph=Math.round(h*ratio);
+    target.getContext('2d').drawImage(glCanvas,0,glCanvas.height-ph,Math.round(w*ratio),ph,0,0,target.width,target.height);
+    model.rotation.y=prior;
+    if(current!==model){room.remove(model);room.add(current)}
+    dirty=true;
+  }
+  function drawLobby(){
+    if(previewIndex<0||$('online').hidden||$('roomLobby').hidden)return;
+    if(previewDirty){
+      captureCar(studio,previewIndex,studioAngle);
+      studio.dataset.carId=CARS[previewIndex].id;
+      previewDirty=false;
+    }
+    if(!thumbsDirty)return;
+    for(const dest of $('roomPlayers').querySelectorAll('.previewCar canvas')){
+      const i=CARS.findIndex(car=>car.id===dest.dataset.carId);
+      if(i<0)continue;
+      if(!thumbnails.has(i)){
+        const thumb=document.createElement('canvas');thumb.width=160;thumb.height=72;
+        captureCar(thumb,i,.26);
+        thumbnails.set(i,thumb);
+      }
+      dest.getContext('2d').drawImage(thumbnails.get(i),0,0);
+    }
+    thumbsDirty=false;
+  }
   function render(){
+    if(previewDirty||thumbsDirty)drawLobby();
     const aspect=W/H,now=performance.now();
     const spin=drag===null&&now>=idleAt&&!reduced.matches&&!document.hidden&&
       picker.hidden&&$('settingsPanel').hidden&&!$('start').hidden&&!Loading.active;
@@ -167,6 +257,6 @@ window.Garage=(()=>{
     }
   }
   tab('Graphics');reflect();
-  return {refresh,render,tab,invalidate:()=>dirty=true};
+  return {refresh,render,tab,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
 })();
 Garage.refresh();
