@@ -298,7 +298,7 @@ body.mobile .dashRow b{font-size:28px}body.mobile .dashRow span{font-size:20px}b
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=13" rel="stylesheet">
+<link href="garage.css?v=17" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -594,10 +594,11 @@ const Loading=(()=>{
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/nurburgring24h.js?v=13"></script>
 <script src="assets/suzuka.js?v=13"></script>
-<script src="circuits.js?v=13"></script>
+<script src="circuits.js?v=17"></script>
 <script src="dynamics.js?v=11"></script>
 <script src="graphics.js?v=10"></script>
-<script src="maps.js?v=16"></script>
+<script src="singapore.js?v=17"></script>
+<script src="maps.js?v=17"></script>
 <script src="net-codec.js"></script>
 <script>
 'use strict';
@@ -648,7 +649,7 @@ function roadPoint(x,z,hint,out=sample){
 }
 function roadHeight(x,z,hint){
  const {i,j,t,lat,w,y}=roadPoint(x,z,hint);
- const off=Math.abs(lat),street=activeMap.id==='monaco';
+ const off=Math.abs(lat),street=activeMap.street||activeMap.id==='monaco';
  if(off>w){
   const exit=GRAVEL[i]===Math.sign(lat)&&activeMap.id!=='nurburgring24h'||activeMap.id==='spa'&&i*SEG>780&&i*SEG<1280;
   if(off<=w+(street?.65:1.25)&&(Math.abs(CURV[i])>.002||exit))return y+.045;
@@ -706,10 +707,10 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1800,32,16),new THREE.ShaderMa
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
  void main(){vec3 n=normalize(d);vec3 c=mix(hor,top,pow(clamp(n.y,0.,1.),.55));
- float s=max(dot(n,sunDir),0.);c+=vec3(1.,.9,.65)*(pow(s,900.)*1.2+pow(s,12.)*.18);
+ float s=max(dot(n,sunDir),0.);c+=(1.-stars)*vec3(1.,.9,.65)*(pow(s,900.)*1.2+pow(s,12.)*.18);
  vec2 q=n.xz/(n.y+.12)*1.6;float f=noise(q)*.55+noise(q*2.3)*.3+noise(q*5.1)*.15;
  c=mix(c,vec3(1.),smoothstep(.52,.8,f)*.7*smoothstep(.03,.16,n.y)*(1.-stars*.75));
- if(stars>.5&&n.y>.05){vec2 sg=floor(vec2(atan(n.z,n.x)*42.,asin(clamp(n.y,-1.,1.))*42.));float st=hash(sg);if(st>.986)c+=vec3(.85,.9,1.)*smoothstep(.05,.25,n.y);}
+ if(stars>.5&&n.y>.05){vec2 sg=vec2(atan(n.z,n.x),asin(clamp(n.y,-1.,1.)))*74.;float st=hash(floor(sg));if(st>.988)c+=vec3(.75,.8,1.)*smoothstep(.05,.25,n.y)*(1.-smoothstep(.0,.12,length(fract(sg)-.5)));}
  gl_FragColor=vec4(c,1.);}`}));
 sky.frustumCulled=false;sky.renderOrder=99;scene.add(sky);
 
@@ -763,15 +764,15 @@ const gridIdx=s=>N-3-s*3,gridLat=s=>(s%2?-1:1)*(activeMap.id==='monaco'?4:3.6);
 function flat(w,l,i,lat,y,mat){const ii=((i%N)+N)%N,m=new THREE.Mesh(new THREE.PlaneGeometry(l,w),mat);const p=at(ii,lat);m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,-T[ii],0);m.position.set(p[0],Y[ii]+y,p[1]);m.receiveShadow=true;mapGroup.add(m);disposeList.push(m.geometry);return m}
 
 function wall(side,opts={}){
- const railTex=canvasTex(64,64,(g)=>{g.fillStyle='#6d747e';g.fillRect(0,0,64,64);for(const y of[4,26]){g.fillStyle='#dfe3e8';g.fillRect(0,y,64,16);g.fillStyle='#9aa1ab';g.fillRect(0,y+6,64,4)}g.fillStyle='#3d424a';g.fillRect(0,48,64,16);g.fillRect(0,0,5,64)});
+ const railTex=opts.texture||canvasTex(64,64,(g)=>{g.fillStyle='#6d747e';g.fillRect(0,0,64,64);for(const y of[4,26]){g.fillStyle='#dfe3e8';g.fillRect(0,y,64,16);g.fillStyle='#9aa1ab';g.fillRect(0,y+6,64,4)}g.fillStyle='#3d424a';g.fillRect(0,48,64,16);g.fillRect(0,0,5,64)});
  const pos=[],uv=[],col=[],nm=[];const H=opts.height||1.15;
  const cA=opts.colorA||'#e02424',cB=opts.colorB||'#ffffff',baseCol=opts.base||'#ffffff';
  for(let i=0;i<N;i++){
   const j=(i+1)%N,l=side*rail(i,side),r=side*rail(j,side),A=at(i,l),B=at(j,r),n=NR[i],yA=Y[i]+bank[i]*l,yB=Y[j]+bank[j]*r,bA=yA-.45,bB=yB-.45;
   const q=[[A[0],bA,A[1],0,0],[B[0],bB,B[1],1,0],[B[0],yB+H,B[1],1,1],[A[0],bA,A[1],0,0],[B[0],yB+H,B[1],1,1],[A[0],yA+H,A[1],0,1]];
-  const corner=GRAVEL[i]===side,c=new THREE.Color(corner?((i>>1)%2?cA:cB):baseCol);
+  const corner=!opts.texture&&GRAVEL[i]===side,c=new THREE.Color(corner?((i>>1)%2?cA:cB):baseCol);
   if(side>0)for(const k of[0,3])[q[k+1],q[k+2]]=[q[k+2],q[k+1]];
-  for(const v of q){pos.push(v[0],v[1],v[2]);uv.push(v[3],v[4]);col.push(c.r,c.g,c.b);nm.push(-side*n[0],.25,-side*n[1])}}
+  for(const v of q){pos.push(v[0],v[1],v[2]);uv.push(opts.texture?-side*(i+v[3])*.25:v[3],v[4]);col.push(c.r,c.g,c.b);nm.push(-side*n[0],.25,-side*n[1])}}
  const g=new THREE.BufferGeometry();
  [['position',pos,3],['uv',uv,2],['color',col,3],['normal',nm,3]].forEach(([k,a,s])=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,s)));
  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:railTex,vertexColors:true,side:THREE.DoubleSide,emissive:opts.emissive||0x1c1e22}));
@@ -779,6 +780,7 @@ function wall(side,opts={}){
   if(activeMap.id!=='classic'){
     const fence=canvasTex(64,64,(g,w,h)=>{g.strokeStyle='#313842';g.lineWidth=1.2;for(let j=-64;j<128;j+=16){g.beginPath();g.moveTo(j,0);g.lineTo(j+64,64);g.moveTo(j,64);g.lineTo(j+64,0);g.stroke()}},4,3);
     const meshGeo=g.clone(),v=meshGeo.attributes.position;
+    if(opts.texture)for(let k=0;k<v.count;k++)meshGeo.attributes.uv.setX(k,uv[2*k]*4);
     for(let k=0;k<v.count;k++)v.setY(k,v.getY(k)+(uv[k*2+1]===1?2.65:1.54));
     const mat=new THREE.MeshBasicMaterial({map:fence,alphaTest:.28,side:THREE.DoubleSide});
     Graphics.surface(meshGeo);const net=new THREE.Mesh(meshGeo,mat);mapGroup.add(net);disposeList.push(meshGeo,mat);
@@ -1443,7 +1445,7 @@ function trk(c,dt){
     }}}
   const scrape=Math.exp(-.5*dt);c.vx*=scrape;c.vz*=scrape}
  c.lat=lat;
- const al=Math.abs(lat),w=road.w,street=activeMap.id==='monaco';
+ const al=Math.abs(lat),w=road.w,street=activeMap.street||activeMap.id==='monaco';
  c.onCurb=al>w&&al<=w+(street?.65:1.25)&&(Math.abs(CURV[bi])>.002||GRAVEL[bi]===Math.sign(lat));
  c.onTrack=al<=w||c.onCurb;
  c.surf=c.onTrack||street?'road':GRAVEL[bi]===Math.sign(lat)?'gravel':'grass';
@@ -3097,7 +3099,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=16');
+ await import('./lobby-ui.js?v=17');
 }
 </script>
 </body>

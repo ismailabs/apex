@@ -4,7 +4,7 @@ const {test} = require('node:test');
 const {LIST,buildTrackData} = require('../maps');
 const {timing,rankLap,rankIndex} = require('../circuits');
 
-for(const [id,target] of Object.entries({nurburgring24h:25378,suzuka:5807})){
+for(const [id,target] of Object.entries({nurburgring24h:25378,suzuka:5807,singapore:4940})){
   const def=LIST.find(m=>m.id===id);
   const t=buildTrackData(def),{N,P,Y}=t;
   test(id+' standings at the timing plane',()=>{
@@ -36,6 +36,14 @@ for(const [id,target] of Object.entries({nurburgring24h:25378,suzuka:5807})){
     console.log(id,{horizontal,spatial});
     assert.equal(horizontal,t.LEN);
     assert(Math.abs(horizontal-target)<=target*.0025);
+    if(id==='singapore'){
+      assert(Math.abs(horizontal-4940)<1e-6);
+      assert.equal(Object.keys(def.landmarks).length,19);
+      assert.equal(def.sky.nightMode,true);
+      assert(Math.abs(Math.max(...Y)-Math.min(...Y)-5.3)<.01);
+      assert(t.CURV[t.station(def.landmarks.T1)]<0);
+      assert(t.CURV[t.station(def.landmarks.T14)]>0);
+    }
     if(id==='nurburgring24h'){
       assert(Math.max(...Y)-Math.min(...Y)>285);
       assert(t.bank[t.station(def.landmarks.Karussell)]>.14);

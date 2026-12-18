@@ -67,7 +67,13 @@ fs.mkdirSync(folder,{recursive:true});
     await page.keyboard.press('Escape');
     await page.click('#restartRaceBtn');
     await page.waitForFunction(()=>!Loading.active&&S==='count');
+    await page.evaluate(()=>{quitToHome();pickMap(7);$('opponents').value='solo';startRace()});
+    await page.waitForFunction(()=>!Loading.active&&S==='race');
+    assert.deepEqual(await page.evaluate(()=>[activeMap.id,Math.round(LEN),cars.length]),['singapore',4940,1]);
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>pl.spd>7);
+    await page.keyboard.up('w');
     assert.deepEqual(errors,[]);
-    console.log('Direct file launch, animated loader, original icon, settings migration, Classic driving and restart passed');
+    console.log('Marina Bay solo, Direct file launch, animated loader, original icon, settings migration, Classic driving and restart passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

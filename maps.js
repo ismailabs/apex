@@ -80,6 +80,12 @@ const APEX_MAPS = (() => {
       sky:{horizon:0xe2edf6,top:0x438cd4,sunColor:0xfff3dd,sunDir:[.34,.86,-.38],sunIntensity:1.15,
         hemiSky:0xe3f1ff,hemiGround:0x697647,hemiIntensity:.69,ambientIntensity:.26,fogNear:260,fogFar:1120,nightMode:false},
       ground:{base:0x769743,particle:[119,133,59],road:0x383a3c,curb:[0xc7232c,0xeeeeea],barrier:0xc2c5c8},
+      weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}},
+    {id:'singapore',name:'Marina Bay, Singapore',desc:'19 turns under the floodlights on the 2024 waterfront street circuit.',
+      difficulty:'Hard',weatherLabel:'Night',street:true,...GPData.marinaBay(),
+      sky:{horizon:0x25274b,top:0x03071a,sunColor:0xeaf3ff,sunDir:[.14,.95,.28],sunIntensity:1.05,
+        hemiSky:0xc1dcff,hemiGround:0x686581,hemiIntensity:.79,ambientIntensity:.38,fogNear:260,fogFar:1530,nightMode:true},
+      ground:{base:0x161922,particle:[110,115,126],road:0x454754,curb:[0xd62340,0xf9fafa],barrier:0x162759},
       weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}}
   ];
 
@@ -109,14 +115,15 @@ const APEX_MAPS = (() => {
     disposeList.push(gGeo, gMat);
 
     const {width,left,right,LINE,bank}=track;
-    const street=mapDef.id==='monaco',spa=mapDef.id==='spa';
+    const street=mapDef.street||mapDef.id==='monaco',spa=mapDef.id==='spa';
     const asphalt=tex(512,512,(g,w,h)=>{
       speckle('#393a3c',48000,'rgba(255,255,255,.09)','rgba(12,15,22,.25)',1.8)(g,w,h);
       for(let j=0;j<120;j++){g.fillStyle='rgba(10,12,20,.06)';g.fillRect(randX(),randX(),randX()*.24,.8)}
       function randX(){return ctx.rand()*512}
     },1,1);
     ribbon(i=>-left[i],i=>right[i],-.04,{tint:street?0x43464a:0x61724a,map:street?null:tex(256,256,speckle("#839552",7500,"#a7ad6833","#31412355",3),1,1),layer:1});
-    ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3});
+    const road=ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3});
+    if(opts.lightRoad)opts.lightRoad(road);
     ribbon(i=>LINE[i]-1.75,i=>LINE[i]+1.75,.024,{tint:0x151620,opacity:.14,layer:4});
     const post=[],booths=[];
     for(const s of [-1,1]){
@@ -426,6 +433,19 @@ const APEX_MAPS = (() => {
       c = mix(c, C.mown, 1 - sepSS((d - (WALL + 6)) / 20));
       c = mix(c, C.edge, eg);
       col.push(c[0], c[1], c[2]);
+    }
+    // A coarse cell can span two nearby roads at different elevations.
+    // Constrain its four vertices below the lower banked section.
+    for(let i=0;i<N;i++){
+      const edge=Math.max(track.left[i],track.right[i]);
+      for(let off=-edge;off<=edge+1;off+=2){
+        const [x,z]=track.at(i,off);
+        const k=Math.floor((z-z0)/cell)*W+Math.floor((x-x0)/cell);
+        const ceiling=Y[i]+off*track.bank[i]-.32;
+        for(const v of [k,k+1,k+W,k+W+1]){
+          if(hv[v]>ceiling)pos[3*v+1]=hv[v]=ceiling;
+        }
+      }
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
     const geo = new THREE.BufferGeometry();
@@ -2216,9 +2236,30 @@ function mcPrism(THREE, w, h, d) {
         // Limit inward strips to the local radius so faces do not fan
         // across the asphalt on the inside of a bend.
         const maxOffset=.88/Math.max(.001,track.CURV[i]*side);
+        // End the bank at the watershed between adjacent strands. A long
+        // triangle to a distant low vertex can otherwise cut through the
+        // other road even when both end points are clear.
+        let span=Math.max(1,maxOffset-rail[i]);
+        if(span>5){
+          let previous=0;
+          for(const d of [5,16,32,52,80,115]){
+            const r=Math.min(span,d);
+            if(nearest(...at(i,off+side*r)).d<rail[i]+r-2){
+              let lo=previous,hi=r;
+              for(let iter=0;iter<4;iter++){
+                const mid=(lo+hi)/2;
+                if(nearest(...at(i,off+side*mid)).d<rail[i]+mid-2)hi=mid;
+                else lo=mid;
+              }
+              span=lo;break;
+            }
+            if(r===span)break;
+            previous=r;
+          }
+        }
         let ridge=y;
         for(const [j,distance] of [0,5,16,44,115].entries()){
-          const metres=Math.min(distance,Math.max(1,maxOffset-rail[i]));
+          const metres=Math.min(distance,span);
           const [x,z]=at(i,off+side*metres);
           // The steep Eifel cuttings level off beyond the trees. Extending
           // their grade to the full skirt would expose its underside.
@@ -2417,6 +2458,7 @@ function mcPrism(THREE, w, h, d) {
   }
   const BUILDERS = {
     nurburgring24h:buildEifel,suzuka:buildSuzuka,
+    singapore:ctx=>(typeof module!=='undefined'?require('./singapore.js'):buildMarinaBay)(ctx,buildCommonTrack),
     classic: buildClassic,
     sepang: buildSepang, monaco: buildMonaco, spa: buildSpa, silverstone: buildSilverstone
   };

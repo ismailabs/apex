@@ -876,7 +876,8 @@ async function runTests() {
     }
     await waitFor(() => guest.evalFn(`!document.getElementById('lobbyHome').hidden`), 5000, 'guest lobbyHome');
 
-    await host.evalFn("document.getElementById('m2').click()");
+    const circuit=process.env.APEX_E2E_TRACK||'monaco';
+    await host.evalFn(`document.getElementById('m'+APEX_MAPS.LIST.findIndex(m=>m.id===${JSON.stringify(circuit)})).click()`);
     // Host creates room
     await host.evalFn(`document.getElementById('createRoomBtn').click()`);
     const roomCode = await waitFor(async () => {
@@ -933,7 +934,7 @@ async function runTests() {
     }
     async function verifyModels(local,remote) {
       for(const [client,mine,theirs] of [[host,local,remote],[guest,remote,local]]) {
-        assert.strictEqual(await client.evalFn('activeMap.id'),'monaco');
+        assert.strictEqual(await client.evalFn('activeMap.id'),circuit);
         const ids=await client.evalFn(`[pl.m.carId,onlineRemoteCars[0].model.carId,onlineRemoteCars[0].spec.id,onlineRemoteCars[0].model.group.visible]`);
         assert.deepStrictEqual(ids,[mine,theirs,theirs,true]);
       }
@@ -1069,12 +1070,12 @@ async function runTests() {
     console.log('  -> Mid-race PeerJS disconnect recovered automatically.');
 
     // Finish Race #1: place Host and Guest just before finish line on lap LAPS and drive across
-    await host.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
+    await host.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.gate = 63; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
     await waitFor(() => host.evalFn(`Boolean(pl.done && !document.getElementById('spectateBar').hidden)`), 8000, 'host finished & spectating');
     await waitFor(() => host.evalFn(`camStates[0].target===onlineRemoteCars[0] && Math.hypot(camera.position.x-onlineRemoteCars[0].visX,camera.position.z-onlineRemoteCars[0].visZ)<12`),5000,'camera follows active guest');
     await waitFor(() => guest.evalFn(`onlineNames.some(n => n.finish != null)`), 8000, 'guest observed host finish');
 
-    await guest.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
+    await guest.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.gate = 63; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
     await waitFor(async () => {
       const he = await host.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);
       const ge = await guest.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);

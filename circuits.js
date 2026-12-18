@@ -184,6 +184,80 @@ const ApexCircuits = (() => {
     return {cp,length,start,width,heights,landmarks,sc:id==='monaco'?1.47:1,ox:id==='monaco'?538:0,oy:id==='monaco'?526:0};
   }
   // Unit tangent Hermite interpolation avoids overshoot from uneven GPS spacing.
+  // East, south in metres from 103.864144 E, 1.291728 N. Adapted from
+  // Tomislav Bacinger's Singapore line (MIT, see CIRCUIT-LICENSE.md).
+  function marinaBay(){
+    const cp=[
+      [0.0,0.0],[-21.03,-151.05],[-30.83,-270.02],[-34.5,-284.18],[-40.84,-293.02],[-53.31,-298.0],
+      [-77.57,-295.68],[-96.93,-300.99],[-119.97,-312.26],[-129.99,-320.67],[-135.55,-328.3],[-141.34,-335.82],
+      [-152.02,-348.09],[-161.71,-350.63],[-172.39,-349.64],[-185.08,-336.92],[-194.31,-315.8],[-199.66,-262.17],
+      [-199.66,-238.07],[-196.54,-219.27],[-190.75,-203.9],[-182.18,-185.32],[-150.58,-98.19],[-140.12,-44.23],
+      [-137.33,-4.53],[-139.78,12.16],[-149.46,29.74],[-164.6,40.36],[-182.96,48.87],[-197.1,51.64],
+      [-561.24,30.3],[-590.51,24.88],[-632.69,8.85],[-890.88,-139.55],[-899.79,-144.74],[-915.26,-151.6],
+      [-923.83,-148.5],[-932.73,-135.34],[-981.25,-53.74],[-1017.53,16.81],[-1023.88,28.75],[-1030.67,30.41],
+      [-1038.9,26.21],[-1130.94,-69.66],[-1153.31,-85.14],[-1171.0,-95.98],[-1191.04,-92.0],[-1197.05,-87.13],
+      [-1211.63,-73.75],[-1227.21,-45.45],[-1315.01,111.24],[-1383.24,232.54],[-1400.15,261.18],[-1399.48,276.33],
+      [-1396.7,293.58],[-1390.69,305.85],[-1374.0,320.45],[-1352.41,335.48],[-1334.82,346.65],[-1314.35,353.62],
+      [-1303.22,357.38],[-1300.1,364.9],[-1306.11,376.84],[-1308.56,387.12],[-1309.78,400.61],[-1301.21,429.47],
+      [-1292.76,441.3],[-1279.07,454.46],[-1257.14,474.59],[-1213.07,509.64],[-1203.72,518.82],[-1195.04,537.51],
+      [-1183.36,553.98],[-1171.67,568.69],[-1167.0,570.57],[-1156.87,570.79],[-1148.63,568.91],[-1141.73,563.93],
+      [-1138.06,559.29],[-1135.28,553.98],[-1085.31,300.76],[-1061.05,174.93],[-1051.37,133.35],[-1033.0,77.84],
+      [-1026.66,71.65],[-1016.98,65.24],[-1004.07,62.92],[-993.72,64.58],[-986.48,70.33],[-943.08,107.15],
+      [-841.58,195.72],[-816.65,207.99],[-792.39,214.52],[-757.78,218.61],[-471.65,233.76],[-370.04,239.51],
+      [-350.12,239.95],[-330.87,241.27],[-327.31,247.02],[-327.86,258.08],[-326.86,276.66],[-319.63,295.46],
+      [-310.95,304.86],[-299.93,311.49],[-282.46,316.02],[-144.68,330.62],[-55.31,335.48],[-35.95,336.48],
+      [-27.49,335.48],[-20.81,332.28],[-14.47,323.54],[20.81,270.02],[28.49,257.97],[31.27,244.15],
+      [28.49,216.17]
+    ];
+    const length=4940;
+    // Round corners on a uniform arc grid. A long chord must not drag a
+    // short neighbour's tangent along the entire length of a straight.
+    const line=[];
+    cp.forEach(([x,z],i)=>{
+      const [a,b]=cp[(i+1)%cp.length],n=Math.ceil(Math.hypot(x-a,z-b)/9);
+      for(let k=0;k<n;k++)line.push([x+(a-x)*k/n,z+(b-z)*k/n]);
+    });
+    let loop=path({cp:line,length,start:length-120});
+    const n=loop.length;
+    function uniform(points){
+      const arc=[0];
+      points.forEach(([x,z],i)=>{
+        const q=points[(i+1)%n];
+        arc.push(arc[i]+Math.hypot(x-q[0],z-q[1]));
+      });
+      let j=0;
+      return points.map((_,k)=>{
+        const s=arc[n]*k/n;
+        while(arc[j+1]<s)j++;
+        return points[j].map((v,h)=>v+(points[(j+1)%n][h]-v)*(s-arc[j])/(arc[j+1]-arc[j]));
+      });
+    }
+    for(let k=0;k<12;k++)loop=uniform(loop.map((p,i)=>p.map((v,h)=>
+      (loop[(i+n-1)%n][h]+2*v+loop[(i+1)%n][h])/4)));
+    const metres=loop.reduce((sum,p,i)=>{
+      const q=loop[(i+1)%n];
+      return sum+Math.hypot(q[0]-p[0],q[1]-p[1]);
+    },0);
+    loop=loop.map(p=>p.map(x=>x*length/metres));
+    // Estimated cross sections. Smooth ends of bridge approaches and
+    // transition into the broad pit straight, level across the grid.
+    const profile=keys=>loop.map((_,i)=>{
+      const d=i*length/n,j=keys.findIndex(([s])=>s>d);
+      const [a,v]=keys[j-1],[b,w]=keys[j],t=(d-a)/(b-a);
+      return v+(w-v)*t*t*(3-2*t);
+    });
+    const Y=profile([[0,3],[350,3],[580,2.6],[990,3.4],[1410,4.1],[1810,3.4],
+      [2030,2.7],[2240,3.1],[2600,2.6],[2770,3.6],[2940,5.4],[3070,2.2],
+      [3320,7.5],[3600,3.1],[3870,3.4],[4280,2.8],[4440,2.4],[4750,3],[4940,3]]);
+    const width=profile([[0,8],[430,8],[580,7],[940,7.8],[1200,7.2],[1810,7.7],
+      [1970,6.3],[2210,6.8],[2640,6.4],[2820,5.6],[2980,5.6],[3060,7.1],
+      [3220,6.6],[3620,6.6],[3870,7.3],[4250,7.1],[4350,6],[4430,6.5],[4690,7.6],[4760,8],[4940,8]]);
+    const bank=profile([[0,0],[405,0],[620,.014],[980,-.015],[1480,0],[1790,.015],
+      [2020,-.01],[2200,.012],[2660,0],[3030,.012],[3150,0],[3580,-.014],[3850,.01],
+      [4330,-.01],[4450,.012],[4720,0],[4940,0]]);
+    const turns=[420,494,563,728,976,1420,1795,2010,2205,2640,2786,2865,3067,3610,3860,4350,4415,4708,4808];
+    return {cp:loop,length,profile:{Y,width,bank},landmarks:Object.fromEntries(turns.map((s,k)=>['T'+(k+1),s]))};
+  }
   function path(def) {
     if(def.profile)return def.cp;
     const {cp,length,start}=def, dense=[], arc=[0];
@@ -215,6 +289,15 @@ const ApexCircuits = (() => {
     const street=def.id==='monaco', station=d=>Math.round(d/def.length*N+N)%N;
     if(def.profile){
       const {width,Y}=def.profile;
+      if(def.id==='singapore'){
+        const rail=side=>width.map((w,i)=>{
+          const s=i*def.length/N;
+          const extra=Math.max(0,...[420,563,976,1795,2010,2205,2640,3067,3610,4350,4708].map(d=>
+            (1-Math.abs(s-d)/55)*(side*curv[i]<0?3:0)));
+          return w+1.25+extra;
+        });
+        return {width,Y,bank:def.profile.bank,left:smooth(rail(-1),3),right:smooth(rail(1),3),station};
+      }
       // GSI resolves longitudinal grade, not camber to survey precision.
       // Use the existing GP camber model outside the crossing and grid.
       const bank=def.crossover?smooth(curv.map((k,i)=>{
@@ -259,6 +342,6 @@ const ApexCircuits = (() => {
     // The longest AI interaction is well below 32 four-metre samples.
     return Math.min(diff,N-diff)<32;
   }
-  return {layout,path,sections,surveyed,timing,sameDeck,rankIndex,rankLap};
+  return {marinaBay,layout,path,sections,surveyed,timing,sameDeck,rankIndex,rankLap};
 })();
 if(typeof module!=='undefined')module.exports=ApexCircuits;

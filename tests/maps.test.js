@@ -2,8 +2,8 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const MAPS = require('../maps.js');
 
-const EXPECTED_IDS = ['classic', 'sepang', 'monaco', 'spa', 'silverstone', 'nurburgring24h', 'suzuka'];
-assert.strictEqual(MAPS.LIST.length, 7, 'expected 7 maps');
+const EXPECTED_IDS = ['classic', 'sepang', 'monaco', 'spa', 'silverstone', 'nurburgring24h', 'suzuka', 'singapore'];
+assert.strictEqual(MAPS.LIST.length, 8, 'expected 8 maps');
 assert.deepStrictEqual(MAPS.LIST.map(m => m.id), EXPECTED_IDS, 'map ids must match expected order');
 
 for (const m of MAPS.LIST) {

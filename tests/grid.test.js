@@ -32,7 +32,7 @@ for(;raceT<limit&&order.length<16;raceT+=STEP){
 }
 return cars.map(c=>c.done?+c.finishT.toFixed(1):'stuck '+c.idx+' / '+N);
 `);
-for(const def of maps.LIST.slice(1)){
+for(const def of maps.LIST){
   if(process.argv[2]&&def.id!==process.argv[2])continue;
   const track=maps.buildTrackData(def);
   for(const diff of [2,0,1,3,4]){

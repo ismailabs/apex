@@ -15,7 +15,7 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 ### What you can do
 
 - **Choose your car** — select from eight cars with shared arcade handling, individual styling and distinct engine sounds.
-- **Race on five circuits** — drive full-scale reconstructions of Sepang, Monaco, Spa and Silverstone or the original Classic circuit.
+- **Race on eight circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka or the 2024 Marina Bay night race in Singapore.
 - **Race against AI** — take on computer-controlled opponents with multiple difficulty settings.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
@@ -60,6 +60,7 @@ The game is intentionally kept straightforward to run and explore. The main game
 | --- | --- |
 | `index.html` | Loading screens, 120 Hz arcade handling, race loop, Three.js scene, AI, collisions, HUD and input |
 | `garage.js`, `garage.css` | 3D showroom, race configuration and settings |
+| `singapore.js` | Procedural night scenery for Marina Bay. |
 | `circuits.js`, `assets/` | Local circuit coordinates and previews. See [data licence](CIRCUIT-LICENSE.md). Regenerate outlines with `node tools/previews.js` |
 | `vehicles.js`, `dynamics.js` | Original car meshes, levels of detail, dimensions and engine telemetry |
 | `graphics.js`, `sound.js` | Adaptive graphics, preferences and original Web Audio synthesis |

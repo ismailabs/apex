@@ -4,7 +4,7 @@
 Serve the root over HTTP (python -m http.server 8000). Also check direct file launch for local modes with node tools/file-qa.js. Static HTML and classic scripts run with Three.js r128. Keep the build-free browser entry point and CommonJS exports for numerical tests. Use SI units, positive Y up, XZ road coordinates and radians. Keep simulation at 120 Hz independent of rendering and network cadence.
 
 - index.html owns the loading screens, original 120 Hz driving physics, race states, player input, cameras, HUD and the APEX_MULTIPLAYER bridge.
-- circuits.js owns the four GP centre lines and surface profiles. maps.js owns Classic, environments, AI paths and map outlines. Use metres from the timing line for landmarks.
+- circuits.js owns the GP centre lines and surface profiles. maps.js owns Classic, environments, AI paths and map outlines. singapore.js builds the Marina Bay night environment. Use metres from the timing line for landmarks.
 - vehicles.js owns the active car builders. dynamics.js owns vehicle dimensions and engine telemetry. hypercars.js and tools/hc_extracted.js are historical, never runtime sources.
 - graphics.js owns device scaling and rendering budgets. garage.js and garage.css own the showroom and menu controls. sound.js owns Web Audio.
 - lobby-ui.js, net.js and net-codec.js coordinate rooms, WebRTC and adaptive snapshots. Preserve car and track IDs and nine Float32 fields. Bump simulation compatibility when layout or physics changes. Do not apply database changes as part of local tests.
