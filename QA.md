@@ -1,3 +1,61 @@
+## Production migration · v26
+
+- [x] Applied only `20261218230000_race_condition.sql` to the linked Supabase project. Verified the sunny default, five-value constraint, authenticated execute grant and anonymous denial. A rollback-only database test with synthetic data exercised all five lobby changes, invalid input, guest rejection and rejection after the race started. The advisor flags the authenticated security-definer RPC. It uses an empty search path and checks the caller against the lobby leader. This supersedes the migration status in the local test notes below.
+
+## Race toolbar · local v26
+
+- [x] Lap time and best lap are flush with the top-right HUD inset. Settings sits 6 px to their left on desktop and 4 px on touch layouts. Checked the cockpit with two-digit minute values at 640×360 through 2560×1080, including 1024×560 split. The timer clears the centre mirror, Settings opens and closes, and timing hides on return to the menu. Camera and PWA tests passed.
+
+## Playtest updates · local v25
+
+- [x] The minimap and outlined lap percentage share the bottom left. The dial sits at the bottom right and Settings at the top right. On touch screens the instruments clear the steering and pedal controls. Measured the map, dial, buttons, timing and touch areas at 640×360, 844×390, 1024×560 split, 1280×720 and 2560×1080. No overlaps or clipping among those controls. Both split driving banners were removed. The setup, controls and results still identify each player.
+- [x] Follow Driver shows 1.75 times the previous distance at every speed. The prior per-circuit multipliers were 1.50 for Classic and Monaco, 1.55 for Singapore, 1.60 for Suzuka and Sepang, 1.65 for Silverstone and 1.70 for Spa and Nürburgring. Both map modes are transparent. The previous fill, blue stroke and progress bar are gone.
+- [x] Playwright checked all 40 circuit and condition combinations at 1024×560 Low in split-screen with Chase and Cockpit, different driver positions and Follow Driver. No page, console or WebGL errors in this pass. Inspected Classic screenshots of all five presets. Sky detail includes moving cloud layers with illuminated edges, low-angle rays at dawn and dusk, an aurora with a second violet band, stars and a textured moon. Low retains 512 px daylight shadows. The mobile HUD and the split lightning warning were checked separately. Opened Settings from the top right and resumed with Escape. Both map modes showed 35% with transparent backgrounds in the same driving pose.
+- [x] Rain uses a 96 m repeating water depth field for rendering and tyre grip. From 40 m/s to ≤1 m/s, a constant deep-water test took 20.61 m, wet 19.84 m and dry 16.23 m. After 0.2 s, lateral velocity remaining from 8 m/s measured 2.48, 2.24 and 1.46 m/s respectively. Wind, loss of grip and drag vary with speed and water. Both leading tyres emit a sheet of water and a faster crest on contact. In a moving probe starting at 44 m/s on Classic, the spray reached 3.58 m left and 4.18 m right of centre in 0.2 s.
+- [x] A single framebuffer copy feeds the animated droplets for both cameras before the HUD and mirrors. A paired WebGL readback at 1280×720 showed over 4,000 pixels per half changing by more than eight red-channel levels when applying the lens effect. Wet asphalt uses animated impact rings, sky sheen, inverted vehicles and nearby trackside silhouettes. Reflection detail is approximate. The target is 384×216 for up to four or eight cars, or 256×80 for up to three in split through High. Mirrors skip this pass. Rain stops submitting geometry 40 m beyond opaque fog.
+- [x] Replaced random strikes with one per uninterrupted lead over five seconds. Losing first resets the timer. Finishers and DNFs are excluded. A solo driver counts as first. Probed an interruption 5.008 s after the start and another on the second split driver after passing at 4 s, starting at 9.008 s. Both disabled driving for 240 physics ticks (2.000 s), displayed the lightning warning and restored throttle. A leading bot was struck in a separate run.
+- [x] The host uses the race standings and sends the strike slot and race time through the existing room control channel. Only a matching leader and race epoch are accepted. Local two-browser testing agreed on slot zero and race deadline 9.553 s, recovered from peer disconnect, showed results and rematched at Night. The nine-float snapshot is unchanged. A delayed event can reach a guest after the shared two-second interval begins.
+- [x] All 12 engine profiles passed throttle, shift, lift, boost and cooldown probes. First and second gear emit light and denser smoke under normal power. Third begins the flame range and intensity increases through seventh. At Night, braking and drifting brighten the running lights and halos, with distance fade ending at 420 m. Setup and online room options use inline SVG with time labels on supporting browsers and native symbols elsewhere.
+- [x] The serial Node run passed 32 of 33 cases. Both clients accelerated but one later slowed to 2.53 m/s before the multiplayer test sampled it. Moved the speed assertion to the acceleration phase before the strike. The isolated multiplayer rerun passed with 24.8 and 27.7 m/s measured. Direct-file Classic driving, restart and Marina Bay solo passed. No production database changes, release, physical device test or authenticated cross-network test. Live rooms still require the prepared race condition migration.
+
+### Matched frame timings
+
+Headless Chromium with ANGLE Intel UHD Graphics 0x8A56 D3D11, Classic, 1280×720, Medium. Ran `tools/upgrade-qa.js` sequentially with 30 warm-up frames and 150 measured full frames each, cockpit, mirrors and shadows enabled. Grid and split each had 32 cars with repeatable contact and slip loads. Cells show FPS and p50 / p95 / p99 frame intervals in ms. Means weight the three modes equally.
+
+| Build | Solo | Grid | Split | Mean FPS |
+|---|---|---|---|---|
+| 99e2d42 | 60.1 · 16.6 / 16.8 / 16.9 | 56.0 · 16.7 / 17.3 / 50.1 | 36.9 · 33.0 / 49.9 / 50.4 | 51.0 |
+| Sunny | 60.1 · 16.7 / 16.8 / 17.0 | 59.7 · 16.7 / 16.9 / 17.3 | 41.7 · 16.8 / 33.9 / 50.1 | 53.8 |
+| Rain | 60.1 · 16.7 / 16.9 / 17.1 | 59.7 · 16.6 / 17.0 / 18.0 | 43.5 · 16.7 / 33.6 / 66.6 | 54.4 |
+| Night | 60.1 · 16.6 / 16.8 / 16.9 | 58.9 · 16.6 / 16.9 / 33.2 | 47.9 · 16.7 / 33.5 / 33.9 | 55.6 |
+
+All three measured means were within the 10% regression target. Split timing varied between runs. Earlier baseline and pre-culling Rain split samples were 47.4 and 33.6 FPS. These short runs do not establish a speedup. Sunrise and Sunset received visual and functional checks only.
+
+## Race conditions, exhaust and lap display (v23) · local validation against 99e2d42
+
+- [x] Inspected the 120 Hz physics and timing paths, rendering passes, car builders, particle pool and room synchronization. The previous jet disappeared when its timer expired or a driving threshold changed. Size, length and sample offsets also changed randomly every draw. The new heat and flow envelopes animate continuously, including transient shifts, lift and boost. No new external assets.
+- [x] In Playwright, 58 emitted roots across 32 posed cars covering all 12 models agreed with the transformed tailpipe anchors to within 1 mm. Tested sustained load, idle, shift, lift, boost and cooldown on every engine profile. This measures alignment with model geometry, not a comparison with real vehicles.
+- [x] Rendered all eight circuits × five conditions × five configurations at 1024×560 in Playwright. Solo, 32-car AI, split with and without AI, and the two-entry online race initializer produced 200 smoke checks without captured console or page errors. These were short render and handling checks. The online initializer used synthetic roster data. Checked representative 1280×720 High chase screenshots on Classic for each preset.
+- [x] Sunny is the initial selection. Sunrise and Sunset have opposite horizontal light vectors. Night uses glowing lamps and up to two road projections for the active cameras. The beams follow the road and do not light every surrounding object. Rain uses camera-relative streaks, a grazing-angle asphalt sheen and pooled rear tyre spray.
+- [x] Flat-road 120 Hz probes gave initial acceleration of 21.99 dry vs 18.69 wet m/s² and initial braking deceleration of 50.45 vs 41.66 m/s². From 40 m/s to ≤1 m/s, braking took 16.23 vs 19.84 m. After 0.2 s an 8 m/s lateral skid retained 1.46 vs 2.24 m/s. The 75% grip, 80% brake and 85% traction settings are gameplay tuning. Dry handling matched the pinned 1,520-tick trace for every car.
+- [x] Checked the centreline samples and 0/25/50/75/100% readings across all circuits, reversing through the line, lap reset and finished state. Checked follow mode after a Suzuka bridge reset and a reset just behind the line. Grid progress stays at zero. A validated completed lap displays 100% for 0.2 s, or continuously at the finish.
+- [x] Serial Node suite passed 31/31 with APEX_GPU=1. The two-browser PeerJS test used the local coordinator, rejected a guest weather change, ran both clients in Rain, recovered from peer disconnect, showed results and switched both to Night with dry handling for the rematch. All 1,024 effect flag combinations survived the nine-Float32 codec. Direct-file Classic driving, restart and Marina Bay Solo passed.
+- [x] Measured race setup controls at 640×360, 844×390, 1024×560 split, 1280×720, 2560×1080 and 390×844. Adjusted selector and start-button widths. No measured overflow above 2 px in the final run. Physical phones and authenticated play across networks were not tested.
+- [ ] Live rooms need `supabase/migrations/20261218230000_race_condition.sql` before the new selector can write settings. No database changes or release were made. The local coordinator emulates the RPC. SQL execution against Supabase is unverified.
+
+### Full-frame benchmark
+
+Headless Chromium, ANGLE Intel UHD Graphics 0x8A56 D3D11, Classic, Medium, 1280×720, cockpit, mirrors and shadows on. Used `node tools/upgrade-qa.js before bench` with the original runtime under OUT/base, then `node tools/upgrade-qa.js after bench sunny`, `rain` and `night`. Sequential runs after other browser checks, 30 frames of warm-up and 150 measured frames per case. The two 32-car cases include injected slip and contacts. FPS is measured from complete frame intervals. Percentiles below are milliseconds.
+
+| Build / preset | Solo FPS · p50 / p95 / p99 | Grid FPS · p50 / p95 / p99 | Split FPS · p50 / p95 / p99 | Mean FPS | Change |
+|---|---|---|---|---:|---:|
+| 99e2d42 | 60.1 · 16.6 / 16.8 / 16.8 | 60.1 · 16.7 / 16.8 / 17.5 | 53.6 · 16.7 / 33.5 / 33.6 | 57.93 | — |
+| Sunny | 60.1 · 16.7 / 16.8 / 16.9 | 60.1 · 16.6 / 16.8 / 17.3 | 47.2 · 16.7 / 33.7 / 34.1 | 55.80 | −3.7% |
+| Rain | 60.1 · 16.7 / 16.8 / 16.9 | 57.4 · 16.6 / 18.4 / 33.3 | 51.5 · 16.7 / 33.6 / 33.9 | 56.33 | −2.8% |
+| Night | 60.1 · 16.7 / 16.8 / 16.9 | 60.1 · 16.7 / 16.8 / 17.1 | 51.7 · 16.7 / 33.5 / 33.8 | 57.30 | −1.1% |
+
+Each measured preset met the 10% target averaged equally across modes. Split alone fell 11.9% in Sunny, 3.9% in Rain and 3.5% in Night. After the suite, batching distant Night running lights reduced split draws from 552 to 510. Retested Night solo, grid and split and the exhaust test. Night split rose from 45.0 to 51.7 FPS. Early concurrent runs had large stalls and were excluded from this isolated comparison. Sunrise and Sunset share the Sunny rendering path and were visually checked only. No claim of comparable performance on other circuits or hardware.
+
 ## Race upgrade · local validation against b9ffdbb
 
 - [x] Reviewed the 12 driver views against the supplied references. Per-car eye position, field of view, pitch, selective body hiding and the steering display keep the road visible. No reference photographs or third-party artwork ship with the game.

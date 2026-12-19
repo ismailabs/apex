@@ -59,11 +59,11 @@ for (const icon of manifest.icons) {
 
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert(serviceWorker.split('const THREE_URL')[0].includes("'/google-logo.svg'"), 'precache the sign-in icon for offline reloads');
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v22'"), 'service worker cache version must be bumped');
-for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','singapore.js','circuits.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','lobby-ui.js']){
-  const version=['vehicles.js','garage.js','garage.css','lobby-ui.js','graphics.js','effects.js'].includes(file)?22:['dynamics.js','lobby-ui.js'].includes(file)?19:
-    ['maps.js','circuits.js','singapore.js'].includes(file)?17:
-    file==='sound.js'?14:file.startsWith('assets/')?13:10;
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v26'"), 'service worker cache version must be bumped');
+for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','singapore.js','circuits.js','environment.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','lobby-ui.js']){
+  const version=file==='garage.css'?26:['environment.js','lobby-ui.js','effects.js','sound.js','graphics.js'].includes(file)?25:['maps.js'].includes(file)?23:['vehicles.js','garage.js'].includes(file)?22:['dynamics.js'].includes(file)?19:
+    ['circuits.js','singapore.js'].includes(file)?17:
+    file.startsWith('assets/')?13:10;
   const asset=file+'?v='+version;
   assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
 }

@@ -21,10 +21,10 @@
     packet[6] = steer;
     packet[7] = laps;
     // The route index is an integer below 8192. Its fractional part can
-    // carry nine exact visual bits without adding a tenth Float32. Strip
+    // carry ten exact visual bits without adding a tenth Float32. Strip
     // these before interpolation, crossover checks or ranking.
     const effects=car?((car.brake?1:0)|(car.hb?2:0)|(car.thr>.5?4:0)|(car.onTrack?0:8)|
-      (car.vf<-.25?16:0)|(Math.min(15,Math.round(Math.abs(car.vl)/.8))<<5)):0;
+      (car.vf<-.25?16:0)|(Math.min(15,Math.round(Math.abs(car.vl)/.8))<<5)|(car.boost>0?512:0)):0;
     packet[8] = idx+effects/2048;
     return packet;
   }
@@ -229,7 +229,7 @@
         lastSeq = seq;
         latestLap = snapshot[7];
         latestIndex = values[base+8] = Math.floor(snapshot[8]);
-        latestEffects = Math.round((snapshot[8]-latestIndex)*2048)&511;
+        latestEffects = Math.round((snapshot[8]-latestIndex)*2048)&1023;
         return true;
       },
       sample(targetTime, out, maxExtrapolationMs = tickMs > 0 ? 120 : 150) {

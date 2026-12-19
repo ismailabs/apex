@@ -77,6 +77,7 @@ function createSupabaseCoordinator(countdownMs = 2200) {
         leader_id: user.id,
         map_id: args.p_map || 'classic',
         lap_count: 3,
+        condition: 'sunny',
         status: 'lobby',
         race_seed: null,
         start_at: null,
@@ -175,6 +176,15 @@ function createSupabaseCoordinator(countdownMs = 2200) {
       return null;
     }
 
+    if (fnName === 'set_race_condition') {
+      const room = rooms.get(playersByUser.get(user.id)?.room_code);
+      if (!room || room.leader_id !== user.id || room.status !== 'lobby') throw new Error('not leader or race running');
+      if (!['sunny','sunrise','sunset','rain','night'].includes(args.p_condition)) throw new Error('invalid condition');
+      room.condition = args.p_condition;
+      notifyDbChange(room.code);
+      return null;
+    }
+
     if (fnName === 'set_race_laps') {
       const me = playersByUser.get(user.id);
       const room = me ? rooms.get(me.room_code) : null;
@@ -229,7 +239,7 @@ function createSupabaseCoordinator(countdownMs = 2200) {
       const now = Date.now();
       const startAt = now + countdownMs;
       room.status = 'racing';
-      room.race_seed = Math.floor(Math.random() * 2147483647);
+      room.race_seed = 1;
       room.start_at = new Date(startAt).toISOString();
       room.finish_deadline = null;
       room.race_epoch += 1;
@@ -905,6 +915,10 @@ async function runTests() {
     await waitFor(() => guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim() === ${JSON.stringify(roomCode)}`), 10000, 'guest in roomLobby');
     await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').disabled"), 5000, 'guest lap setting becomes read-only');
     assert.strictEqual(await guest.evalFn("document.getElementById('roomLapCount').disabled"), true, 'guests cannot change race laps');
+    await host.evalFn("document.getElementById('roomCondition').value='rain';document.getElementById('roomCondition').dispatchEvent(new Event('change'))");
+    await waitFor(() => guest.evalFn("document.getElementById('roomCondition').disabled && document.getElementById('roomCondition').value==='rain'"), 5000, 'guest sees the host weather');
+    const denied = await guest.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_condition',{p_condition:'night'})");
+    assert.match(denied.error?.message || '', /not leader/);
     const invalidLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 0 })");
     assert.match(invalidLapResult.error?.message || '', /between 1 and 20/, 'database rejects lap counts below 1');
     const excessiveLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 21 })");
@@ -1008,6 +1022,7 @@ async function runTests() {
     }
     assert.strictEqual(await host.evalFn('LAPS'), 1, 'host race uses selected lap count');
     assert.strictEqual(await guest.evalFn('LAPS'), 1, 'guest race uses selected lap count');
+    for (const peer of [host,guest]) assert(await peer.evalFn("weather.id==='rain' && pl.handling.grip===.75"), 'shared wet handling');
     const racingLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 3 })");
     assert.match(racingLapResult.error?.message || '', /race running/, 'database rejects lap changes after a race starts');
     coordinator.clearRpcErrors();
@@ -1034,6 +1049,10 @@ async function runTests() {
       return hOk && gOk;
     }, 10000, 'live 120Hz snapshot exchange');
 
+    // Measure acceleration before the five-second lightning lock or a barrier
+    // can slow either car. The later telemetry window measures network rate.
+    const moving = await Promise.all([host, guest].map(peer => peer.evalFn('pl.spd')));
+    assert(moving.every(speed => speed > 5), 'both cars accelerated on track');
     if(process.env.APEX_GPU)await sleep(2400); // Allow the first graphics sampling window to settle.
     // Measure sustained 120 Hz snapshot rate over a clean 2s window
     await Promise.all([host, guest].map(p => p.evalFn(`
@@ -1070,7 +1089,7 @@ async function runTests() {
     assert.strictEqual(telemetry[0].maxRetransmits, 0, 'fast DataChannel must have maxRetransmits=0');
     assert.strictEqual(telemetry[0].rejected, 0, 'host had 0 rejected packets');
     assert.strictEqual(telemetry[1].rejected, 0, 'guest had 0 rejected packets');
-    assert(telemetry[0].spd > 5 && telemetry[1].spd > 5, 'both cars accelerated on track');
+    console.log('  -> Speeds before lightning (m/s)', moving);
 
     // Verify live car-to-car physical collision calculation with real remote snapshot
     const collisionCheck = await host.evalFn(`(() => {
@@ -1089,6 +1108,19 @@ async function runTests() {
       Object.assign(r,saved);
       return pl.x===x && pl.z===z;
     })()`),'stale peer cannot push player before render');
+    await waitFor(async () => (await host.evalFn('[pl,...onlineRemoteCars].some(c=>c.struckUntil)')) &&
+      (await guest.evalFn('[pl,...onlineRemoteCars].some(c=>c.struckUntil)')), 22000, 'leader held first for five seconds');
+    const strikes = [];
+    for (const peer of [host,guest]) {
+      const struck = await peer.evalFn('[pl,...onlineRemoteCars].filter(c=>c.struckUntil).map(c=>[c.slot,c.struckUntil])');
+      assert.strictEqual(struck.length,1);
+      assert(struck[0][1]>7,'strike follows five continuous seconds in first');
+      strikes.push(struck[0]);
+    }
+    assert.deepStrictEqual(strikes[0],strikes[1],'shared lightning target and deadline');
+    console.log('  -> Shared lightning target and deadline', strikes[0]);
+    const victim = (await host.evalFn('pl.slot'))===strikes[0][0]?host:guest;
+    await waitFor(() => victim.evalFn('raceT>=pl.struckUntil&&!pl.stunned'), 4500, 'storm ended');
     // Test temporary Realtime CHANNEL_ERROR recovery mid-race
     await host.evalFn(`window.__APEX_TEST_SUPA__.simulateChannelError(${JSON.stringify(roomCode)})`);
     await sleep(200);
@@ -1123,6 +1155,8 @@ async function runTests() {
       return hl && gl;
     }, 10000, 'both returned to lobby');
     await waitFor(()=>host.evalFn('window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1'),20000,'rematch peer');
+    await host.evalFn("document.getElementById('roomCondition').value='night';document.getElementById('roomCondition').dispatchEvent(new Event('change'))");
+    await waitFor(() => guest.evalFn("document.getElementById('roomCondition').value==='night'"), 5000, 'guest sees rematch condition');
     await selectModel(host,'rb20');
     await selectModel(guest,'499p');
 
@@ -1131,6 +1165,7 @@ async function runTests() {
     await waitFor(() => host.evalFn(`!document.getElementById('startRaceBtn').disabled`), 6000, 'host ready for Race #2');
     await host.evalFn(`document.getElementById('startRaceBtn').click()`);
     await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 10000, 'Race #2 started');
+    for (const peer of [host,guest]) assert(await peer.evalFn("weather.night && pl.handling.grip===1"), 'rematch switches both clients back to dry');
     await verifyModels('rb20','499p');
     console.log('  -> Race #2 (rematch) started cleanly!');
 

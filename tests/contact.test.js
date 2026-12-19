@@ -13,8 +13,11 @@ const dA=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 ${part('let P,N,LEN','applyTrack(APEX_MAPS')}
 applyTrack(td);
 let events=0,skN=0,skDirty=false;
-const lapEv=()=>events++,impact=()=>{},skPos=new Float32Array(18),MAXS=1;
+let raceT=0;
+const lapEv=c=>{events++;c.lapStart=raceT},impact=()=>{},skPos=new Float32Array(18),MAXS=1;
 ${part('const SLOPE_G=','function lapEv(')}
+${part('const rankLap=', 'const rankIndex=')}
+${part('function lapPercent(', 'function drawMapFor(')}
 ${part('function skidSeg','function clearSkids')}
 const c={spec:{width:2,length:5},x:0,z:0,vx:0,vz:0,st:0,idx:N-1,laps:0,maxLaps:0,gate:0,lineSide:null,onTrack:true};
 const dt=1/120;
@@ -23,9 +26,22 @@ function cross(d,dir=1){
   Object.assign(c,{x:P[0][0]+f*d,z:P[0][1]+g*d,a:T[0],vx:f*dir,vz:g*dir});
   trk(c,dt);
 }
-cross(-2);cross(-.25);assert.equal(events,0);
+cross(-2);cross(-.25);assert.equal(events,0);assert.equal(lapPercent(c),0);
 cross(.1);assert.equal(events,1);
-cross(-.1,-1);cross(.2);assert.equal(events,1);
+cross(-.1,-1);assert.equal(lapPercent(c),0);cross(.2);assert.equal(events,1);
+for(let i=0;i<N;i++){
+  Object.assign(c,{x:P[i][0],z:P[i][1],a:T[i],vx:Math.cos(T[i]),vz:Math.sin(T[i])});
+  trk(c,dt);
+  assert.equal(lapPercent(c),Math.min(99,Math.round(100*arc[i]/arc[N])));
+}
+cross(-.1);cross(.1);assert.equal(events,2);assert.equal(lapPercent(c),100);
+raceT+=.3;assert.equal(lapPercent(c),0);
+for(const percent of [75,50,25,0]){
+  const i=arc.findIndex(d=>d>=arc[N]*percent/100);
+  Object.assign(c,{idx:i,x:P[i][0],z:P[i][1],gate:Math.floor(percent*.64),lineSide:null});
+  assert.equal(lapPercent(c),percent);
+}
+c.done=true;assert.equal(lapPercent(c),100);c.done=false;
 for(let i=0;i<N;i++){
   const j=(i+1)%N,pt=at(i,1),q=at(j,1);
   Object.assign(c,{idx:i,x:pt[0],z:pt[1],a:T[i],vx:0,vz:0});

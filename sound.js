@@ -38,6 +38,8 @@ function createMix(ac,output){
    source.connect(filter);filter.connect(g);source.start(0,Math.random());return g.gain;
  }
  const air=texture(buses.wind,'lowpass',680,.55),rubber=texture(buses.tyres,'bandpass',1170,7);
+ const rainHiss=texture(buses.environment,'highpass',3200,.6);
+ const thunder=texture(buses.environment,'lowpass',155,1.25);
  const ground=texture(buses.environment,'lowpass',180,.7);
  // Harmonic falloff, exhaust resonance, intake ratio, firing irregularity.
  const colours={
@@ -123,7 +125,10 @@ function createMix(ac,output){
    driver(live?p:null,p2?-.32:0,p2?.68:1,count);
    second?.(live?p2:null,.32,.68,count);
    set(wet.gain,inTunnel?.28:0,.09);
-   set(air,live?.22*Math.min(1,p.spd/95)**2:0);
+   const rain=live&&weather.wet;
+   set(air,live?.22*Math.min(1,p.spd/95)**2+(rain?.065:0):0);
+   set(rainHiss,rain?.045+.04*(p.water||0)*Math.min(1,p.spd/45):0);
+   set(thunder,rain?weather.storm.rumble*2.4:0,.035);
    set(rubber,live&&p.skid?.65:0);
    set(ground,live&&(!p.onTrack||p.onCurb)?Math.min(.6,p.spd/70):0);
    const near=live?others.filter(c=>c!==p&&c!==p2&&c.spec&&!c.dnf&&!c.disconnected)

@@ -17,6 +17,7 @@ import {
   setActiveRoomContext,
   setMap,
   setRaceLaps,
+  setRaceCondition,
   setReady,
   setRealtimeAuth,
   signInGoogle,
@@ -101,7 +102,8 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex9';
+const SIM_VERSION = 'apex12';
+let conditionPending = false;
 const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
 const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
 const incompatible = players => players.some(p => p.user_id !== currentUser?.id && p.peer_id && !compatiblePeer(p.peer_id));
@@ -1083,7 +1085,7 @@ function updateLobbyActionButtons() {
     { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
   startBtn.hidden = false;
-  startBtn.disabled = incompatible(roomPlayers) || !readiness.canStart;
+  startBtn.disabled = conditionPending || incompatible(roomPlayers) || !readiness.canStart;
   hint.hidden = readiness.canStart;
   if (!readiness.canStart) hint.textContent = readiness.reason;
 }
@@ -1091,6 +1093,12 @@ function updateLobbyActionButtons() {
 function handleRoomBroadcast(payload) {
   if (!payload || !activeRoomCode) return;
   if (payload.userId && payload.userId === currentUser?.id) return;
+  if (payload.t === 'lightning') {
+    if (payload.userId === currentRoomLeaderId && payload.epoch === onlineRaceEpoch) {
+      gameUI.receiveLightning(payload.slot, payload.at);
+    }
+    return;
+  }
   if (payload.t === 'ready' && payload.userId) {
     const player = roomPlayers.find(item => item.user_id === payload.userId);
     if (player) {
@@ -1187,6 +1195,7 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
           finishDeadlinePerf: raceClock.finishDeadlinePerf,
           raceEpoch: onlineRaceEpoch,
           lapCount: room.lap_count,
+          condition: room.condition || 'sunny',
           clockOffsetMs: onlineClockOffsetMs,
         },
       );
@@ -1333,6 +1342,8 @@ function renderRoomState(code, state, error) {
   reconcilePeerMesh(players);
   $('roomCode').textContent = String(room.code).trim();
   const lapCount = Number.isInteger(room.lap_count) && room.lap_count >= 1 && room.lap_count <= 20 ? room.lap_count : 3;
+  if (!conditionPending) $('roomCondition').value = room.condition || 'sunny';
+  $('roomCondition').disabled = conditionPending || !isLeader || room.status !== 'lobby';
   $('roomLapCount').value = String(lapCount);
   $('roomLapCount').disabled = !isLeader || room.status !== 'lobby';
   $('roomMapName').textContent = gameUI.getMapName(room.map_id);
@@ -1676,7 +1687,7 @@ $('startRaceBtn').addEventListener('click', async () => {
     Boolean(peer?.open && !peer.destroyed),
     { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
-  if (!activeRoomCode || !isLeader || incompatible(roomPlayers) || !readiness.canStart) return;
+  if (conditionPending || !activeRoomCode || !isLeader || incompatible(roomPlayers) || !readiness.canStart) return;
   gameUI.prepareOnlineControls();
   startRacePending = true;
   updateLobbyActionButtons();
@@ -1717,6 +1728,21 @@ $('onlineBack').addEventListener('click', returnToMenu);
 $('lobbyBack').addEventListener('click', returnToMenu);
 $('lobbyHomeSignOut').addEventListener('click', signOutFromOnline);
 $('roomLobbySignOut').addEventListener('click', signOutFromOnline);
+
+$('roomCondition').addEventListener('change', async event => {
+  const select = event.currentTarget;
+  if (!isLeader || currentRoomStatus !== 'lobby' || conditionPending) return;
+  conditionPending = select.disabled = true;
+  $('startRaceBtn').disabled = true;
+  try {
+    await setRaceCondition(select.value);
+  } catch (error) {
+    setRoomMessage(friendlyError(error));
+  } finally {
+    conditionPending = false;
+    if (activeRoomCode) void pollRoomState(activeRoomCode);
+  }
+});
 
 $('roomLapCount').addEventListener('change', async event => {
   const select = event.currentTarget;

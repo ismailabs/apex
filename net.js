@@ -140,6 +140,11 @@ export async function setMap(map) {
   if (error) throw error;
 }
 
+export async function setRaceCondition(condition) {
+  const { error } = await client.rpc('set_race_condition', { p_condition: condition });
+  if (error) throw error;
+}
+
 export async function setRaceLaps(lapCount) {
   if (!Number.isInteger(lapCount) || lapCount < 1 || lapCount > 20) {
     throw new RangeError('Lap count must be between 1 and 20.');
@@ -325,6 +330,7 @@ window.APEX_MULTIPLAYER_NET = {
   rateController,
   endRace,
   setRaceLaps,
+  setRaceCondition,
   returnToLobby,
   recordFinish,
   reportPlayerDisconnected,

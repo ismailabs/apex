@@ -28,13 +28,18 @@ const Graphics=(()=>{
   }
   const level=()=>prefs.quality==='Auto'?auto:presets.indexOf(prefs.quality);
   function viewDistance(){
-    return [1200,1800,2700,3700,4800][level()];
+    const limit=[1200,1800,2700,3700,4800][level()];
+    // Don't submit invisible track sectors beyond the opaque rain curtain.
+    return weather.wet?Math.min(limit,weather.settings.far+40):limit;
   }
   let currentRange=0;
   function view(){
     const range=currentRange=viewDistance();
-    scene.fog.far=range;
-    scene.fog.near=Math.max(activeMap.sky.fogNear,range*(activeMap.weather?.type==='rain'?.25:.4));
+    const p=weather.settings;
+    // Retain a 512px sun shadow even on Low for the daylight presets.
+    renderer.shadowMap.enabled=level()>0||(!weather.night&&!weather.wet);
+    scene.fog.far=Math.min(range,p.far||range);
+    scene.fog.near=p.near||range*.4;
     for(const c of [camera,camera2]){c.far=range;c.updateProjectionMatrix()}
   }
   function begin(){
@@ -49,7 +54,6 @@ const Graphics=(()=>{
     }
     if(typeof Garage!=='undefined')Garage.invalidate();
     current=q;view();
-    renderer.shadowMap.enabled=q>0;
     renderer.shadowMap.type=q<3?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.shadow.mapSize.setScalar([512,512,1024,2048,4096][q]);
     if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
@@ -174,7 +178,7 @@ const Graphics=(()=>{
     const key=distance+':'+cell(a)+(b?'/'+cell(b):'');
     if(key===lastCell)return;
     lastCell=key;
-    const detail=[350,520,820,1200,1650][level()];
+    const detail=Math.min(distance,[350,520,820,1200,1650][level()]);
     for(const mesh of scenery){
       const {center,radius}=mesh.geometry.boundingSphere,reach=(detail+radius+32)**2;
       const near=c=>(center.x-c.x)**2+(center.z-c.z)**2<=reach;

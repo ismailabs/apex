@@ -58,4 +58,28 @@ for(const spec of Object.values(Dynamics.profiles)){
   const current=run(spec,driver(source));
   for(let i=0;i<current.length;i++)assert.deepEqual(current[i],reference[i],spec.id+' tick '+i);
 }
+// Compare the same level road and driver inputs, including longitudinal
+// stopping distance and the decay of a controlled lateral skid.
+const phys=driver(source);
+function measure(handling,water=0){
+  const c={handling,water,spd:0,pw:1,x:0,z:0,a:0,vx:0,vz:0,st:0,onTrack:true,grade:0};
+  const tick=(th,br)=>phys(c,dt,{th,br,st:0,hb:false});
+  tick(1,0);
+  const acceleration=c.vf/dt;
+  c.vx=40;c.vz=8;c.spd=40;c.x=0;
+  tick(0,1);
+  const deceleration=(40-c.vf)/dt;
+  for(let i=1;i<24;i++)tick(0,1);
+  const slip=c.vl;
+  for(let i=0;i<240&&c.vf>1;i++)tick(0,1);
+  assert(c.vf<=1);
+  return {acceleration,deceleration,slip,metres:c.x};
+}
+const {presets}=require('../environment');
+const dry=measure(presets.sunny.handling),rain=measure(presets.rain.handling);
+assert(rain.slip>dry.slip&&rain.metres>dry.metres);
+assert(rain.acceleration<dry.acceleration&&rain.deceleration<dry.deceleration);
+const puddle=measure(presets.rain.handling,1);
+assert(puddle.slip>rain.slip&&puddle.metres>rain.metres);
+console.log({dry,rain,puddle});
 console.log('Original handling matched across all cars and '+reference.length+' ticks each');

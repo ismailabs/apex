@@ -43,8 +43,8 @@ assert.strictEqual(codec.toSnapshot([1, 2, 3]), null, 'unsupported input types a
 
 // Visual flags stay separate from the integer progress value even at the
 // highest representable route index and after a reconnect.
-for(let flags=0;flags<512;flags++){
- const car={brake:flags&1,hb:flags&2,thr:flags&4,onTrack:!(flags&8),vf:flags&16?-2:2,vl:(flags>>5)*.8};
+for(let flags=0;flags<1024;flags++){
+ const car={brake:flags&1,hb:flags&2,thr:flags&4,onTrack:!(flags&8),vf:flags&16?-2:2,vl:((flags>>5)&15)*.8,boost:flags&512};
  const frame=codec.encodeInto(codec.createPacket(),1,1,2,3,.5,12,0,2,8191,car);
  const q=codec.createSnapshotBuffer(4),out=codec.createPacket();
  assert.equal(frame.byteLength,36);assert(q.push(frame,100));assert(q.sample(100,out));

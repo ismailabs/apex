@@ -122,7 +122,7 @@ const APEX_MAPS = (() => {
       function randX(){return ctx.rand()*512}
     },1,1);
     ribbon(i=>-left[i],i=>right[i],-.04,{tint:street?0x43464a:0x61724a,map:street?null:tex(256,256,speckle("#839552",7500,"#a7ad6833","#31412355",3),1,1),layer:1});
-    const road=ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3});
+    const road=ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3,asphalt:true});
     if(opts.lightRoad)opts.lightRoad(road);
     ribbon(i=>LINE[i]-1.75,i=>LINE[i]+1.75,.024,{tint:0x151620,opacity:.14,layer:4});
     const post=[],booths=[];
@@ -2464,46 +2464,6 @@ function mcPrism(THREE, w, h, d) {
   };
   for (const m of LIST) m.buildEnv = BUILDERS[m.id];
 
-  // ---- Weather particles (final) ------------------------------------------
-  const MAX_WEATHER = 600, BOX = 90; // camera-relative volume half-size
-  function makeWeather(THREE, scene) {
-    const pos = new Float32Array(MAX_WEATHER * 3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ size: 1, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true });
-    const pts = new THREE.Points(geo, mat);
-    pts.frustumCulled = false; pts.visible = false; scene.add(pts);
-    let cfg = { type: 'none', count: 0, speed: 0 };
-    const rnd = () => (Math.random() * 2 - 1) * BOX;
-    return {
-      set(w) {
-        cfg = w; pts.visible = w.type !== 'none' && w.count > 0;
-        mat.color.setHex(w.color || 0xffffff); mat.size = w.size || 1;
-        for (let i = 0; i < MAX_WEATHER; i++) { pos[i*3] = rnd(); pos[i*3+1] = Math.random() * BOX; pos[i*3+2] = rnd(); }
-        geo.attributes.position.needsUpdate = true;
-      },
-      // cam = THREE.Vector3 camera position, dt in seconds. Particles wrap around the camera.
-      update(cam, dt) {
-        if (!pts.visible) return;
-        const n = Math.min(cfg.count, MAX_WEATHER), s = cfg.speed;
-        for (let i = 0; i < n; i++) {
-          let x = pos[i*3], y = pos[i*3+1], z = pos[i*3+2];
-          y -= s * dt;
-          if (cfg.type === 'snow') { x += Math.sin(y * .3 + i) * dt * 1.5; }
-          if (cfg.type === 'dust') { x += s * dt * 1.2; y = Math.max(0.5, Math.min(25, y + Math.sin(i + x) * dt)); }
-          if (y < 0) y += BOX; if (y > BOX) y -= BOX;
-          if (x > BOX) x -= 2*BOX; if (x < -BOX) x += 2*BOX;
-          if (z > BOX) z -= 2*BOX; if (z < -BOX) z += 2*BOX;
-          pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
-        }
-        geo.setDrawRange(0, n);
-        geo.attributes.position.needsUpdate = true;
-        pts.position.set(cam.x, Math.max(0, cam.y - 10), cam.z);
-      },
-      dispose() { scene.remove(pts); geo.dispose(); mat.dispose(); },
-    };
-  }
-
   // ---- buildTrackData(mapDef) ---------------------------------------------
   function buildTrackData(mapDef) {
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -2588,8 +2548,10 @@ function mcPrism(THREE, w, h, d) {
     const shift=mapDef.id==='classic'?65:0;
     const P = p.slice(shift).concat(p.slice(0, shift));
     const N = P.length;
-    let LEN = 0;
-    for (let i = 0; i < N; i++) LEN += Math.hypot(P[(i + 1) % N][0] - P[i][0], P[(i + 1) % N][1] - P[i][1]);
+    // Accumulate once for the minimap as well as total track length.
+    const arc = new Float64Array(N + 1);
+    for (let i = 0; i < N; i++) arc[i + 1] = arc[i] + Math.hypot(P[(i + 1) % N][0] - P[i][0], P[(i + 1) % N][1] - P[i][1]);
+    const LEN = arc[N];
     const SEG = LEN / N;
     const T = P.map((_, i) => {
       const a = P[(i + N - 1) % N], b = P[(i + 1) % N];
@@ -2641,10 +2603,10 @@ function mcPrism(THREE, w, h, d) {
           return (2 * f3 - 3 * f2 + 1) * Y[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * Y[j] + (f3 - f2) * m1;
         }
       : (i, f = 0) => { i = ((i % N) + N) % N; return lerp(Y[i], Y[(i + 1) % N], f); };
-    return { ...section, P, N, LEN, SEG, T, NR, CURV, VL, LINE, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
+    return { ...section, P, N, LEN, arc, SEG, T, NR, CURV, VL, LINE, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
   }
 
-  const api = { LIST, loop, makeWeather, buildTrackData, MAX_WEATHER, outlinePath };
+  const api = { LIST, loop, buildTrackData, outlinePath };
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })();

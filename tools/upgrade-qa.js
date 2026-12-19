@@ -85,10 +85,14 @@ const out=process.env.OUT, tag=process.argv[2]||'after', errors=[];
  }
  }
  if(process.argv[3]!=='shots')for(const mode of ['solo','grid','split']){
-  const result=await p.evaluate(async mode=>{
+  const result=await p.evaluate(async ([mode,condition])=>{
    if(S!=='menu')quitToHome();paused=false;setMode(mode==='split');pick(0);pickMap(0);$('opponents').value=mode==='solo'?'solo':'ai';
    let seed=419;
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+   if($('condition')){
+    $('condition').value=condition;
+    if(!$('condition').value)throw Error('Unknown condition '+condition);
+   }
    init();S='race';setCam(CAM_COCKPIT);MIR.single=MIR.p1=MIR.p2=true;
    // In the old game duplicate 16 opponents using the existing independent clone path.
    if(mode!=='solo'&&cars.length===16)for(let s=16;s<32;s++){
@@ -130,8 +134,9 @@ const out=process.env.OUT, tag=process.argv[2]||'after', errors=[];
    return {mode,cars:cars.length,mirrors:MIR.on,shadows:renderer.shadowMap.enabled,peak,impacts,frames:ms.length,
      fps:+(1000*ms.length/ms.reduce((a,b)=>a+b)).toFixed(1),p50:pct(.5),p95:pct(.95),p99:pct(.99),
      calls:Math.round(draws/ms.length),triangles:Math.round(tris/ms.length)};
-  },mode);
-  console.log(JSON.stringify(result));await shot(mode);
+  },[mode,process.argv[4]||'sunny']);
+  console.log(JSON.stringify(result));
+  if(process.argv[3]!=='bench')await shot(mode);
  }
  if(errors.length)throw Error(errors.join('\n'));
  }finally{await browser.close()}
