@@ -12,14 +12,14 @@ fs.mkdirSync(folder,{recursive:true});
   const errors=[];
   p.on('console',m=>{if(m.text().includes('THREE.WebGLProgram'))errors.push(m.text().slice(0,300))});
   p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
-  await p.route('**/*',r=>{
+  if(!process.env.APEX_URL)await p.route('**/*',r=>{
     const url=new URL(r.request().url());
     if(url.pathname.endsWith('/three.min.js'))return r.fulfill({path:require.resolve('three'),contentType:'application/javascript'});
     if(['/net.js','/lobby-ui.js'].includes(url.pathname))return r.fulfill({body:'',contentType:'application/javascript'});
     if(url.hostname!=='127.0.0.1')return r.abort();
     return r.fulfill({path:url.pathname.slice(1)||'index.html'});
   });
-  await p.goto('http://127.0.0.1:8124/',{waitUntil:'domcontentloaded',timeout:120000});
+  await p.goto(process.env.APEX_URL||'http://127.0.0.1:8124/',{waitUntil:'domcontentloaded',timeout:120000});
   await p.waitForTimeout(800);
   const snap=async n=>{
     if(process.env.APEX_NOSNAP)return;
@@ -31,7 +31,89 @@ fs.mkdirSync(folder,{recursive:true});
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
     return [ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),gl.getContextAttributes().antialias,navigator.deviceMemory];
   }));
-  if(mobile){
+  if(process.argv.includes('--weather')){
+    await p.waitForFunction(()=>!Loading.active);
+    for(const [width,height] of [[640,360],[844,390],[1024,560],[1080,720],[1081,600],[1352,630],[2560,1080]]){
+      await p.setViewportSize({width,height});
+      const fit=await p.evaluate(()=>{
+        pickMap(5);$('condition').value='nightRain';
+        const controls=[...document.querySelectorAll('#gridSetup button,#gridSetup select,#modeList button,#circuit,#condition selectedcontent')];
+        return controls.filter(e=>e.offsetWidth&&(e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+1||e.scrollHeight>e.clientHeight+2)).map(e=>[e.id||e.tagName,e.clientWidth,e.scrollWidth]);
+      });
+      assert.deepEqual(fit,[],'Navigation overflow at '+width+': '+JSON.stringify(fit));
+      if(width===640||width===1352)await snap('weatherMenu'+width);
+    }
+    await p.setViewportSize(mobile?{width:640,height:360}:{width:1024,height:560});
+    const lamps=await p.evaluate(mobile=>{
+      setMode(!mobile);pickMap(2);pick(1);init();S='race';
+      return POOL_A.map(m=>{
+        const sides=[false,false];
+        m.body.traverse(o=>{
+          if(o.material!==HC.lamp)return;
+          const a=o.geometry.attributes.position;
+          for(let i=0;i<a.count;i++)if(a.getX(i)>1)sides[+(a.getZ(i)>0)]=true;
+        });
+        return [m.carId,...sides];
+      });
+    },mobile);
+    console.log('Lenses',lamps);
+    assert(lamps.length===12&&lamps.every(([,l,r])=>l&&r));
+    const states=await p.evaluate(()=>{
+      if(!weather.night||!weather.wet)throw Error('Missing combined condition');
+      window.moveDriver=d=>{
+        const i=station(d);
+        Object.assign(pl,{idx:i,x:P[i][0],z:P[i][1],a:T[i],vx:0,vz:0,onTrack:true});
+        camStates[0].snap=true;weather.surface(pl);
+        return [weather.covered(pl),pl.handling.grip,pl.water,pl.crosswind];
+      };
+      return [1530,1600,1800,2070,2130].map(moveDriver);
+    });
+    assert.deepEqual(states.map(s=>s[1]),[.75,1,1,1,.75]);
+    assert(states.slice(1,4).every(s=>s[0]&&!s[2]&&!s[3]));
+    await p.evaluate(()=>moveDriver(1800));
+    await snap(mobile?'dryMobile':'drySplit');
+    if(!mobile)assert(await p.evaluate(()=>pl2.handling.grip===.75&&!weather.covered(pl2)));
+    await p.evaluate(()=>moveDriver(1490));
+    await snap(mobile?'wetMobile':'wetSplit');
+    const strike=await p.evaluate(()=>{
+      const at=raceT=Math.max(6,raceT),storm=weather.storm;
+      storm.reset(77,[pl]);const before=storm.clap;
+      storm.receive(pl.slot,at,at);storm.step(at);
+      storm.receive(pl.slot,at,at);storm.step(at+.1);
+      return storm.clap-before;
+    });
+    assert.equal(strike,1);
+    const audio=await p.evaluate(async()=>{
+      async function level(clap,silent){
+        const ctx=new OfflineAudioContext(1,11025,44100),out=ctx.createGain();
+        const limiter=ctx.createDynamicsCompressor();
+        limiter.threshold.value=-8;limiter.ratio.value=14;limiter.attack.value=.003;
+        limiter.connect(ctx.destination);out.connect(limiter);
+        const update=createMix(ctx,out),previous=muted;
+        const count=weather.storm.clap,rumble=weather.storm.rumble;
+        try{
+          muted=silent;out.gain.value=silent?0:.8;weather.storm.clap=clap;weather.storm.rumble=0;
+          update(true,pl,[],false,false,0);
+        }finally{muted=previous;weather.storm.clap=count;weather.storm.rumble=rumble}
+        const samples=(await ctx.startRendering()).getChannelData(0).slice(300,2800);
+        return Math.sqrt(samples.reduce((total,x)=>total+x*x,0)/samples.length);
+      }
+      return [await level(0,false),await level(1,false),await level(1,true)];
+    });
+    console.log('Ambient, strike and muted RMS',audio);
+    assert(audio[1]>audio[0]*1.5&&audio[2]===0);
+    if(!mobile){
+      for(const id of ['sunny','sunrise','sunset','night','rain','nightRain']){
+        const flags=await p.evaluate(id=>{
+          quitToHome();setMode(false);pickMap(0);$('condition').value=id;init();
+          return [weather.id,weather.night,weather.wet,weather.covered(pl)];
+        },id);
+        assert.deepEqual(flags,[id,['night','nightRain'].includes(id),['rain','nightRain'].includes(id),false]);
+        await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      }
+    }
+    console.log('Combined weather, tunnel transitions and strike deduplication passed');
+  }else if(mobile){
     await p.waitForSelector('#loading',{state:'hidden'});
     const full=()=>p.waitForFunction(()=>!!document.fullscreenElement);
     const exit=()=>p.evaluate(()=>document.exitFullscreen());
@@ -82,12 +164,14 @@ fs.mkdirSync(folder,{recursive:true});
     await p.waitForFunction(()=>!Loading.active&&S==='count');
     console.log('Mobile first tap, repeated toggles, denial recovery, start, live HUD and windowed restart passed');
   }else if(process.argv.includes('--bench')){
-    console.log('Circuit mode tier FPS p95ms draws triangles buildMs geometries textures speed state');
+    console.log('Circuit mode tier FPS p50ms p95ms p99ms draws triangles buildMs geometries textures speed state');
     for(const [idx,split] of [[3,false],[4,false],[1,false],[2,false],[0,false],[3,true],[4,true],[1,true],[2,true],[3,false]]){
  if(process.env.APEX_MAP&&Number(process.env.APEX_MAP)!==idx)continue;
- const result=await p.evaluate(async([idx,split])=>{
+ const result=await p.evaluate(async([idx,split,preset,cockpit])=>{
   if(S!=='menu')quitToHome();
-  setMode(split);pickMap(idx);init();S='race';K.KeyW=1;K.ArrowUp=1;
+  if(cockpit){Graphics.prefs.quality='Medium';Graphics.save('quality')}
+  setMode(split);pickMap(idx);$('condition').value=preset;init();S='race';K.KeyW=1;K.ArrowUp=1;
+  if(cockpit){MIR.single=MIR.p1=MIR.p2=true;setCam(CAM_COCKPIT)}
   const wait=()=>new Promise(r=>requestAnimationFrame(r));
   await wait();
   let t=lastDraw,start=t,ms=[];
@@ -99,12 +183,14 @@ fs.mkdirSync(folder,{recursive:true});
     t=n;
   }while((t-start<6500||ms.length<30)&&performance.now()-start<30000);
   if(ms.length<30)throw Error('Not enough rendered frames');
+  if(cockpit&&(!MIR.on||!renderer.shadowMap.enabled))throw Error('Missing mirror or shadow pass');
   ms.sort((a,b)=>a-b);
-  return [activeMap.id,split?'split':'solo',Graphics.presets[Graphics.level()],(1000*ms.length/ms.reduce((a,b)=>a+b)).toFixed(1),ms[Math.floor(ms.length*.95)].toFixed(1),Graphics.stats.calls,Graphics.stats.triangles,Graphics.stats.load,Graphics.stats.geometries,Graphics.stats.textures,+pl.spd.toFixed(1),S];
- },[idx,split]);assert.equal(result.at(-1),'race');assert(result.at(-2)>0);console.log(result.join(' '));await snap('track'+idx+split);
+  return [activeMap.id,split?'split':'solo',Graphics.presets[Graphics.level()],(1000*ms.length/ms.reduce((a,b)=>a+b)).toFixed(1),...[.5,.95,.99].map(q=>ms[Math.floor(ms.length*q)].toFixed(1)),Graphics.stats.calls,Graphics.stats.triangles,Graphics.stats.load,Graphics.stats.geometries,Graphics.stats.textures,+pl.spd.toFixed(1),S];
+ },[idx,split,process.env.APEX_WEATHER||"sunny",process.argv.includes("--cockpit")]);assert.equal(result.at(-1),'race');assert(result.at(-2)>0);console.log(result.join(' '));await snap('track'+idx+split);
 }
   }else if(process.argv.includes('--views')){
     await p.setViewportSize({width:960,height:540});
+    if(process.env.APEX_WEATHER)await p.selectOption('#condition',process.env.APEX_WEATHER);
     await p.evaluate(()=>{Graphics.prefs.quality='Medium';Graphics.save('quality')});
     const dims=await p.evaluate(()=>POOL_A.map(m=>{
       const bounds=new THREE.Box3();
@@ -160,6 +246,11 @@ fs.mkdirSync(folder,{recursive:true});
       }
       await p.evaluate(()=>{pickMap(3);init();cd=900;setCam(0)});
       await snap('chase-'+i);
+      if(process.env.APEX_WEATHER){
+        await p.evaluate(()=>{S='race';K.KeyB=1;camStates[0].look=1;camStates[0].snap=true});
+        await snap('headlights-'+i);
+        await p.evaluate(()=>{K.KeyB=0;camStates[0].look=0});
+      }
       await p.evaluate(()=>setCam(CAMN.findIndex(n=>/cockpit/i.test(n))));
       await snap('cockpit-'+i);
       await p.evaluate(()=>{setCam(0);quitToHome()});
@@ -223,6 +314,7 @@ require("node:fs").writeFileSync(path.join(folder,'audio.wav'),wav);
 console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
   }else{
     await p.waitForSelector('#loading',{state:'hidden'});
+    if(!process.argv.includes('--lobby')){
     await p.click('#carLabel');await p.click('#b2');
     await p.click('#chooseMap');await p.click('#m4');
     await p.click('#diffLabel');await p.click('#d1');
@@ -245,7 +337,7 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
     await p.check('section:visible input[type=checkbox]');
     await p.click('#settingsClose');
     assert(await p.evaluate(()=>JSON.parse(localStorage.apexSettings2).fps));
-    for(const [w,h] of [[640,360],[844,390],[1024,560],[1366,768],[1920,1080],[2560,1080]]){
+    for(const [w,h] of [[640,360],[844,390],[1024,560],[1024,768],[768,1024],[1366,768],[1920,1080],[2560,1080]]){
  await p.setViewportSize({width:w,height:h}); await p.waitForTimeout(150);
  await p.evaluate(()=>{setMode(false);pick(4)});
  if(w===640)await snap('small');
@@ -257,7 +349,9 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
 await p.setViewportSize({width:900,height:510});
 for(let i=0;i<12;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
 
+    }
     await p.evaluate(()=>{
+ $('roomCondition').value='nightRain';
  $('start').hidden=true;$('online').hidden=false;$('onlineSignIn').hidden=true;
  for(const id of ['roomLobby','roomMapLine','startRaceBtn','lobbyMapPicker','retryPeersBtn'])$(id).hidden=false;
  $('roomCode').textContent='2034';$('roomLobbySignedIn').textContent='Signed in as Long user name';$('roomMapName').textContent='Spa, Belgium';$('roomMessage').textContent='A player is reconnecting.';
@@ -267,7 +361,7 @@ for(let i=0;i<12;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap
  pick(0);Garage.updateLobby(drivers,'0');
  window.fixtureDrivers=drivers;
 });
-for(const [width,height] of [[640,360],[844,390],[1024,560],[1366,768],[1920,1080],[2560,1080]]){
+for(const [width,height] of [[640,360],[844,390],[1024,560],[1024,768],[768,1024],[1366,768],[1920,1080],[2560,1080]]){
  await p.setViewportSize({width,height});
  const checks=await p.evaluate(()=>['onlineSignIn','lobbyHome','roomLobby'].map(id=>{
   for(const target of ['onlineSignIn','lobbyHome','roomLobby'])$(target).hidden=id!==target;

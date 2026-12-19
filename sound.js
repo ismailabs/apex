@@ -40,6 +40,9 @@ function createMix(ac,output){
  const air=texture(buses.wind,'lowpass',680,.55),rubber=texture(buses.tyres,'bandpass',1170,7);
  const rainHiss=texture(buses.environment,'highpass',3200,.6);
  const thunder=texture(buses.environment,'lowpass',155,1.25);
+ // Reuse the noise buffer and let the master limiter handle the initial crack.
+ const crack=texture(buses.environment,'lowpass',1650,.85);
+ let heard=0;
  const ground=texture(buses.environment,'lowpass',180,.7);
  // Harmonic falloff, exhaust resonance, intake ratio, firing irregularity.
  const colours={
@@ -125,10 +128,21 @@ function createMix(ac,output){
    driver(live?p:null,p2?-.32:0,p2?.68:1,count);
    second?.(live?p2:null,.32,.68,count);
    set(wet.gain,inTunnel?.28:0,.09);
-   const rain=live&&weather.wet;
+   const storm=live&&weather.wet;
+   const rain=storm&&(!inTunnel||p2&&!weather.covered(p2));
+   if(heard!==weather.storm.clap){
+     heard=weather.storm.clap;
+     if(storm&&!muted){
+       const t=ac.currentTime;
+       crack.cancelScheduledValues(t);
+       crack.setValueAtTime(0,t);
+       crack.linearRampToValueAtTime(3.8,t+.006);
+       crack.exponentialRampToValueAtTime(.001,t+.62);
+     }
+   }
    set(air,live?.22*Math.min(1,p.spd/95)**2+(rain?.065:0):0);
    set(rainHiss,rain?.045+.04*(p.water||0)*Math.min(1,p.spd/45):0);
-   set(thunder,rain?weather.storm.rumble*2.4:0,.035);
+   set(thunder,storm?weather.storm.rumble*6:0,.018);
    set(rubber,live&&p.skid?.65:0);
    set(ground,live&&(!p.onTrack||p.onCurb)?Math.min(.6,p.spd/70):0);
    const near=live?others.filter(c=>c!==p&&c!==p2&&c.spec&&!c.dnf&&!c.disconnected)
@@ -156,6 +170,5 @@ function setMute(m){
 }
 function updateAudio(){
  if(!AC||!mix)return;
- const d=pl.idx*SEG;
- mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',activeMap.id==='monaco'&&d>=1560&&d<2100,Graphics.level(),splitRace?pl2:null);
+ mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',weather.covered(pl),Graphics.level(),splitRace?pl2:null);
 }

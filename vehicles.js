@@ -53,7 +53,12 @@ const carbon=PH(0x161920,{map:weave,shininess:27,specular:0x050608});
 const rubber=PH(0x121318,{shininess:19,specular:0x101015});
 const graphite=PH(0x20222a,{shininess:71,specular:0x202430});
 const ink=PH(0x050609,{shininess:16,specular:0x08090b});
-const lamp=BA(0xe9f6ff);
+const lamp=PH(0xe9f6ff,{emissive:0xd6edff,emissiveIntensity:.35});
+const lensGlass=PH(0x080f1a,{emissive:0x9accff,emissiveIntensity:0,shininess:120});
+function headlights(on){
+  lamp.emissiveIntensity=on?1.3:.35;
+  lensGlass.emissiveIntensity=on?.68:0;
+}
 const tail=BA(0xff1530), ruby=BA(0x810310);
 const screen=PH(0x080f1a,{shininess:120,specular:0x526277});
 const seq=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n,i));
@@ -243,7 +248,7 @@ function ferrari499(L){
     wheel.add(ring);
     const lower=ring.clone();lower.geometry=ring.geometry.clone();lower.rotation.z=Math.PI;wheel.add(lower);
   }
-  const {M,D,A,G,b,body}=c, black=BA(0x08090d),white=BA(0xf0fbff);
+  const {M,D,A,G,b,body}=c, black=BA(0x08090d),white=lamp;
   for(const h of [c.helmet,c.visor])h.position.set(-.19,.87,-.16);
   G.opacity=.88;
   G.color.setHex(0x08101b);
@@ -437,7 +442,7 @@ function ferrari499(L){
     // Light blades, lower lamp recesses and the splitter.
     const lamp=[[2.421,.31,.393],[2.396,.319,.485],[2.364,.327,.657],[2.326,.341,.797],[2.277,.365,.908],[2.222,.402,.949]];
     skin([0,1].map(t=>lamp.slice(1,5).map(([x,y,z])=>[x+.024-.009*t,y+.017+.044*t,z*s]).sort((a,b)=>b[2]-a[2])),ink,false,3);
-    skin(lamp.map(([x,y,z])=>[[x,y-.034,s*z],[x+.004,y+.016,s*z]]),black);
+    skin(lamp.map(([x,y,z])=>[[x,y-.034,s*z],[x+.004,y+.016,s*z]]),lensGlass);
     skin(lamp.map(([x,y,z])=>[[x+.016,y-.007,s*z],[x+.016,y+.012,s*z]]),white);
     skin([[2.361,.63],[2.342,.829],[2.28,.94]].map(([x,z])=>[[x,.151,s*z],[x+.018,.327,s*z]]),black);
     for(let j=0;j<3;j++)for(let k=0;k<4;k++)b(.012,.012,.014,white,2.376-k*.009,.185+j*.029,s*(.731+.038*k));
@@ -788,7 +793,7 @@ function roadCar(id,L){
   }
   const grille=PH(0x151821,{shininess:12,specular:0x070909});
   const lampLine=(s,pts,r,mat=lamp)=>draw(pts.map(([x,z])=>top(x,s*z,.027)),r,mat);
-  const head=(s,rows)=>topStrip(s,rows,screen,.015);
+  const head=(s,rows)=>topStrip(s,rows,lensGlass,.015);
   const exhaust=(z,y,r,wide=1)=>{
     const [x]=face(false,z,y,.069);
     (c.outlets??=[]).push([x-.009,y,z,r]);
@@ -905,7 +910,7 @@ function roadCar(id,L){
       // Oval lamp pockets straddle the steepest part of the raised fenders.
       const lens=(u,v,h)=>top(1.886+.131*u,s*(.736+.143*v-.014*u),h);
       const loop=(scale,h)=>seq(28,t=>lens(scale*Math.cos(2*Math.PI*t),scale*Math.sin(2*Math.PI*t),h));
-      skin(seq(16,t=>{const a=t*2-1;return seq(6,u=>lens(a,(2*u-1)*Math.sqrt(Math.max(0,1-a*a)),.017))}),screen);
+      skin(seq(16,t=>{const a=t*2-1;return seq(6,u=>lens(a,(2*u-1)*Math.sqrt(Math.max(0,1-a*a)),.017))}),lensGlass);
       draw(loop(1.015,.021),.012,ink);
       draw(loop(.922,.028),.007,metal);
       draw(loop(.847,.03),.004,lamp);
@@ -936,7 +941,7 @@ function roadCar(id,L){
     }else if(lambo){
       // The outer edge crosses a sharp crease, so sample both sides of the fold.
       topStrip(s,[[1.652,.877,.895],[1.735,.816,.901],[1.849,.73,.91],[1.938,.673,.906],[2.024,.622,.904],
-        [2.093,.577,.905],[2.141,.6,.862],[2.196,.626,.812],[2.227,.643,.74]],screen,.021);
+        [2.093,.577,.905],[2.141,.6,.862],[2.196,.626,.812],[2.227,.643,.74]],lensGlass,.021);
       beam([[1.702,.88],[1.942,.801],[2.034,.759],[2.154,.646]],.011);
       beam([[2.034,.759],[2.101,.877]],.011);
       ball(top(2.123,s*.762,.023),[.029,.021,.031],metal);
@@ -1076,7 +1081,7 @@ function mergeCar(car) {
   car.midParts=[];
   const sample=(o,transform)=>{
     const g=o.geometry,p=g.parameters,mat=o.material;
-    if(mat===car.rain||(mat.map&&mat!==carbon))return; // these share the full-resolution livery
+    if(mat===lamp||mat===lensGlass||mat===car.rain||(mat.map&&mat!==carbon))return; // these share the full-resolution livery
     if((g.type==='TubeGeometry'&&p.radius<.018&&mat!==tail&&mat!==lamp)||
        (g.type==='SphereGeometry'&&o.scale.x<.09)||g.type==='TorusGeometry')return;
     const mesh=g.clone().applyMatrix4(transform);
@@ -1312,6 +1317,15 @@ function formula(id,L){
     word(bull?'Mobil 1':ferrari?'V-Power':'IWC',496,81,396);
   })});
   const noseLines=[1,2,3].map(k=>nose.map(row=>[row[0],row[k]]));
+  // Conform two narrow running lights to the shoulders of the Formula nose.
+  for(const side of [-1,1]){
+    const edge=seq(9,t=>{
+      const x=1.93+.31*t,[y,h,w]=noseLines.map(a=>evalProfile(a,x));
+      return [x,y+h*.71,side*w*.95];
+    });
+    tube(body,edge,.029,ink);
+    tube(body,edge.map(([x,y,z])=>[x,y+.012,z+side*.016]),.019,lamp);
+  }
   panel(body,seq(14,t=>{
     const x=1.327+t*(bull?.731:1.04);
     const [y,h,w]=noseLines.map(a=>evalProfile(a,x));
@@ -1339,7 +1353,7 @@ function formula(id,L){
   c.helmet=scoop(-.075,.729,0,bull?A:ferrari?trim:classic?PH(0x633781):metal,.143,.15,.133);
   c.visor=scoop(.008,.747,0,visorMat,.079,.052,.13);
   for(const s of [-1,1]){
-    c.cockpitHide.push(tube(body,[[-.19,.786,.059*s],[-.097,.807,.119*s],[.018,.792,.107*s],[.064,.783,0]],.009,ferrari?lamp:A));
+    c.cockpitHide.push(tube(body,[[-.19,.786,.059*s],[-.097,.807,.119*s],[.018,.792,.107*s],[.064,.783,0]],.009,ferrari?BA(0xe9f6ff):A));
     tube(body,[[-.311,.656,.216*s],[-.194,.669,.231*s],[.101,.663,.218*s],[.361,.632,.128*s]],.021,D);
   }
   c.cockpitHide.push(strut([.36,.635,0],[.286,.843,0],.016,D,body));
@@ -1471,7 +1485,7 @@ const DEFS = [
   { id: 'chiron',    name: 'W16 Mistral',    build: L=>roadCar('chiron',L),    ui: '#2f7bff', liv: { m: '#1f5fd0', d: '#22366b', a: '#16baff' } },
   { id: 'jesko',     name: 'Jesko Absolut',     build: L=>roadCar('jesko',L),     ui: '#fafbff', liv: { m: '#fafbff', d: '#15181d', a: '#a5e328' } }
 ];
-return { DEFS: [...DEFS, ...NEWCARS], carbon, roadProfiles, mergeCar };
+return { DEFS: [...DEFS, ...NEWCARS], carbon, roadProfiles, mergeCar, headlights, lamp, lensGlass };
 })();
 
 const LINEUP=['mp44','laferrari','chiron','jesko','gt3rs','svj','valkyrie','m720s','w11','rb20','w16','499p'];
@@ -1650,7 +1664,7 @@ function refineVehicle(m,id){
   const midCar=bake();
   m.lampCenters=[];
   for(const part of m.body.children){
-    if(part.material===m.rain||(part.material?.map&&part.material!==HC.carbon&&!m.cockpitHide.includes(part))){
+    if(part.material===HC.lamp||part.material===HC.lensGlass||part.material===m.rain||(part.material?.map&&part.material!==HC.carbon&&!m.cockpitHide.includes(part))){
       if(part.material===m.rain){
         part.geometry.computeBoundingBox();
         const box=part.geometry.boundingBox,center=box.getCenter(new V3());

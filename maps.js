@@ -37,7 +37,7 @@ const APEX_MAPS = (() => {
       ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x6e7178, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'monaco', name: 'Monte Carlo, Monaco', desc: 'Faithful street circuit: Sainte Devote, Casino hill, the Fairmont hairpin, the tunnel and the harbour chicane.',
+    { id: 'monaco', tunnels:[[1560,2100]], name: 'Monte Carlo, Monaco', desc: 'Faithful street circuit: Sainte Devote, Casino hill, the Fairmont hairpin, the tunnel and the harbour chicane.',
       difficulty: 'Hard', weatherLabel: 'Sunny',
       ...GPData.layout('monaco'),
       sky: { horizon: 0xd2e7f5, top: 0x2f86d6, sunColor: 0xfff0cc, sunDir: [-0.3, 0.75, 0.4], sunIntensity: 1.1,
@@ -991,7 +991,7 @@ function mcPrism(THREE, w, h, d) {
       const pxIdx = (x, y) => { const c = mcPx2Cp(x, y); return svgIdx(ctx, c[0], c[1]); };
 
       // Tunnel: entrance below the Fairmont/Portier, exit at the Nouvelle Chicane
-      const iS=track.station(1560),iE=track.station(2100);
+      const [iS,iE]=ctx.mapDef.tunnels[0].map(d=>track.station(d));
       const span = ((iE - iS) % N + N) % N, TR = WALL + 3;
       const tunnelK = i => { const k = ((i - iS) % N + N) % N; return k <= span ? k : -1; };
 

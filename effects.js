@@ -140,7 +140,7 @@ function putPoint(x,y,z,size,color,alpha,angle,type){
  a.position.setXYZ(i,x,y,z);a.col.setXYZ(i,color[0],color[1],color[2]);
  a.style.setXYZW(i,size,alpha,angle,type);
 }
-const pipeTip=new V3(),headWhite=[.89,.95,1],hot=[1,.61,.09],blueCore=[.04,.32,1],flame=[1,.19,.01],tipRed=[1,.046,.009],yellow=[1,.88,.26],lampRed=[1,.006,.012];
+const pipeTip=new V3(),hot=[1,.61,.09],blueCore=[.04,.32,1],flame=[1,.19,.01],tipRed=[1,.046,.009],yellow=[1,.88,.26],lampRed=[1,.006,.012];
 function attachedEffects(c,q,dt){
  const m=c.m;
  if(!m.group.visible)return;
@@ -172,14 +172,6 @@ function attachedEffects(c,q,dt){
     putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size,lampRed,c.lit?.94:.55,0,3);
     if(c.lit)putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size*1.85,lampRed,.37,0,3);
    }else putPoint(pipeTip.x,pipeTip.y,pipeTip.z,.64,lampRed,.58,0,3);
-  }
- }
- if(night){
-  const formula=c.spec.openWheel;
-  for(let side=-1;side<=1;side+=2){
-   pipeTip.set(formula?c.spec.base*.5+.36:c.spec.length*.46,formula?.32:.52,side*c.spec.width*.34).applyMatrix4(root.matrixWorld);
-   putPoint(pipeTip.x,pipeTip.y,pipeTip.z,.36,headWhite,1,0,3);
-   putPoint(pipeTip.x,pipeTip.y,pipeTip.z,1.2,headWhite,.36,0,3);
   }
  }
  const strength=heat*clamp((80-distance)/25,0,1);

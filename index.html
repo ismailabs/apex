@@ -18,13 +18,13 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Apex GP â€” Ferrari 499P leading Formula 1 cars and hypercars. 12 cars Â· 7 circuits Â· zero downloads.">
+<meta property="og:image:alt" content="Apex GP — Ferrari 499P leading Formula 1 cars and hypercars. 12 cars · 7 circuits · zero downloads.">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Apex GP">
 <meta name="twitter:description" content="Choose your car, master iconic circuits, and race against AI or friends online. Play free, directly in your browser.">
 <meta name="twitter:image" content="https://apex.ismailstudio.my/og-image.png?v=4">
-<meta name="twitter:image:alt" content="Apex GP â€” Ferrari 499P leading Formula 1 cars and hypercars. 12 cars Â· 7 circuits Â· zero downloads.">
+<meta name="twitter:image:alt" content="Apex GP — Ferrari 499P leading Formula 1 cars and hypercars. 12 cars · 7 circuits · zero downloads.">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
@@ -266,7 +266,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=26" rel="stylesheet">
+<link href="garage.css?v=28" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -367,7 +367,7 @@ const Loading=(()=>{
  </div>
  <div id="gridSetup">
   <button id="chooseMap"><img id="outline" alt=""><span><small>Circuit</small><strong id="circuit"></strong></span></button>
-  <label class="opponentSetting" for="opponents">Rivals<select id="opponents" aria-label="Opponents"><option value="ai">AI Â· 32 cars</option><option value="solo">Solo</option></select></label>
+  <label class="opponentSetting" for="opponents">Rivals<select id="opponents" aria-label="Opponents"><option value="ai">AI · 32 cars</option><option value="solo">Solo</option></select></label>
   <button id="diffLabel"></button>
  <label class="lapSetting" for="condition">Weather <select id="condition"></select></label>
  <label class="lapSetting" for="lapCount">Laps <select id="lapCount" aria-label="Race laps"></select></label>
@@ -407,7 +407,7 @@ const Loading=(()=>{
  </div>
  <div class="box" id="lobbyHome" hidden>
   <h1>Online</h1><p id="lobbyWelcome">Create a room or join with a four-digit code.</p>
-  <div class="accountBar"><span id="lobbyHomeSignedIn"></span><span aria-hidden="true">Â·</span><button type="button" id="lobbyHomeSignOut">Sign out</button></div>
+  <div class="accountBar"><span id="lobbyHomeSignedIn"></span><span aria-hidden="true">·</span><button type="button" id="lobbyHomeSignOut">Sign out</button></div>
   <div class="btnRow"><button type="button" class="go" id="createRoomBtn">Create Room</button></div>
   <p class="lvLabel">Join by code</p>
   <div class="btnRow"><input id="roomCodeInput" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Four-digit room code"><button type="button" class="sec" id="joinRoomBtn" disabled>Join Room</button></div>
@@ -418,7 +418,7 @@ const Loading=(()=>{
   <h1>Lobby</h1><span id="roomCode"></span>
   <label class="lapSetting" for="roomCondition">Weather <select id="roomCondition"></select></label>
   <label class="lapSetting" for="roomLapCount">Race laps <select id="roomLapCount" aria-label="Race laps"></select></label>
-  <div class="accountBar"><span id="roomLobbySignedIn"></span><span aria-hidden="true">Â·</span><button type="button" id="roomLobbySignOut">Sign out</button></div>
+  <div class="accountBar"><span id="roomLobbySignedIn"></span><span aria-hidden="true">·</span><button type="button" id="roomLobbySignOut">Sign out</button></div>
   <p id="roomMapLine" hidden>Circuit <b id="roomMapName"></b></p>
   <div class="roomShowcase">
    <figure>
@@ -435,7 +435,7 @@ const Loading=(()=>{
  </div>
 </div>
 <div id="spectateBar" hidden>
- <b id="spectateLabel">Finished â€” Spectating</b>
+ <b id="spectateLabel">Finished — Spectating</b>
  <span id="spectateTimer">Race ends in 30s</span>
  <button type="button" id="spectateNextBtn">Next Racer</button>
  <button type="button" id="spectateStandingsBtn">Live Standings</button>
@@ -447,8 +447,8 @@ const Loading=(()=>{
   <div class="st"><div><b id="tt">0:00.000</b><span>Total time</span></div><div><b id="eb">--</b><span>Best lap</span></div></div>
  </div>
  <div class="splitEnd" id="splitEnd" hidden>
-  <div class="splitEndCol" id="endP1Col"><h3>Player 1</h3><div class="splitRank" id="posP1">1st</div><div class="splitMeta">Total <b id="ttP1">0:00.000</b> Â· Best <b id="ebP1">--</b></div></div>
-  <div class="splitEndCol" id="endP2Col" style="--c:#38bdf8"><h3>Player 2</h3><div class="splitRank" id="posP2">2nd</div><div class="splitMeta">Total <b id="ttP2">0:00.000</b> Â· Best <b id="ebP2">--</b></div></div>
+  <div class="splitEndCol" id="endP1Col"><h3>Player 1</h3><div class="splitRank" id="posP1">1st</div><div class="splitMeta">Total <b id="ttP1">0:00.000</b> · Best <b id="ebP1">--</b></div></div>
+  <div class="splitEndCol" id="endP2Col" style="--c:#38bdf8"><h3>Player 2</h3><div class="splitRank" id="posP2">2nd</div><div class="splitMeta">Total <b id="ttP2">0:00.000</b> · Best <b id="ebP2">--</b></div></div>
  </div>
  <div id="podium"></div>
  <ol id="table"></ol>
@@ -567,7 +567,7 @@ const Loading=(()=>{
 </div>
 <div id="splitResizeWarn" hidden>
  <h2>Window Too Small for Split Screen</h2>
- <p id="splitResizeText">Split Screen requires at least 1024 Ã— 560 CSS pixels. Resize your browser window to resume, or return to the home menu.</p>
+ <p id="splitResizeText">Split Screen requires at least 1024 × 560 CSS pixels. Resize your browser window to resume, or return to the home menu.</p>
  <button type="button" class="sec" id="splitQuitBtn">Quit to Home</button>
 </div>
 
@@ -580,8 +580,8 @@ const Loading=(()=>{
 <script src="dynamics.js?v=19"></script>
 <script src="graphics.js?v=25"></script>
 <script src="singapore.js?v=17"></script>
-<script src="environment.js?v=25"></script>
-<script src="maps.js?v=23"></script>
+<script src="environment.js?v=28"></script>
+<script src="maps.js?v=28"></script>
 <script src="net-codec.js"></script>
 <script>
 'use strict';
@@ -589,7 +589,7 @@ const $=id=>document.getElementById(id);
 const multiplayerDebugEnabled=new URLSearchParams(location.search).get('debug')==='1';
 let multiplayerDebug=null,debugOverlay=null,debugWindowStart=0,debugFrameCount=0,debugSentStart=0,debugReceivedStart=0;
 if(multiplayerDebugEnabled){
- multiplayerDebug=window.APEX_MULTIPLAYER_DEBUG={realtime:'waiting',peerOpen:false,peerId:'â€”',peersOpen:0,peersTotal:0,packetsSent:0,packetsReceived:0,packetsDropped:0,bytesSent:0,bytesReceived:0,sentPerSecond:0,receivedPerSecond:0,txKBps:0,rxKBps:0,globalMaxHz:120,cpuStepMs:0,fps:0,remotes:Object.create(null)};
+ multiplayerDebug=window.APEX_MULTIPLAYER_DEBUG={realtime:'waiting',peerOpen:false,peerId:'—',peersOpen:0,peersTotal:0,packetsSent:0,packetsReceived:0,packetsDropped:0,bytesSent:0,bytesReceived:0,sentPerSecond:0,receivedPerSecond:0,txKBps:0,rxKBps:0,globalMaxHz:120,cpuStepMs:0,fps:0,remotes:Object.create(null)};
  debugOverlay=document.createElement('div');debugOverlay.id='apexNetDebug';
  debugOverlay.style.cssText='position:fixed;z-index:1000;top:8px;left:8px;max-width:calc(100vw - 16px);padding:6px 9px;background:rgba(0,0,0,.82);color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre-wrap';
  document.body.appendChild(debugOverlay);
@@ -605,11 +605,12 @@ let LAPS=DEFAULT_LAPS;
 const normalizeLapCount=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=MAX_LAPS?n:DEFAULT_LAPS};
 // Keep native selection, keyboard navigation and the lobby's change events.
 const conditionIcons={
- sunny:['â˜€','12:00 PM','M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'],
- sunrise:['ðŸŒ…','6:30 AM','M2 20h20M3 16h18M7 16a5 5 0 0 1 10 0M12 8V2M9 5l3-3 3 3M4 9l2 2m12 0 2-2'],
- sunset:['ðŸŒ‡','6:45 PM','M2 20h20M3 16h18M7 16a5 5 0 0 1 10 0M12 2v6M9 5l3 3 3-3M4 9l2 2m12 0 2-2'],
- rain:['ðŸŒ§','Overcast','M6 15a4 4 0 0 1-1-7 6 6 0 0 1 11.6-1A4 4 0 0 1 19 15M9 14l-1 5m5-4-1 7m5-8-1 5'],
- night:['â˜¾','12:00 AM','M12 3A9 9 0 1 0 21 13 7 7 0 0 1 12 3M18 2v6m-3-3h6']
+ sunny:['☀','12:00 PM','M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'],
+ sunrise:['🌅','6:30 AM','M2 20h20M3 16h18M7 16a5 5 0 0 1 10 0M12 8V2M9 5l3-3 3 3M4 9l2 2m12 0 2-2'],
+ sunset:['🌇','6:45 PM','M2 20h20M3 16h18M7 16a5 5 0 0 1 10 0M12 2v6M9 5l3 3 3-3M4 9l2 2m12 0 2-2'],
+ rain:['🌧','Overcast','M6 15a4 4 0 0 1-1-7 6 6 0 0 1 11.6-1A4 4 0 0 1 19 15M9 14l-1 5m5-4-1 7m5-8-1 5'],
+ nightRain:['☾','Overcast','M16 2A8 8 0 1 0 21 13 8 8 0 0 1 16 2M6 17l-1 4m6-3-1 5m6-6-1 4'],
+ night:['☾','12:00 AM','M12 3A9 9 0 1 0 21 13 7 7 0 0 1 12 3M18 2v6m-3-3h6']
 };
 for(const select of [$('condition'),$('roomCondition')]){
  const rich=CSS.supports('appearance','base-select')&&'HTMLSelectedContentElement' in window;
@@ -735,7 +736,7 @@ function ribbon(a,b,y,o={}){
   g.computeVertexNormals();Graphics.surface(g);
  const m=new THREE.MeshLambertMaterial({map:o.map||null,vertexColors:!!o.color,color:o.tint!==undefined?o.tint:0xffffff,emissive:o.emissive||0,side:THREE.DoubleSide,
   polygonOffset:true,polygonOffsetFactor:-(o.layer||1),polygonOffsetUnits:-(o.layer||1),transparent:o.opacity!==undefined,opacity:o.opacity===undefined?1:o.opacity,depthWrite:o.opacity===undefined});
- if(o.asphalt)weather.road(m);
+ if(o.asphalt)weather.road(m,g);
  const mesh=new THREE.Mesh(g,m);
  mesh.receiveShadow=true;
  if(activeMap.profile){
@@ -801,7 +802,7 @@ function gantry(opts={}){
  const steel=lam(opts.steel||0x2b3038);
  for(const s of[-1,1]){box(.7,9,.7,steel,0,4.5,s*(WALL+.9),g);box(1.6,.4,1.6,lam(0x777d86),0,.2,s*(WALL+.9),g)}
  box(1,2.6,WALL*2+2.6,steel,0,8.2,0,g);
- const banner=canvasTex(1024,96,(c,w,h)=>{c.fillStyle='#0d1015';c.fillRect(0,0,w,h);for(let x=0;x<7;x++)for(let y=0;y<4;y++){c.fillStyle=(x+y)%2?'#fff':'#111';c.fillRect(x*24,y*24,24,24);c.fillRect(w-168+x*24,y*24,24,24)}c.fillStyle='#fff';c.font="800 70px 'Barlow Condensed','Arial Narrow',Arial";c.textAlign='center';c.textBaseline='middle';c.fillText('APEX GP  â€¢  START / FINISH',w/2,h/2+4,640)});
+ const banner=canvasTex(1024,96,(c,w,h)=>{c.fillStyle='#0d1015';c.fillRect(0,0,w,h);for(let x=0;x<7;x++)for(let y=0;y<4;y++){c.fillStyle=(x+y)%2?'#fff':'#111';c.fillRect(x*24,y*24,24,24);c.fillRect(w-168+x*24,y*24,24,24)}c.fillStyle='#fff';c.font="800 70px 'Barlow Condensed','Arial Narrow',Arial";c.textAlign='center';c.textBaseline='middle';c.fillText('APEX GP  •  START / FINISH',w/2,h/2+4,640)});
  const bMat=new THREE.MeshBasicMaterial({map:banner});disposeList.push(bMat);
  const bGeo=new THREE.PlaneGeometry(WALL*2-1,2.4);disposeList.push(bGeo);
  for(const s of[-1,1]){const p=new THREE.Mesh(bGeo,bMat);p.position.set(s*.52,8.2,0);p.rotation.y=s*Math.PI/2;g.add(p)}
@@ -836,7 +837,7 @@ function loadMap(i,condition=$('condition').value){
  if(typeof clearSkids==='function')clearSkids();
  activeMapIdx=i;activeMap=APEX_MAPS.LIST[i];
  applyTrack(APEX_MAPS.buildTrackData(activeMap));
- weather.set(condition);
+ weather.set(condition,activeMap.tunnels);
  offTrackCol=activeMap.ground.particle.map(v=>v/255);
  let ms=(i+1)*9301+49297;
  mapRand=()=>(ms=(ms*16807)%2147483647)/2147483647;
@@ -872,8 +873,8 @@ function loadMap(i,condition=$('condition').value){
 }
 
 </script>
-<script src="vehicles.js?v=22"></script>
-<script src="effects.js?v=25"></script>
+<script src="vehicles.js?v=28"></script>
+<script src="effects.js?v=28"></script>
 <script>
 let selected=1;
 
@@ -890,7 +891,7 @@ function skidSeg(a,b,w,idx){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
 </script>
-<script src="sound.js?v=25"></script>
+<script src="sound.js?v=28"></script>
 <script>
 
 /* ================= GAME STATE ================= */
@@ -962,7 +963,7 @@ for(const [i,name] of ['Ines Costa','Ben Adams','Maya Silva','Idris Noor','Leo R
 const DIFFS=[
  {id:'ignition',name:'IGNITION',tag:'Rookie',col:'#58d68d',desc:'Forgiving pace, but rivals still hold a clean line and punish big mistakes.',
   pw:.76,corner:.81,brake:.76,line:1.25,wob:1.25,steer:1.08,look:.92,react:.85,gap:6.8,obsLook:10,obsClear:2.0,mistake:.018},
- {id:'slipstream',name:'SLIPSTREAM',tag:'1Ã— Baseline',col:'#a8d65c',desc:'A brisk midfield battle with steady braking, smart passing and occasional slips.',
+ {id:'slipstream',name:'SLIPSTREAM',tag:'1× Baseline',col:'#a8d65c',desc:'A brisk midfield battle with steady braking, smart passing and occasional slips.',
   pw:.90,corner:.96,brake:1.04,line:.95,wob:.95,steer:1.13,look:.98,react:.96,gap:6.0,obsLook:12,obsClear:2.2,mistake:.007},
  {id:'apex',name:'APEX',tag:'Competitive',col:'#f5c542',desc:'Sharp, competitive rivals that brake late, attack gaps and rarely falter.',
   pw:.934,corner:1.018,brake:1.17,line:.79,wob:.79,steer:1.18,look:1.04,react:1.10,gap:5.4,obsLook:13,obsClear:2.5,mistake:.002},
@@ -1084,7 +1085,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
   const model=secondLivery(POOL_A[idx]);model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
   const marker=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xff3b30}));marker.position.y=3.1;marker.visible=false;model.group.add(marker);
   const name=entry.display_name||'Racer';onlineNames[slot].idx=gridIdx(slot);
-  onlineRemoteCars.push({slot,id:entry.user_id,name,color:CARS[idx].liv.m,spec:Dynamics.profiles[CARS[idx].id],model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
+  onlineRemoteCars.push({slot,id:entry.user_id,name,color:CARS[idx].liv.m,spec:Dynamics.profiles[CARS[idx].id],model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),idx:ti,x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
  }
  weather.storm.reset(seed,[pl,...onlineRemoteCars].sort((a,b)=>a.slot-b.slot));
  startOnlineTicker();
@@ -1248,10 +1249,10 @@ function getSpectateTarget(){
  if(!target)target=onlineRemoteCars.find(spectatable);
  if(target){
   onlineSpectateUserId=target.id;
-  setText('spectateLabel',`${pl.dnf?'DNF':'Finished'} â€” Spectating: ${target.name}`);
+  setText('spectateLabel',`${pl.dnf?'DNF':'Finished'} — Spectating: ${target.name}`);
   return target;
  }
- setText('spectateLabel',pl.dnf?'DNF â€” Waiting for race end':'Finished â€” Waiting for results');
+ setText('spectateLabel',pl.dnf?'DNF — Waiting for race end':'Finished — Waiting for results');
  return pl;
 }
 function cycleSpectateTarget(){
@@ -1510,7 +1511,7 @@ function lapEv(c){
   if(splitRace){
    if(c.isP&&S==='race'){
     const place=order.indexOf(c);
-    flashFor(c.playerIdx,'FINISHED â€” '+ord[place]+' ('+fmt(c.finishT)+')',999);
+    flashFor(c.playerIdx,'FINISHED — '+ord[place]+' ('+fmt(c.finishT)+')',999);
    }
    if(S==='race'){
     if(cars.every(car=>car.done))endRace();
@@ -1684,12 +1685,13 @@ function fx(c,dt=STEP){
  // Night running lights, including distant cars, share the particle draw.
  c.m.distant.children[1].visible=c.lit&&!weather.night;
  exhaustPulse(c,dt);
- const spray=weather.wet&&c.onTrack&&sp>4;
- const water=spray?(c.renderData?RaceEnvironment.waterAt(c.x,c.z):c.water||0):0;
+ const damp=weather.wet&&c.onTrack&&sp>4?weather.wetness(c):0;
+ const spray=damp>0;
+ const water=spray?(c.renderData?RaceEnvironment.waterAt(c.x,c.z)*damp:c.water||0):0;
  if((!spray&&!c.skid&&c.onTrack)||sp<5){c.lw=c.rw=null;c.smoke=c.fanR=c.fanL=0;return}
  const q=Graphics.level(),distance=fxDistance(c);
  if(distance>70+q*32){c.lw=c.rw=null;return}
- const force=spray?clamp((sp-4)/54,.05,1):c.onTrack?clamp((slip-2.8)/9+(c.hb?.64:0),.04,1):clamp(sp/35,.1,1);
+ const force=spray?damp*clamp((sp-4)/54,.05,1):c.onTrack?clamp((slip-2.8)/9+(c.hb?.64:0),.04,1):clamp(sp/35,.1,1);
  const density=(distance<20?1:distance<50?.44:.17)*(spray&&splitRace&&q<3?(c.isP?.78:.52):1);
  c.smoke=(c.smoke||0)+smokeRate[q]*force*dt*density*(1+water*1.6)*(1+Math.min(.55,sp/100));
  const count=Math.min(5,Math.floor(c.smoke));c.smoke-=count;
@@ -1700,7 +1702,7 @@ function fx(c,dt=STEP){
   for(let j=0;j<2;j++){
    const p=c.m.wheels[j].parent.position,side=Math.sign(p.z);
    const x=c.x+f*p.x*scale.x-g*p.z*scale.z,z=c.z+g*p.x*scale.x+f*p.z*scale.z;
-   const level=Math.max(water*.88,RaceEnvironment.waterAt(x,z));
+   const level=Math.max(water*.88,damp*RaceEnvironment.waterAt(x,z));
    const key=j?'fanR':'fanL';
    if(level<.32){c[key]=0;continue}
    const strength=Math.sqrt(level*force);
@@ -1841,8 +1843,7 @@ function step(dt){
     const u=(c.done||(onlineRaceMode&&onlineInputPaused))?{th:0,br:1,st:0,hb:false,hold:true}:(racing&&c.isP)?playerInput(c.playerIdx>=0?c.playerIdx:0):ai(c,dt);
     const before=c.vf;
     if(weather.wet){
-     c.water=c.onTrack?RaceEnvironment.waterAt(c.x,c.z):0;
-     c.crosswind=weather.storm.wind;
+     weather.surface(c);
      c.stunned=!c.done&&raceT+1e-8<c.struckUntil;
     }
     phys(c,dt,u);Dynamics.telemetry(c,dt,before);trk(c,dt);
@@ -1940,7 +1941,7 @@ let mapT={s:1,ox:0,oy:0,w:0,h:0,d:1};
 function drawMapBaseFor(canvas,baseCanvas,tObj){
  const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w)return false;
  canvas.width=baseCanvas.width=Math.round(w*d);canvas.height=baseCanvas.height=Math.round(h*d);
- const label=Math.max(21,Math.round(h*.21)),pad=h<100?7:10;
+ const label=Math.max(24,Math.round(h*.22)),pad=h<100?7:10;
  const s=Math.min((w-pad*2)/(BX[1]-BX[0]),(h-label-pad*2)/(BZ[1]-BZ[0]));
  Object.assign(tObj,{s,label,ox:w/2-(BX[0]+BX[1])/2*s,oy:(h-label)/2-(BZ[0]+BZ[1])/2*s,w,h,d});
  const g=baseCanvas.getContext('2d');g.setTransform(d,0,0,d,0,0);g.lineJoin='round';
@@ -3080,7 +3081,7 @@ const GAMEPAD=(()=>{
 
 function syncSettingsUI(){
  const inRace=driving();
- $('settingsTitle').textContent=inRace?(onlineRaceMode?'Settings (Race Live)':'Paused â€” Settings'):'Settings';
+ $('settingsTitle').textContent=inRace?(onlineRaceMode?'Settings (Race Live)':'Paused — Settings'):'Settings';
  $('settingsClose').classList.toggle('resume',inRace);
  $('settingsClose').textContent=inRace?'Resume':'Close';
  $('raceActions').hidden=!inRace;
@@ -3180,11 +3181,11 @@ function renderExtraView(cam,driver){
 }
 function render(dt){
  Graphics.apply();resize();
- if(S==='menu'){hideMirrors();Garage.render(dt);return}
+ if(S==='menu'){HC.headlights(false);hideMirrors();Garage.render(dt);return}
  Garage.invalidate();
  const focus=onlineSpectating?getSpectateTarget():pl;
  Graphics.cull(focus,splitRace?pl2:null);
- updateParts(dt);weather.update(focus,splitRace?pl2:null,dt);
+ HC.headlights(weather.night||weather.wet);updateParts(dt);weather.update(focus,splitRace?pl2:null,dt);
  for(const fn of mapTicks)fn(dt,clock);
  if(skDirty){skGeo.setDrawRange(0,Math.min(skN,MAXS)*6);skGeo.attributes.position.needsUpdate=true;skDirty=false}
  if(splitRace&&driving()&&pl2){
@@ -3245,8 +3246,8 @@ function updateMultiplayerDebug(now){
  debugSentStart=multiplayerDebug.packetsSent;debugReceivedStart=multiplayerDebug.packetsReceived;
  debugBytesSentStart=multiplayerDebug.bytesSent||0;debugBytesReceivedStart=multiplayerDebug.bytesReceived||0;
  debugWindowStart=now;debugFrameCount=0;
- const lines=[`Peer: ${multiplayerDebug.peerOpen?'Y':'N'} ${multiplayerDebug.peerId} (${multiplayerDebug.iceProvider||'stun'}) Â· Realtime: ${multiplayerDebug.realtime} Â· Peers open: ${multiplayerDebug.peersOpen}/${multiplayerDebug.peersTotal} Â· FPS: ${multiplayerDebug.fps} Â· Cap: ${multiplayerDebug.globalMaxHz||120}Hz Â· CPU: ${multiplayerDebug.cpuStepMs||0}ms Â· BW: ${multiplayerDebug.txKBps}/${multiplayerDebug.rxKBps} KB/s${Number.isFinite(multiplayerDebug.clockOffsetMs)?` Â· clock offset ${multiplayerDebug.clockOffsetMs} ms (RTT ${multiplayerDebug.clockRttMs} ms)`:''}`];
- for(const id of Object.keys(multiplayerDebug.remotes)){const r=multiplayerDebug.remotes[id],age=r.lastSnapshotAt?Math.round(now-r.lastSnapshotAt):'â€”';lines.push(`${id}: ${r.path||'p2p'} Â· state ${r.connectionState|| (r.connOpen?'open':'waiting')} Â· conn ${r.connOpen?'Y':'N'} Â· RTC ${r.rtc||'â€”'} Â· ICE ${r.ice||'â€”'} Â· candidate ${r.candidate||'â€”'}${Number.isFinite(r.rttMs)?` Â· rtt ${r.rttMs} ms`:''} Â· ${r.targetHz||120}Hz Â· tx/rx/drop/rej ${r.txPerSecond}/${r.rxPerSecond}/${r.dropped||0}/${r.rejectPerSecond}/s Â· buf ${r.bufferedAmount||0}B Â· jit ${r.jitterMs||0}ms Â· dly ${r.playoutDelayMs||0}ms Â· age ${age} ms${r.paused?' Â· paused':''}${r.lastReject?` Â· reject: ${r.lastReject}`:''}${r.warning?` Â· ${r.warning}`:''}`)}
+ const lines=[`Peer: ${multiplayerDebug.peerOpen?'Y':'N'} ${multiplayerDebug.peerId} (${multiplayerDebug.iceProvider||'stun'}) · Realtime: ${multiplayerDebug.realtime} · Peers open: ${multiplayerDebug.peersOpen}/${multiplayerDebug.peersTotal} · FPS: ${multiplayerDebug.fps} · Cap: ${multiplayerDebug.globalMaxHz||120}Hz · CPU: ${multiplayerDebug.cpuStepMs||0}ms · BW: ${multiplayerDebug.txKBps}/${multiplayerDebug.rxKBps} KB/s${Number.isFinite(multiplayerDebug.clockOffsetMs)?` · clock offset ${multiplayerDebug.clockOffsetMs} ms (RTT ${multiplayerDebug.clockRttMs} ms)`:''}`];
+ for(const id of Object.keys(multiplayerDebug.remotes)){const r=multiplayerDebug.remotes[id],age=r.lastSnapshotAt?Math.round(now-r.lastSnapshotAt):'—';lines.push(`${id}: ${r.path||'p2p'} · state ${r.connectionState|| (r.connOpen?'open':'waiting')} · conn ${r.connOpen?'Y':'N'} · RTC ${r.rtc||'—'} · ICE ${r.ice||'—'} · candidate ${r.candidate||'—'}${Number.isFinite(r.rttMs)?` · rtt ${r.rttMs} ms`:''} · ${r.targetHz||120}Hz · tx/rx/drop/rej ${r.txPerSecond}/${r.rxPerSecond}/${r.dropped||0}/${r.rejectPerSecond}/s · buf ${r.bufferedAmount||0}B · jit ${r.jitterMs||0}ms · dly ${r.playoutDelayMs||0}ms · age ${age} ms${r.paused?' · paused':''}${r.lastReject?` · reject: ${r.lastReject}`:''}${r.warning?` · ${r.warning}`:''}`)}
  debugOverlay.textContent=lines.join('\n');
 }
 function frame(t){
@@ -3280,7 +3281,7 @@ function syncSplitInputUI(disconnectedIdx){
  for(let i=0;i<2;i++){
   if(playerDevices[i]!=='kbd'&&!valid.has(playerDevices[i])){
    playerDevices[i]='kbd';
-   if(splitRace&&driving())flashFor(i,'Controller disconnected â€” using Keyboard',3.5);
+   if(splitRace&&driving())flashFor(i,'Controller disconnected — using Keyboard',3.5);
   }
  }
  if(playerDevices[0]!=='kbd'&&playerDevices[0]===playerDevices[1])playerDevices[1]='kbd';
@@ -3335,13 +3336,13 @@ function syncViewportRestrictions(){
  const w=window.innerWidth,h=window.innerHeight,ok=isSplitViewportOk(w,h);
  $('modeSplitBtn').disabled=!ok;
  $('splitWarn').hidden=ok;
- $('modeSplitBtn').title=ok?'':'Requires 1024 Ã— 560 pixels';
- if(!ok)$('splitWarn').textContent=`Split Screen requires at least ${SPLIT_MIN_W} Ã— ${SPLIT_MIN_H} CSS pixels (current: ${w} Ã— ${h}).`;
+ $('modeSplitBtn').title=ok?'':'Requires 1024 × 560 pixels';
+ if(!ok)$('splitWarn').textContent=`Split Screen requires at least ${SPLIT_MIN_W} × ${SPLIT_MIN_H} CSS pixels (current: ${w} × ${h}).`;
  if(!ok&&splitMode&&S==='menu')setMode(false);
  if(splitRace&&driving()){
   splitResizePaused=!ok;
   $('splitResizeWarn').hidden=ok;
-  if(!ok)$('splitResizeText').textContent=`Split Screen requires at least ${SPLIT_MIN_W} Ã— ${SPLIT_MIN_H} CSS pixels (current: ${w} Ã— ${h}). Resize your browser window to resume, or return to the home menu.`;
+  if(!ok)$('splitResizeText').textContent=`Split Screen requires at least ${SPLIT_MIN_W} × ${SPLIT_MIN_H} CSS pixels (current: ${w} × ${h}). Resize your browser window to resume, or return to the home menu.`;
   checkOrientation();
  }else if(splitResizePaused){
   splitResizePaused=false;$('splitResizeWarn').hidden=true;checkOrientation();
@@ -3383,7 +3384,7 @@ APEX_MAPS.LIST.forEach((m,i)=>{
 });
 const routeCredit=document.createElement('div');
 routeCredit.className='routeCredit';
-routeCredit.innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Â© OpenStreetMap contributors</a><br><a href="CIRCUIT-LICENSE.md" target="_blank" rel="noopener">Route &amp; elevation credits</a>';
+routeCredit.innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><br><a href="CIRCUIT-LICENSE.md" target="_blank" rel="noopener">Route &amp; elevation credits</a>';
 mList.appendChild(routeCredit);
 const dList=$('diffList'),dDesc=$('diffDesc');
 function pickDiff(i){
@@ -3398,7 +3399,7 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=22"></script>
+<script src="garage.js?v=28"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -3439,7 +3440,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=25');
+ await import('./lobby-ui.js?v=28');
 }
 </script>
 </body>

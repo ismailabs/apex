@@ -19,7 +19,7 @@ const path=require('node:path');
           pick(i);
           const el=document.querySelector('#model span'),rect=el.getBoundingClientRect();
           return {id:car.id,y:$('carLabel').getBoundingClientRect().top,
-            fit:rect.width>0&&rect.width<=$('model').clientWidth+1&&el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1};
+            fit:$('brand').getBoundingClientRect().width<=$('model').clientWidth+1&&rect.width>0&&rect.width<=$('model').clientWidth+1&&el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1};
         });
       });
       console.log(width,split,result[1],result[3]);

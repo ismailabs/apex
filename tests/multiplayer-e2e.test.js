@@ -179,7 +179,7 @@ function createSupabaseCoordinator(countdownMs = 2200) {
     if (fnName === 'set_race_condition') {
       const room = rooms.get(playersByUser.get(user.id)?.room_code);
       if (!room || room.leader_id !== user.id || room.status !== 'lobby') throw new Error('not leader or race running');
-      if (!['sunny','sunrise','sunset','rain','night'].includes(args.p_condition)) throw new Error('invalid condition');
+      if (!['sunny','sunrise','sunset','rain','night','nightRain'].includes(args.p_condition)) throw new Error('invalid condition');
       room.condition = args.p_condition;
       notifyDbChange(room.code);
       return null;
@@ -915,8 +915,8 @@ async function runTests() {
     await waitFor(() => guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim() === ${JSON.stringify(roomCode)}`), 10000, 'guest in roomLobby');
     await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').disabled"), 5000, 'guest lap setting becomes read-only');
     assert.strictEqual(await guest.evalFn("document.getElementById('roomLapCount').disabled"), true, 'guests cannot change race laps');
-    await host.evalFn("document.getElementById('roomCondition').value='rain';document.getElementById('roomCondition').dispatchEvent(new Event('change'))");
-    await waitFor(() => guest.evalFn("document.getElementById('roomCondition').disabled && document.getElementById('roomCondition').value==='rain'"), 5000, 'guest sees the host weather');
+    await host.evalFn("document.getElementById('roomCondition').value='nightRain';document.getElementById('roomCondition').dispatchEvent(new Event('change'))");
+    await waitFor(() => guest.evalFn("document.getElementById('roomCondition').disabled && document.getElementById('roomCondition').value==='nightRain'"), 5000, 'guest sees the host weather');
     const denied = await guest.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_condition',{p_condition:'night'})");
     assert.match(denied.error?.message || '', /not leader/);
     const invalidLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 0 })");
@@ -1022,7 +1022,7 @@ async function runTests() {
     }
     assert.strictEqual(await host.evalFn('LAPS'), 1, 'host race uses selected lap count');
     assert.strictEqual(await guest.evalFn('LAPS'), 1, 'guest race uses selected lap count');
-    for (const peer of [host,guest]) assert(await peer.evalFn("weather.id==='rain' && pl.handling.grip===.75"), 'shared wet handling');
+    for (const peer of [host,guest]) assert(await peer.evalFn("weather.id==='nightRain' && weather.night && weather.wet && pl.handling.grip===.75"), 'shared wet handling');
     const racingLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 3 })");
     assert.match(racingLapResult.error?.message || '', /race running/, 'database rejects lap changes after a race starts');
     coordinator.clearRpcErrors();

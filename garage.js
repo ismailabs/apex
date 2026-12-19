@@ -50,13 +50,15 @@ window.Garage=(()=>{
   zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=()=>{
     drag=null;idleAt=performance.now()+2000;
   };
-  const model=$('model'),title=model.firstElementChild;
+  const model=$('model'),title=model.firstElementChild,brand=$('brand');
   function fitTitle(){
     // Preserve the line box so the arrows never move between models.
-    if(model.clientWidth&&title.offsetWidth)title.style.transform='scaleX('+Math.min(1,model.clientWidth/title.offsetWidth)+')';
+    for(const line of [title,brand]){
+      if(model.clientWidth&&line.offsetWidth)line.style.transform='scaleX('+Math.min(1,model.clientWidth/line.offsetWidth)+')';
+    }
   }
   const titleSize=new ResizeObserver(fitTitle);
-  titleSize.observe(model);titleSize.observe(title);
+  titleSize.observe(model);titleSize.observe(title);titleSize.observe(brand);
   function refresh(){
     const car=CARS[selected],spec=Dynamics.profiles[car.id],map=APEX_MAPS.LIST[selectedMap];
     if(current!==cache[selected]||!current){

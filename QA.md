@@ -555,3 +555,45 @@ Medium cockpit, shadows and low mirrors confirmed active. For 90 frames solo, MP
 - [x] Verified 520 Hz countdown, 1040 Hz GO and finish oscillator starts on both clients. Exercised collision and boost tones directly and triggered a gear change in the mixer. Replaced a closed peer link, simulated visibility changes, resumed by touch, reused contexts on rematch and retained mute on guest reload into the active race. Unmuted guest master peak measured 0.073 after rejoin.
 - [x] All 13 Node test files passed across runs. Updated the cache version assertion. Software rendering timed out on host Ready. The unchanged timing checks passed with APEX_GPU=1 on Intel UHD Graphics, with race p95 frame intervals of 50.4 / 50.5 ms. Direct-file QA and separate solo and split master signal checks passed.
 - [ ] Firefox and WebKit Playwright binaries were unavailable. Physical mobile playback and live authenticated cross-network play remain unverified.
+
+## 2026-12-19 · Night + Rain, tunnel cover, lights and race UI
+
+### Definition of done and evidence
+
+- [x] **Weather.** Keep all five presets and add Night + Rain to the shared selectors. Both players see the same weather and wet grip. With APEX_GPU=1 the local coordinator passed two Edge clients, lightning timing, mid-race reconnect, results and a rematch in dry Night. Peer compatibility is apex13. The nine snapshot fields and 120 Hz simulation cadence are unchanged.
+- [x] **Tunnel.** The road, tires and each viewport use the tunnel stations defined by the circuit. Monte Carlo is the current tunnel circuit. At 1,530 and 2,130 m the grip multiplier was 0.75. At 1,600, 1,800 and 2,070 m it was 1 with zero puddle depth and wind. Playwright CLI on HTTP and the browser fixture showed dry asphalt and clear glass above a wet second view. Tested in split at 1280×720 and 1024×560 and with emulated touch at 640×360.
+- [x] **Thunder.** One audible attack for one strike even if the control message arrives twice. Offline Web Audio at 44.1 kHz measured early RMS 0.0066 ambient, 0.0987 with the strike and 0 muted, with the low rumble isolated. The master limiter and volume controls remain in the signal path.
+- [x] **Headlights.** Verify left and right emissive geometry on all 12 models and capture their front, chase and cockpit views at night. The road shader combines beams with reflections. It budgets two beam pairs for the two local drivers or the driver and nearest rival within 55 m. More distant cars use simplified geometry.
+- [x] **Race HUD.** Check larger maps, completion labels and dials in both split panes and above touch controls. Mobile emulation passed first tap, fullscreen toggles, denial recovery, race start and restart.
+- [x] **Navigation and text.** Corrected corrupted punctuation in the garage, account bar, Classic banner and other labels. Fixed Formula brand wrapping that moved the car selector 11 px at 1024×560. All 12 model names passed garage-fit at six sizes including 390×844 and 2560×1080. Fixed 19 px of lobby overflow at 640×360. Eight-player lobby buttons passed bounds, scrolling and hit tests at 640×360, 844×390, 1024×560, 1024×768, 768×1024, 1366×768, 1920×1080 and 2560×1080.
+- [x] **Regression.** All 33 Node checks passed across runs. The serial run passed 32. Software-rendered multiplayer timed out twice on host Ready. The isolated GPU run passed with the same assertions. Direct file launch passed Marina Bay, Classic driving, settings and restart. Service worker cache is apex-v28.
+- [ ] **Live verification.** Migration 20261219081500_night_rain.sql extends the room constraint to six presets. Live authenticated play across networks, physical phones, and speaker loudness remain unverified.
+
+### Full-frame measurements
+
+Headless Edge, ANGLE Intel UHD Graphics 0x00008A56 D3D11, Monaco, 1366×768, AI grid. Each interval spans all rendered passes. Low chase uses Auto and disables wet shadows. The forced Medium cockpit run asserted active mirrors and shadow maps. Draw calls, geometries and textures are samples at the end of each run. Percentiles are milliseconds.
+
+| Condition | View | FPS | p50 | p95 | p99 | Draws | Geometries | Textures |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rain before | Solo Low | 40.0 | 16.7 | 50.0 | 200.0 | 169 | 159 | 47 |
+| Rain before | Split Low | 29.9 | 33.3 | 33.4 | 49.6 | 476 | 268 | 62 |
+| Rain after | Solo Low | 32.8 | 16.7 | 101.3 | 331.5 | 171 | 167 | 47 |
+| Rain after | Split Low | 26.1 | 33.3 | 66.6 | 216.6 | 483 | 279 | 62 |
+| Rain repeat | Solo Low | 50.7 | 16.7 | 33.2 | 85.7 | 164 | 175 | 50 |
+| Rain repeat | Split Low | 24.6 | 33.3 | 50.0 | 299.7 | 487 | 285 | 64 |
+| Night + Rain | Solo Low | 52.8 | 16.7 | 17.5 | 66.6 | 171 | 163 | 47 |
+| Night + Rain | Split Low | 30.0 | 33.3 | 33.5 | 33.6 | 477 | 268 | 62 |
+| Night + Rain | Solo Medium cockpit | 37.4 | 16.8 | 33.7 | 233.1 | 245 | 258 | 58 |
+| Night + Rain | Split Medium cockpit | 20.4 | 49.9 | 66.7 | 116.2 | 649 | 382 | 77 |
+
+- [ ] The 16.7 ms target and 33.3 ms fallback were not sustained across configurations. Both rainy split repeats were slower than baseline. Run-to-run variation was high. These measurements apply only to this machine.
+- Reproduce with playwright-core and three@0.128.0 on NODE_PATH and APEX_BROWSER pointing to Edge. Run node tools/browser-qa.js with --weather, --weather --mobile, --mobile, no arguments, and --views with APEX_WEATHER=night. Set APEX_MAP=2 and APEX_WEATHER=rain or nightRain for --bench. Add --cockpit to measure Medium with mirrors and shadows. Use node tools/garage-fit.js against the HTTP root and node tools/file-qa.js for direct launch. Run node --test --test-concurrency=1 tests/*.test.js with APEX_GPU=1 for hardware rendering.
+
+### Tunnel transitions and release regression
+
+Run `node tools/tunnel-qa.js http://127.0.0.1:8000/` with the game served over HTTP. The same check accepts a production URL and uses the served assets without intercepting requests. It exercises local races only. The browser fixture also accepts APEX_URL for testing the deployed UI.
+
+- [x] Look back through the entrance from 1,580 m and forward through the exit from 2,080 m. Both Rain and Night + Rain rendered precipitation beyond the opening while the camera was under cover. Screenshots at 2,105 and 2,150 m checked the exit and open road.
+- [x] Check the road on both sides of each portal. The vertex weights go from 1 through 0.50 to 0 over 16 m outdoors. The fragment shader varies the edge with puddle depth. Tire water and spray taper with exposure. Grip remains dry inside.
+- [x] Screen beads move and expire under cover without replacement. With 170 initial instances at rest, 168–169 remained eligible after 17 ms, 87–88 after another 0.8 s and zero after another 3.1 s. New beads returned gradually outdoors. Each split pane tracks its own dry interval.
+- [x] Bump changed runtime asset URLs and the service worker cache together to prevent mixed versions after an update.
