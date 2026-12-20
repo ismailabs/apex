@@ -102,7 +102,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex13';
+const SIM_VERSION = 'apex14';
 let conditionPending = false;
 const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
 const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
@@ -1093,12 +1093,6 @@ function updateLobbyActionButtons() {
 function handleRoomBroadcast(payload) {
   if (!payload || !activeRoomCode) return;
   if (payload.userId && payload.userId === currentUser?.id) return;
-  if (payload.t === 'lightning') {
-    if (payload.userId === currentRoomLeaderId && payload.epoch === onlineRaceEpoch) {
-      gameUI.receiveLightning(payload.slot, payload.at);
-    }
-    return;
-  }
   if (payload.t === 'ready' && payload.userId) {
     const player = roomPlayers.find(item => item.user_id === payload.userId);
     if (player) {

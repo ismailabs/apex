@@ -29,18 +29,8 @@ function buildMarinaBay(ctx,common){
     g.font='bold 42px Arial';g.fillText('S I N G A P O R E',742,66);
     for(let k=0;k<4;k++){g.fillStyle='#d3e3ff';g.fillRect(k*256,0,2,h)}
   },1,1);
-  // Feed alternating pools of floodlight into the existing road draw.
-  function lightRoad(road){
-    const geo=road.geometry,col=[];
-    for(let i=0;i<N;i++)for(const [j,side] of [[i,-1],[i,1],[i+1,1],[i,-1],[i+1,1],[i+1,-1]]){
-      const phase=j%N*Math.PI/3;
-      const f=.84+.14*side*Math.cos(phase)+.08*Math.cos(2*phase);
-      col.push(f*.98,f,f*1.04);
-    }
-    geo.setAttribute('color',new G.Float32BufferAttribute(col,3));
-    road.material.vertexColors=true;
-  }
-  common(ctx,{groundY:-3,lightRoad,wallOpts:{base:'#ffffff',texture:panels,emissive:0x080919}});
+  const {night}=ctx;
+  common(ctx,{groundY:-3,wallOpts:{base:'#ffffff',texture:panels,emissive:night?0x323655:0}});
   for(const side of [-1,1]){
     ribbon(i=>side*(width[i]+.68),i=>side*(side<0?left[i]:right[i]),.005,
       {tint:0x153f94,layer:3,when:i=>i<station(660)||i>station(4600)});
@@ -53,7 +43,7 @@ function buildMarinaBay(ctx,common){
       along(solid,i,l,5.45,.16,11,.16,0x718199);
       along(solid,i,l-side*2.7,10.75,.15,.16,5.65,0x7c869c);
       along(solid,i,l-side*5,10.56,2.85,.36,1.1,0x29354b);
-      along(lit,i,l-side*5,10.34,2.72,.22,1.05,0xf5fcff);
+      along(night?lit:solid,i,l-side*5,10.34,2.72,.22,1.05,night?0xf5fcff:0x85909a);
       const [x,z]=at(i,l-side*5);
       lamps.push(x,Y[i]+10.15,z);
       if(i+6<N){
@@ -62,25 +52,19 @@ function buildMarinaBay(ctx,common){
       }
     }
   }
-  const glow=tex(64,64,g=>{
-    const q=g.createRadialGradient(32,32,0,32,32,32);
-    for(const [f,c] of [[0,'#ffffff'],[.14,'#e9f7ffbc'],[.34,'#8bbfff43'],[1,'#488cff00']])q.addColorStop(f,c);
-    g.fillStyle=q;g.fillRect(0,0,64,64);
-  });
-  const lightsGeo=new G.BufferGeometry();
-  lightsGeo.setAttribute('position',new G.Float32BufferAttribute(lamps,3));
-  const glowMat=new G.PointsMaterial({map:glow,size:7,depthWrite:false,transparent:true,blending:G.AdditiveBlending});
-  scene.add(new G.Points(lightsGeo,glowMat));disposeList.push(lightsGeo,glowMat);
+  ctx.lamps=[];
+  for(let i=0;i<lamps.length;i+=3)ctx.lamps.push({x:lamps[i],y:lamps[i+1],z:lamps[i+2]});
 
   // Glass curtain walls, backlit office floors and roof lighting.
   const windows=tex(256,512,(g,w,h)=>{
-    g.fillStyle='#101931';g.fillRect(0,0,w,h);
+    g.fillStyle=night?'#101931':'#6b8394';g.fillRect(0,0,w,h);
     for(let y=0;y<h;y+=10){
       const bright=rand()>.34;
       g.fillStyle='#28314a';g.fillRect(0,y,w,1);
       for(let x=0;x<w;x+=8){
         const on=bright&&rand()>.31;
         g.fillStyle=on?(rand()>.57?'#fff1bd':'#c2e0ff'):'#324061';
+        if(!night)g.fillStyle=on?'#a7bec8':'#476476';
         g.globalAlpha=.24+rand()*.75;g.fillRect(x+1,y+2,6,6);g.globalAlpha=1;
       }
     }
@@ -129,7 +113,7 @@ function buildMarinaBay(ctx,common){
   const X=-125,Z=249,R=75,theta=.42;
   const wheel=(u,v,w)=>[X+u*Math.cos(theta)+w*Math.sin(theta),90+v,Z-u*Math.sin(theta)+w*Math.cos(theta)];
   for(const s of [-1,1]){
-    const rim=mesh(new G.TorusGeometry(R,.83,5,84),basic(null,{color:s<0?0x94e6ff:0xef92ff}),...wheel(0,0,s*3));
+    const rim=mesh(new G.TorusGeometry(R,.83,5,84),night?basic(null,{color:s<0?0x94e6ff:0xef92ff}):new G.MeshLambertMaterial({color:0xe0eaef}),...wheel(0,0,s*3));
     rim.rotation.y=theta;
     for(const side of [-1,1])beam(wheel(0,0,s*6),wheel(side*33,-91,s*21),1.65,0xe4f4ff);
     for(let k=0;k<28;k++){
@@ -274,8 +258,8 @@ function buildMarinaBay(ctx,common){
   });
   framework.frustumCulled=false;scene.add(framework);disposeList.push(framework.geometry,framework.material,framework);
   instanced(cube(),new G.MeshLambertMaterial({color:0xffffff}),solid,false);
-  instanced(cube(),basic(),lit,false);
-  instanced(cube(),basic(windows),glass,false);
+  instanced(cube(),night?basic():new G.MeshLambertMaterial({color:0x9baab9}),lit,false);
+  instanced(cube(),night?basic(windows):new G.MeshLambertMaterial({map:windows}),glass,false);
   instanced(cube(),basic(people),seats,false);
   instanced(new G.IcosahedronGeometry(1,0),new G.MeshLambertMaterial(),foliage,false);
 }

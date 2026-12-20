@@ -123,7 +123,7 @@ const APEX_MAPS = (() => {
     },1,1);
     ribbon(i=>-left[i],i=>right[i],-.04,{tint:street?0x43464a:0x61724a,map:street?null:tex(256,256,speckle("#839552",7500,"#a7ad6833","#31412355",3),1,1),layer:1});
     const road=ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3,asphalt:true});
-    if(opts.lightRoad)opts.lightRoad(road);
+    ctx.asphalt=road;
     ribbon(i=>LINE[i]-1.75,i=>LINE[i]+1.75,.024,{tint:0x151620,opacity:.14,layer:4});
     const post=[],booths=[];
     for(const s of [-1,1]){
@@ -811,7 +811,8 @@ const APEX_MAPS = (() => {
       lamps.push({ x: p[0], y: h + 5.5, z: p[1], sx: 1, sy: 11, sz: 1 });
       lampH.push({ x: p[0], y: h + 11.2, z: p[1], r: -T[i] });
     }
-    const steel = lam(0xaab2ba), lampMat = lam(0xffffff, 0x555d62);
+    const steel = lam(0xaab2ba), lampMat = lam(0xb4bcc3, ctx.night?0xf1faff:0);
+    ctx.lamps=[...heads,...lampH];
     if (poles.length) added.push(instanced(new THREE.CylinderGeometry(0.3, 0.6, 1, 6), steel, poles, false), instanced(new THREE.BoxGeometry(6, 1.7, 1.4), lampMat, heads, false));
     if (lamps.length) added.push(instanced(new THREE.CylinderGeometry(0.12, 0.2, 1, 5), steel, lamps, false), instanced(new THREE.BoxGeometry(2.2, 0.35, 0.8), lampMat, lampH, false));
 
@@ -1417,9 +1418,10 @@ function mcPrism(THREE, w, h, d) {
         const lights = [];
         for (let k = 2; k < span - 1; k += 2) {
           const i = (iS + k) % N;
-          for (const phi of [Math.PI * 0.3, Math.PI * 0.7]) { const p = at(i, TR * 0.93 * Math.cos(phi)); lights.push({ x: p[0], y: Y[i] + TR * 0.93 * Math.sin(phi) - 0.2, z: p[1], r: -T[i], sx: 1.8, sy: 0.22, sz: 0.5 }); }
+          for (const phi of [Math.PI * 0.3, Math.PI * 0.7]) { const p = at(i, Math.sign(Math.cos(phi))*9.1); lights.push({ x: p[0], y: Y[i]+8.31, z: p[1], r: -T[i], sx: 6.9, sy: 0.22, sz: 0.58 }); }
         }
-        if (lights.length) added.push(instanced(unit(), new THREE.MeshBasicMaterial({ color: 0xffa23a }), lights, false));
+        ctx.lamps=lights;
+        if (lights.length) added.push(instanced(unit(), lam(0x838991,ctx.night?0xffd690:0), lights, false));
         // Hill over the tunnel: its own half-ellipse shell (terrain stays untouched, so nothing can rise into the road).
         const ea = TR + 20, eb = TR + 8, mp = [], mc = [], mi = [], row = segs + 1;
         for (let k = 0; k <= span; k++) {
@@ -2129,7 +2131,7 @@ function mcPrism(THREE, w, h, d) {
         gg.fillText('Silverstone', w / 2, h / 2 - 3);
       }, 1, 1);
       const sGeo = new THREE.PlaneGeometry(70, 6), sMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
-      const sign = new THREE.Mesh(sGeo, sMat); sign.position.set(-35, 9.3, -6.4); sign.rotation.y = Math.PI;
+      const sign = new THREE.Mesh(sGeo, sMat);sign.scale.x=-1; sign.position.set(-35, 9.3, -6.4); sign.rotation.y = Math.PI;
       g.add(sign); disposeList.push(sGeo, sMat);
     }
 
@@ -2334,7 +2336,7 @@ function mcPrism(THREE, w, h, d) {
       for(const cell of scene.children.slice(firstTree)){
         const bounds=cell.geometry.boundingSphere;
         cell.onBeforeRender=(_r,_s,camera,g)=>{
-          const near=bounds.center.distanceTo(camera.position)-bounds.radius<180;
+          const near=bounds.center.distanceTo(camera.position)-bounds.radius<260;
           g.setDrawRange(0,near?g.attributes.position.count:18);
         };
       }

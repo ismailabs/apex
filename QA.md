@@ -597,3 +597,109 @@ Run `node tools/tunnel-qa.js http://127.0.0.1:8000/` with the game served over H
 - [x] Check the road on both sides of each portal. The vertex weights go from 1 through 0.50 to 0 over 16 m outdoors. The fragment shader varies the edge with puddle depth. Tire water and spray taper with exposure. Grip remains dry inside.
 - [x] Screen beads move and expire under cover without replacement. With 170 initial instances at rest, 168–169 remained eligible after 17 ms, 87–88 after another 0.8 s and zero after another 3.1 s. New beads returned gradually outdoors. Each split pane tracks its own dry interval.
 - [x] Bump changed runtime asset URLs and the service worker cache together to prevent mixed versions after an update.
+
+## Local race setup, weather and scenery review · 20 December 2026
+
+The reference build was 9acf2dd. The scenery build used service worker cache `apex-v30`. The release below uses `apex-v31`. Online compatibility is `apex14` so a peer running the former storm penalty cannot enter the same race. No database, layout, collision, vehicle roster, normal driving physics, AI pace or grid changes. The simulation remains at 120 Hz.
+
+### Driving views and source notes
+
+The local comparison page pairs High, 1280 × 720, LaFerrari Aperta chase views at 40 m/s at matching stations. The images are posed driving views, separate from the continuous lap checks. Negative stations precede the line. All scenery, signage and lighting added here are procedural. Photographs informed the shapes and placement only. No third-party reference imagery is packaged in the game.
+
+- [x] **Sepang** at Pit straight, -215 m, Night. On the left, scalloped fabric bays now meet a line of steel trusses. Across the track, diagonal braces support the pit gallery above new glazing fins. Paired fixtures cast overlapping pools beyond the headlights. [Circuit architecture](https://www.sepangcircuit.com/architecture/) · [Night track photography](https://www.speedlinecn.com/news/SPEEDLINE%20and%20Malaysian%20car%20owners%20staged%20a%20fast%20and%20furious%20show%20at%20the%20Sepang%20Circuit)
+- [x] **Monaco** at Portier, 1521 m, Sunny. The round stone entrance has become a rectangular portal beneath stacked hotel balconies. Louvred piers frame a flat soffit and a row of recessed lights that follow the bend. [Portier walk-through](https://ge.globo.com/motor/formula-1/livio-oricchio/noticia/2016/05/acompanhe-uma-volta-pe-pelo-fabuloso-circuito-de-monaco-parte-2.html) · [Inside the tunnel](https://www.pinterest.com/pin/tunnel-section-of-monaco-gp-under-fairmont-hotel--526217537714460132/)
+- [x] **Spa-Francorchamps** at Eau Rouge, 807 m, Sunny. Look left for a half-timbered gable, deep eaves and a track-facing veranda. A denser line of conifers climbs the opposite bank behind stepped retaining blocks. [Valley and chalet](https://au.motorsport.com/f1/news/drivers-warned-corner-cutting-raidillon/4523581/) · [Raidillon climb](https://autosport.nl/klasse/nieuws/37827/sportscars-voorbeschouwing-totalenergies-6-hours-of-spa-het-echte-feest-is-dit-weekeinde-in-de-ardennen)
+- [x] **Silverstone** at Hamilton Straight, -89 m, Sunny. The Wing now has a peaked, folded aluminium roof and deep fascia. Diagonal struts divide the long glazed upper floor into bays, with a footbridge further down the straight. [Wing profile](https://www.autosport.com/f1/news/silverstone-renames-pit-straight-to-honour-f1-champion-lewis-hamilton-4976378/4976378/) · [Pit façade](https://www.autosport.com/f1/news/circuits-to-have-hosted-the-f1-british-grand-prix-since-its-debut/10631829/)
+- [x] **Nürburgring 24h** at GP straight, -145 m, Sunny. Cable fans run from tall masts to the leading edge of the grandstand. A round, glazed control turret rises beyond the rebuilt pit frontage. The forest sections remain unlit. [Tribune and suspension structure](https://www.gruppec-verlag.de/products/24-stunden-nurburgring-nordschleife-2017) · [Race control from the asphalt](https://commons.wikimedia.org/wiki/File:Start-ziel_boden.JPG)
+- [x] **Suzuka** at Main grandstand, -115 m, Sunny. The upper deck now projects above the spectators on diagonal braces. The pit side has a full-length sign band, divided glazing and a rooftop display. The figure-eight crossing is unchanged. [Grandstand and pit building](https://commons.wikimedia.org/wiki/File:Suzuka_Circuit_Grandstands_Start-Finish_Straight.jpg)
+- [x] **Marina Bay** at Pit straight, -71 m, Sunny. Lattice service rails link the overhead lamp banks. On the left, two levels of hospitality balconies project from the pit building. New stair aisles break up the opposite stand. The fixtures and their road lighting are off in this view. [Daytime pit straight](https://uk.hotels.com/go/singapore/singapore-grand-prix) · [Pit grandstand sight lines](https://oversteer48.com/singapore-f1-pit-grandstand/)
+- [x] Extra matched pairs show Sepang by day and Marina Bay at night. The geometry check sampled the new architectural vertices near road height (−4 to +5.25 m) against the nearest rail to flag misplaced supports. The check only measures placement. Existing physical barriers, widths, timing and the Suzuka crossover are unchanged.
+- Several study links were inaccessible or failed to preview, including an NST Sepang photo, a Hungarian Monaco photo, Spa Wikimedia and BESIX images, Ash & Lacy’s Wing page and PDF, and two Singapore previews. The Suzuka image search was throttled. The linked alternatives above include a direct Commons view. This is a driving-scale interpretation with estimated dimensions.
+
+### Fixtures and weather
+
+`node tools/conditions-qa.js matrix` built and rendered all 48 combinations, checked grip, the light group, fixture count and road illumination, and tested for WebGL errors. The count represents modeled lamp positions. Values in parentheses are the highest sampled road shader weights, in relative units. Headlights and ambient sky light are independent.
+
+| Circuit | Sunny | Dawn | Sunset | Rain | Night | Night Rain |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sepang · 133 | Off | Off | Off | Off | On (1.67) | On (1.67) |
+| Monaco tunnel · 132 | Off | Off | Off | Off | On (1.05) | On (1.05) |
+| Marina Bay · 412 | Off | Off | Off | Off | On (1.48) | On (1.48) |
+| Spa, Silverstone, Nürburgring 24h, Suzuka | None | None | None | None | None | None |
+| Classic | Original | Original | Original | Original | Original | Original |
+
+- [x] Daylight and sky changes include cool mist and low peach light at dawn, strong amber light from the opposite direction at sunset, a clearer sunny sky, moonlit cirrus, cloud cover, wet sheen and spray. The wet multipliers remain 0.75 grip, 0.80 braking and 0.85 traction. No new forest floodlights. Classic keeps its scenery and lighting and receives the global updates.
+- [x] `node tools/tunnel-qa.js` exercised both wet presets at the Monaco portals with rain outside and fading beads under cover. The first run of droplets went from 170 to 168 to 94 to zero, then 4 and 33 on leaving.
+- [x] `node tools/conditions-qa.js storms` tested Rain and Night Rain solo and split. A seeded leader held first for 1,577 steps (13.14 s), past the old five-second threshold. All four cases kept full throttle with positive steering for 26 strong-flash samples, one delayed clap and zero penalties. The storm now takes a seed and time only. It has no access to participants, rank, velocity or controls.
+- [x] `node tools/browser-qa.js --weather` checked headlamps across the roster and Web Audio. Ambient, thunder and muted RMS were 0.01223, 0.09465 and 0 in Rain and 0.01179, 0.09338 and 0 in Night Rain.
+- [x] An extra split-screen pass at 1280 × 720 showed six mirrors and no WebGL errors. Road light peaked at 1.67 for Sepang Night and 1.05 for Monaco Night Rain. It was zero in Marina Bay Sunny and Rain, with the circuit lights off.
+
+### Race setup, cockpit and driving
+
+- [x] `node tools/conditions-qa.js menu` checked the robot and lone wolf selector, five labeled difficulty icons and selection persistence. Pointer and keyboard ran at 640 × 360, 1024 × 560, 1366 × 768 and 2560 × 1080. Touch emulation ran at 640 × 360 and 844 × 390. Escape returns focus, outside input closes the picker, and selection leaves it open. No clipped or overflowing controls were found in the measured group.
+- [x] `node tools/browser-qa.js --mobile` passed first-tap fullscreen, repeated toggles, recovery after denial, start, live HUD and windowed restart in emulation.
+- [x] The release defaults to A (open sightline) at the original seat position. The alternative at `/?cockpit=B` retains the upper frame and moves the closed-car eye 14 mm forward and 21 mm down (16 mm for the 499P). Open-wheel eyes stay fixed. Matched 911 GT3 RS stills and 64 synchronized canvas frames per version use the same original Sepang scenery, Sunny, Medium, 1280 × 720, −210 m, 40 m/s and 62% throttle. Eight 120 Hz physics steps separate frames at 15 fps. The final frame is 4.20 s.
+- [x] `node tools/conditions-qa.js mirrors` sampled pixels inside the live center and side views of the moving 499P in Sepang Night. The 1280 × 720 → 640 × 360 → 1280 × 720 sequence gave 3 → 1 → 3 on one page. Split showed six at 1280 × 720 and 1024 × 560. Camera switches hid and restored the right set. Over 480 ms the first desktop view changed 3,526 center, 2,750 left and 1,387 right pixel channels in 60 × 24 crops, using a change threshold of four levels. One rear render per driver feeds different projection angles. The driver’s car is hidden in that render. Smaller scenery is loaded sooner ahead of each car within existing distance caps.
+- [x] Playwright CLI ran a focused version of the existing circuit lap tool with automated controls on the player car. Solo times were 112.817 s at Sepang in Night Rain, 118.233 s at Suzuka in Sunny and 70.958 s at Monaco in Sunny. Each finished all 64 sectors without resets. These were accelerated simulation laps.
+- [x] `node tools/file-qa.js` passed the direct-file loader, icon, settings migration, Classic driving and restart, and Marina Bay solo. Online play requires HTTP or HTTPS.
+
+### Regression and local multiplayer
+
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed **33/33**, zero skipped, in 220.7 s on the initial scenery build. The suite covers the 32-car grids, handling, surfaces, timing, Suzuka overpass, controls, PWA and multiplayer.
+- [x] In separate Edge processes with a local room coordinator, simulated authentication and actual PeerJS/WebRTC, both clients retained Monaco Night Rain through a disconnect, recovery, results and rematch. They reported the same flash time (35.008 s) with throttle, steering and rendered mirrors. Both had circuit lights and wet grip. The five-second loopback sent and received 600 updates.
+- [x] A second room used Marina Bay Rain (`APEX_E2E_TRACK=singapore`, `APEX_E2E_WEATHER=rain`, `node tests/multiplayer-e2e.test.js`). The same flash time (9.419 s) appeared on both clients. Input, reconnect, results and rematch passed with Rain on both. The separate 48-case render check covered the unlit rainy fixtures.
+- [x] Local HTML checks loaded all 30 gallery images, tested each full-width toggle and reset, and verified both 64-frame cockpit sequences including play, pause and scrubbing to 4.20 s.
+
+### Full rendered frame intervals
+
+Headless Edge 159.0.4402.72, ANGLE Intel UHD Graphics 0x00008A56, D3D11, 1366 × 768. Same device and Medium preset, Monaco grid under acceleration, cockpit mirrors enabled and shadow pass checked. The original had a center rear view per driver on this preset. The new version shows three. Split samples include both main cameras. The test records changes in the rendered frame timestamp after 2.9 s of warm-up until at least 6.5 s and 30 samples. Draw and triangle counts describe the last frame. These short runs are sensitive to occasional stalls.
+
+| Weather | View | Run | FPS | p50 ms | p95 ms | p99 ms | Draws | Triangles |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Night | Solo | Before | 40.0 | 16.7 | 33.9 | 183.2 | 348 | 361168 |
+| Night | Solo | After | 36.6 | 16.7 | 50.1 | 333.0 | 207 | 229139 |
+| Night | Solo | Repeat | 46.4 | 16.7 | 33.6 | 99.9 | 213 | 233947 |
+| Night | Split | Before | 22.7 | 33.4 | 66.6 | 399.7 | 670 | 532679 |
+| Night | Split | After | 26.8 | 33.3 | 50.0 | 299.7 | 683 | 550179 |
+| Night | Split | Repeat | 23.5 | 33.4 | 50.0 | 449.6 | 695 | 570711 |
+| Night Rain | Solo | Before | 47.7 | 16.7 | 33.4 | 99.9 | 209 | 222083 |
+| Night Rain | Solo | After | 46.0 | 16.7 | 33.5 | 116.3 | 333 | 309820 |
+| Night Rain | Split | Before | 28.5 | 33.3 | 50.0 | 50.3 | 643 | 507741 |
+| Night Rain | Split | After | 31.7 | 33.3 | 49.7 | 50.2 | 659 | 525029 |
+
+- [x] Split p95 improved 24.9% at Night and 0.6% in Night Rain. Neither crossed the 10% slowdown limit. The first Night solo p95 rose 47.8%, so both Night cases ran again unchanged. Solo returned to 33.6 ms with a similar final draw count. The p95 regression did not repeat. Night split p99 reached 449.6 ms on the repeat, so long frames remain a risk.
+- [ ] Neither a constant 16.7 ms nor the 33.3 ms fallback was sustained across these conditions. Physical phones, gyro hardware, speakers, other browsers and authenticated play across separate networks remain unverified.
+- Reproduce on Windows with `playwright-core` and `three@0.128.0` on `NODE_PATH`, `APEX_BROWSER` pointing at Edge, `APEX_GPU=1`, `APEX_MAP=2`, `APEX_NOSNAP=1`, and `APEX_WEATHER=night` or `nightRain`. Run `node tools/browser-qa.js --bench --cockpit`. For the gameplay checks serve the root with `python -m http.server 8000 --bind 127.0.0.1` and use `node tools/conditions-qa.js`. Set `REVIEW` to a directory outside the working tree for screenshots.
+
+### Release candidate with Cockpit A and collision audio
+
+- [x] Cockpit A is the default at the unqualified game URL. In a moving 911 GT3 RS at Sepang, the first-person camera hid all five marked interior obstructions and restored all five after the camera pass. All three desktop mirrors and the night fixtures were active. Cockpit B remains available at `/?cockpit=B`. The starting chase camera and existing user camera preferences remain intact.
+- [x] The release cache is `apex-v31`. The HTML and service worker request both `sound.js?v=31` and `vehicles.js?v=31`. A fresh localhost first load cached 39 resources. The game registers the service worker on localhost and HTTPS. The numerical loopback URL runs without registration.
+- [x] `node tools/impact-qa.js` drove the local solo car from the menu, then exercised controlled physics contacts. A shallow rail hit measured 2.19 m/s into the wall and 25.98 m/s along it. Repeated solver contact renewed one scrape. A 13 m/s local car hit, a 37 m/s simulated remote hit and a 9 m/s shared split contact each scheduled one impact. Stale remote and muted contacts scheduled none.
+- [x] New collision sounds use synthesized, damped body resonances, filtered noise, secondary strikes and stereo direction. The contact normal determines strength, with continuous gain and light, medium and heavy responses. Sliding speed, steering and gear affect the scrape. Speed and gear vary pitch. No external audio assets. The sound path reads existing contact data without changing impulses, camera shake, controller feedback or the network format.
+- [x] Offline Web Audio rendered each response with seeded noise. Measured RMS over the first 100 ms, before the master limiter, on the louder channel is shown below. The other channel was quieter in all six directional checks. In a separate scrape test the sustained section measured 0.0263 RMS and the released tail measured zero.
+
+| Normal closing speed | Wall on right | Car on left |
+| --- | ---: | ---: |
+| 2 m/s | 0.03709 | 0.03594 |
+| 13 m/s | 0.10873 | 0.11572 |
+| 37 m/s | 0.25918 | 0.21329 |
+
+- [x] `node tests/audio-playwright.js` passed with two local browser clients, a simulated room coordinator and real WebRTC. Both scheduled wall audio during their race. Countdown, audible engine and opponent channels, reconnect, tab suspension, gesture recovery, rematch, persistent mute and saved-room rejoin passed. These were software audio measurements. Physical speakers and authenticated play on separate networks remain unverified.
+- [x] `node tools/file-qa.js` passed again on the release candidate, including Marina Bay solo, direct-file launch, settings migration, Classic driving and restart.
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed all 35 tests in 224.3 s with zero skipped. The final Night Rain pair saw the same flash at 35.008 s while holding steering and throttle. WebRTC reconnect and the weather-preserving rematch passed.
+
+#### Cockpit A release measurements
+
+Same device, browser, Medium, Monaco, 1366 × 768, shadows and live mirrors as above. The bench records whole rendered frames with both drivers in split. It runs the physics loop directly and does not measure audio latency.
+
+| Weather | View | Run | FPS | p50 ms | p95 ms | p99 ms | Draws | Triangles |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Night | Solo | Release | 41.7 | 16.7 | 50.0 | 266.3 | 210 | 228483 |
+| Night | Split | Release | 23.8 | 33.3 | 66.5 | 449.4 | 702 | 563243 |
+| Night Rain | Solo | Release | 47.3 | 16.7 | 33.4 | 116.3 | 215 | 224429 |
+| Night Rain | Split | Release | 31.7 | 33.3 | 50.0 | 66.3 | 659 | 523497 |
+| Night | Solo | Repeat | 50.0 | 16.7 | 33.3 | 116.0 | 210 | 236467 |
+| Night | Split | Repeat | 32.8 | 33.2 | 49.9 | 50.2 | 680 | 539363 |
+
+- [x] Relative to 9acf2dd, Night split p95 changed from 66.6 to 66.5 ms and Night Rain split remained at 50.0 ms. Neither exceeded the 10% slowdown threshold. The first Night solo p95 was 50.0 ms against a 33.9 ms baseline, prompting the repeat at identical settings. Solo p95 returned to 33.3 ms. The long Night frames varied between runs and remain a performance limitation.

@@ -17,6 +17,12 @@ const {startCoordinator}=require('./multiplayer-e2e.test.js');
     await p.addInitScript(()=>{
       // Observe scheduled one-shots and tap master, driver and opponent gains.
       window.tones=[];
+      window.contacts=0;
+      const play=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(!this.loop&&this.buffer?.duration<.7)contacts++;
+        return play.apply(this,args);
+      };
       const start=OscillatorNode.prototype.start;
       OscillatorNode.prototype.start=function(...args){
         const result=start.apply(this,args);
@@ -74,10 +80,13 @@ const {startCoordinator}=require('./multiplayer-e2e.test.js');
     assert(tones.includes(520)&&tones.includes(1040));
     await p.evaluate(()=>{
       window.originalContext=AC;
-      thud(1);beep(920,.12,0,.1);
+      const before=contacts;
+      contactSound(pl,'wall',28,0,1,0);
+      if(contacts!==before+1)throw Error('Wall impact was not scheduled');
+      beep(920,.12,0,.1);
       pl.gear=2;updateAudio();
     });
-    await p.waitForFunction(()=>[95,55,920,89].every(f=>tones.includes(f)));
+    await p.waitForFunction(()=>[920,89].every(f=>tones.includes(f)));
   });
   await g.evaluate(()=>{
     window.oldLink=APEX_MULTIPLAYER_NET.links.values().next().value.fast;

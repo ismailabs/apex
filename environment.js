@@ -2,19 +2,19 @@
 const RaceEnvironment=(()=>{
  const dry={grip:1,braking:1,traction:1};
  const presets={
-  sunny:{label:'Sunny',horizon:0xe3f3ff,band:0x60b6ff,top:0x1556af,cloud:0xffffff,
-   dir:[-.43,.87,-.31],sun:0xfff1cf,power:1.56,sky:0xc3e2ff,ground:0x526243,hemi:.46,ambient:.13},
-  sunrise:{label:'Sunrise',horizon:0xffbd5a,band:0xf7b293,top:0x4f87c8,cloud:0xf6d1bc,
-   dir:[.94,.205,-.33],sun:0xffbe81,power:1.4,sky:0xa5c6ff,ground:0x736884,hemi:.72,ambient:.22,near:90,far:940},
-  sunset:{label:'Sunset',horizon:0xff9a22,band:0xe14638,top:0x39195a,cloud:0xff8068,
-   dir:[-.94,.154,.33],sun:0xff7826,power:1.65,sky:0xe49bbd,ground:0x71426d,hemi:.56,ambient:.15,near:210,far:1350},
-  rain:{label:'Rain',horizon:0x8196ad,band:0x51637b,top:0x1c2c42,cloud:0x253346,
+  sunny:{label:'Sunny',horizon:0xd3ebf8,band:0x78b9ea,top:0x205fae,cloud:0xfffcf6,
+   dir:[-.43,.87,-.31],sun:0xfff1cf,power:1.39,sky:0xc3e2ff,ground:0x526243,hemi:.46,ambient:.13},
+  sunrise:{label:'Dawn',horizon:0xffd9ac,band:0xcaafcb,top:0x466995,cloud:0xffd8d1,
+   dir:[.94,.12,-.33],sun:0xffc089,power:1.16,sky:0xb0cfff,ground:0x79729c,hemi:.67,ambient:.16,near:68,far:880},
+  sunset:{label:'Sunset',horizon:0xffaf49,band:0xde5240,top:0x492963,cloud:0xf79372,
+   dir:[-.94,.154,.33],sun:0xff914a,power:1.48,sky:0xe49bbd,ground:0x71426d,hemi:.56,ambient:.15,near:210,far:1350},
+  rain:{label:'Rain',horizon:0x9fb1bd,band:0x6c8198,top:0x283952,cloud:0x526174,
    dir:[-.32,.83,.25],sun:0xcedbff,power:.27,sky:0xbfd0e4,ground:0x5a655f,hemi:.64,ambient:.18,near:36,far:390,
    handling:{grip:.75,braking:.8,traction:.85}},
-  night:{label:'Night',horizon:0x293768,band:0x0c1537,top:0x030518,cloud:0x253458,
-   dir:[.33,.72,.52],sun:0x9bbdff,power:.42,sky:0x7289ca,ground:0x362d57,hemi:.39,ambient:.09,near:135,far:990}
+  night:{label:'Night',horizon:0x24365a,band:0x111d3c,top:0x040922,cloud:0x253458,
+   dir:[.33,.72,.52],sun:0xb3caff,power:.48,sky:0x7289ca,ground:0x362d57,hemi:.39,ambient:.09,near:135,far:990}
  };
- presets.nightRain={...presets.night,label:'Night + Rain',near:36,far:390,handling:presets.rain.handling};
+ presets.nightRain={...presets.night,label:'Night Rain',horizon:0x19263d,band:0x172339,cloud:0x46516b,near:36,far:390,handling:presets.rain.handling};
  // Tileable depth map, sampled bilinearly by both the tyres and GPU.
  const side=256,period=96;
  const depths=new Uint8Array(side*side);
@@ -30,117 +30,27 @@ const RaceEnvironment=(()=>{
   const f=u-i,g=v-j;
   return ((depths[a+l]*(1-f)+depths[a+r]*f)*(1-g)+(depths[b+l]*(1-f)+depths[b+r]*f)*g)/255;
  }
- // One strike per uninterrupted lead. A new leader always earns a full five seconds.
- function leadTimer(){
-  let first=null,since=0,fired=false;
-  return (leader,t)=>{
-   if(first!==leader){first=leader;since=t;fired=false}
-   if(!first||fired||t-since<=5)return false;
-   fired=true;
-   return true;
-  };
- }
- function raceLeader(field,score){
-  let leader=null,high=-Infinity;
-  for(const c of field){
-   if(c.dnf)continue;
-   if(c.done)return null; // First place is already decided.
-   const value=score(c);
-   if(value>high||value===high&&c.slot<leader?.slot){leader=c;high=value}
-  }
-  return leader;
- }
- function createStorm(scene){
-  // Extrude short segments in view space for a white core and blue halo.
-  const lines=new THREE.BufferGeometry();
-  const pos=new THREE.BufferAttribute(new Float32Array(320*6*3),3);
-  const axis=new THREE.BufferAttribute(new Float32Array(pos.array.length),3);
-  const width=new THREE.BufferAttribute(new Float32Array(pos.count),1);
-  lines.setAttribute('position',pos);lines.setAttribute('axis',axis);lines.setAttribute('edge',width);
-  const bolt=new THREE.Mesh(lines,new THREE.ShaderMaterial({
-   uniforms:{brightness:{value:0}},transparent:true,blending:THREE.AdditiveBlending,
-   side:THREE.DoubleSide,depthWrite:false,fog:false,
-   vertexShader:`attribute vec3 axis;attribute float edge;varying float v;
-    void main(){
-     vec4 view=modelViewMatrix*vec4(position,1.);
-     vec2 d=(modelViewMatrix*vec4(axis,0.)).xy;
-     v=sign(edge);
-     view.xy+=vec2(d.y,-d.x)/max(length(d),.001)*edge*clamp(-view.z*.013,.08,1.4);
-     gl_Position=projectionMatrix*view;
-    }`,
-   fragmentShader:`uniform float brightness;varying float v;
-    void main(){
-     float a=abs(v);
-     vec3 c=vec3(.31,.45,1.)*exp(-5.*a*a)+vec3(1.)*(1.-smoothstep(.07,.24,a));
-     gl_FragColor=vec4(c,brightness);
-    }`
-  }));
-  bolt.frustumCulled=false;bolt.visible=false;bolt.renderOrder=9;scene.add(bolt);
-  let raceSeed,field=[],timer,event;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function reset(seed,grid){
-   raceSeed=seed;field=grid;timer=leadTimer();event=null;bolt.visible=false;
-   for(const id of ['strike1','strike2'])document.getElementById(id).hidden=true;
-   api.flash=api.rumble=api.wind=0;
-  }
-  function discharge(x,y,z){
-   let n=0,k=event.shape;
-   const jitter=()=>Math.sin(k++*34.15)*Math.sin(k*81.72);
-   function branch(x,y,z,steps,drift){
-    for(let i=0;i<steps;i++){
-     const ox=x,oy=y,oz=z,scale=i<10&&steps===90?.29:1;
-     x+=(drift+jitter()*2.4)*scale;y+=(.88+Math.abs(jitter())*2.35)*scale;z+=jitter()*2.6*scale;
-     for(let j=0;j<6;j++){
-      const end=j===1||j===4||j===5;
-      pos.setXYZ(n,end?x:ox,end?y:oy,end?z:oz);
-      axis.setXYZ(n,x-ox,y-oy,z-oz);
-      width.setX(n++,((j===0||j===1||j===4)?-1:1)*(steps===90?1:.4));
-     }
-     if(steps===90&&(i===3||i%11===7))branch(x,y,z,14,jitter()*3);
-    }
-   }
-   branch(x,y,z,90,event.direction*.31);
-   lines.setDrawRange(0,n);pos.needsUpdate=axis.needsUpdate=width.needsUpdate=true;
-  }
-  function receive(slot,at,t){
-   if(!Number.isFinite(at)||at<5||at>t+.75||t>=at+2||event&&event.at>=at)return;
-   const victim=field.find(c=>c.slot===slot);
-   if(!victim||victim.done||victim.dnf)return;
-   const shape=(raceSeed^Math.round(at*1000)^slot)>>>0;
-   event={at,slot,shape,direction:shape&1?-1:1};
-   victim.struckUntil=at+2;
-   victim.kick=event.direction;
-   discharge(victim.x,carY(victim)+.74,victim.z);
+ // The room seed and race clock determine distant lightning, including after
+ // reconnect. The storm never receives a car, a ranking or a network packet.
+ function createStorm(reduced=false){
+  let rng,next,at,delay,sounded;
+  const random=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296);
+  function reset(seed){
+   rng=seed>>>0;next=8+random()*6;at=-Infinity;delay=0;sounded=true;
+   api.flash=api.wind=api.rumble=0;
   }
   function step(t){
    api.wind=10+3*Math.sin(t*1.7)+2*Math.sin(t*.63);
-   if(S==='race'&&(!onlineRaceMode||onlineLeader)){
-    const leader=raceLeader(field,stormScore);
-    if(timer(leader,t)){
-     receive(leader.slot,t,t);
-     if(onlineRaceMode){
-      const msg={t:'lightning',epoch:onlineRaceEpoch,slot:leader.slot,at:t};
-      window.APEX_MULTIPLAYER_NET?.broadcastControl(msg);
-      // Repeat on the room control channel. Identical timestamps are idempotent.
-      const current=event;
-      setTimeout(()=>{
-       if(current===event&&onlineRaceMode&&onlineLeader&&onlineRaceEpoch===msg.epoch)
-        window.APEX_MULTIPLAYER_NET?.broadcastControl(msg);
-      },350);
-     }
-    }
+   while(t>=next){
+    at=next;delay=.7+random()*1.6;next+=15+random()*21;sounded=false;
    }
-   const age=event?t-event.at:Infinity;
-   bolt.visible=age>=0&&age<.4;
-   api.flash=bolt.visible?Math.exp(-age*8)*(reduced?.15:1):0;
-   bolt.material.uniforms.brightness.value=Math.exp(-Math.max(0,age)*5);
-   if(age>=0&&event&&!event.sounded){
-    event.sounded=true;
-    if(age<.45)api.clap++;
-   }
-   api.rumble=age>.05?Math.exp(-1.75*(age-.05)):0;
+   const age=t-at,echo=age-delay;
+   api.flash=age<.85?(reduced?.09:.82)*Math.exp(-age*5.6):0;
+   if(!sounded&&echo>=0){sounded=true;if(echo<.45)api.clap++}
+   api.rumble=echo>=0&&echo<5?Math.exp(-1.14*echo)*(.72+.25*Math.cos(echo*8)):0;
   }
-  const api={step,reset,receive,flash:0,clap:0,rumble:0,wind:0};
+  const api={step,reset,flash:0,clap:0,rumble:0,wind:0,get next(){return next},get at(){return at}};
+  reset(0);
   return api;
  }
  // Draw only the area covered by the beads. Copy the two viewports together
@@ -265,7 +175,7 @@ const RaceEnvironment=(()=>{
   return {draw,dispose};
  }
  function create(){
-  const storm=createStorm(scene),lens=createLens(covered);
+  const storm=createStorm(matchMedia('(prefers-reduced-motion: reduce)').matches),lens=createLens(covered);
   const pixels=new Uint8Array(side*side*4);
   for(let i=0;i<depths.length;i++){
    pixels[i*4]=depths[i];pixels[i*4+1]=Math.random()*256;
@@ -304,19 +214,12 @@ const RaceEnvironment=(()=>{
      float gal=exp(-12.*abs(dot(n,vec3(.49,.34,.8))));
      vec2 p=sg*25.;
      float dust=noise(p)*noise(p*3.)+.34*noise(p*8.);
-     c+=vec3(.42,.44,.67)*dust*gal*veil;
+     c+=vec3(.15,.17,.29)*dust*gal*veil;
      c+=vec3(.82,.9,1.)*(stars(sg*92.)+(.38+gal)*stars(sg*206.))*veil;
-     // Folds in a gently moving curtain, with a narrow green lower rim.
-     float a=az+time*.018;
-     float u=a+.045*sin(9.*a+time*.09)+.014*sin(23.*a);
-     float y=h-(.155+.066*sin(4.*u)+.038*sin(9.*u+1.)+.017*sin(22.*u));
-     float strands=.38+.42*noise(vec2(210.*u-y*15.,time*.06))+.2*noise(vec2(670.*u-y*44.,2.));
-     float curtain=smoothstep(-.028,.012,y)*exp(-max(y,0.)*9.);
-     vec3 tint=mix(vec3(.01,.87,.55),vec3(.52,.15,.87),smoothstep(.02,.17,y));
-     c+=tint*veil*strands*curtain*(.68+.33*sin(6.*a+time*.12));
-     float knots=noise(vec2(u*23.,h*14.-time*.04));
-     float echo=y-.075-.05*sin(u*6.+time*.1);
-     c+=vec3(.27,.18,.62)*smoothstep(-.03,.02,echo)*exp(-abs(echo)*10.)*knots*veil;
+     // Thin moonlit cirrus above the horizon glow.
+     vec2 drift=n.xz/(h+.12)*4.+time*vec2(.04,.015);
+     float cirrus=noise(drift)*.65+noise(drift*vec2(3.,7.))*.35;
+     c=mix(c,vec3(.18,.23,.33),smoothstep(.48,.82,cirrus)*.54*veil);
      float moon=smoothstep(.99961,.99968,s);
      float craters=noise(n.xy*360.)*.17+noise(n.xz*510.)*.14;
      c=mix(c,vec3(.98,1.,1.)-craters,moon);
@@ -337,7 +240,12 @@ const RaceEnvironment=(()=>{
      // Low sun warms the cloud undersides and sends shafts through breaks.
      float azimuth=atan(n.z*dir.x-n.x*dir.z,n.y-dir.y+.0001);
      float rays=.65*noise(vec2(azimuth*17.,time*.04))+.35*noise(vec2(azimuth*52.,1.));
-     vec3 glow=mix(vec3(1.,.92,.72),vec3(1.,.53,.16),low);
+     float dawn=low*step(0.,dir.x);
+     vec3 glow=mix(vec3(1.,.92,.72),mix(vec3(1.,.48,.13),vec3(1.,.73,.5),dawn),low);
+     float underside=smoothstep(.42,.65,f)*smoothstep(.0,.32,h)*low;
+     c=mix(c,mix(vec3(.28,.14,.34),vec3(.43,.48,.69),dawn),underside*.58);
+     c+=low*glow*exp(-h*12.)*(.11+.24*s);
+     c=mix(c,vec3(.92,.96,1.),(1.-low)*(1.-wet)*.23*smoothstep(.49,.63,f)*haze);
      c+=glow*low*(.28*rim*haze+.33*rays*pow(s,23.)*(1.-edge));
      c+=vec3(.22,.255,.28)*wet*pow(s,4.)*(1.-edge);
      c+=vec3(.18,.15,.09)*(1.-low)*(1.-wet)*pow(s,5.);
@@ -345,7 +253,7 @@ const RaceEnvironment=(()=>{
      c=min(c,vec3(1.,.92,.82)+vec3(0.,.08,.18)*(1.-low));
      c=mix(c,vec3(1.,1.,.94),(1.-wet)*smoothstep(.99962,.99979,s));
      if(night>.5)c*=vec3(.18,.23,.36);
-     c+=vec3(.67,.77,1.)*flash*(.14+f*.73);
+     c+=vec3(.67,.77,1.)*flash*(.14+f*.93)*(.46+.54*noise(q*.46));
     }
     gl_FragColor=vec4(c,1.);
    }`
@@ -556,7 +464,7 @@ const RaceEnvironment=(()=>{
      ${night?'skyColor*=vec3(.16,.21,.34);':''}
      skyColor+=flash*vec3(.38,.48,.64);
      vec2 uvRoad=projected.xy/projected.w*.5+.5;
-     vec2 jitter=ripple*mix(vec2(.013,.036),vec2(.003,.006),water);
+     vec2 jitter=ripple*mix(vec2(.014,.052),vec2(.003,.009),water);
      vec4 car=texture2D(reflected,uvRoad+jitter);
      vec4 bleed=texture2D(reflected,uvRoad+jitter*1.6+vec2(0.,.013));
      car=mix(car,bleed,.32-.23*water);
@@ -564,10 +472,10 @@ const RaceEnvironment=(()=>{
      float tail=max(0.,bleed.r-max(bleed.g,bleed.b)*1.6);
      vec3 reflection=mix(skyColor,car.rgb*.82,car.a*showCars*edge);
      reflection+=vec3(1.,.08,.04)*tail*.62*showCars+wave*water*.16;
-     float sheen=.12+.38*grazing*grazing+water*(.42+.06*grazing);
+     float sheen=min(.91,.095+.48*grazing*grazing+water*(.39+.08*grazing));
      float edgeNoise=depth-.5;
      float damp=smoothstep(0.,1.,exposure+edgeNoise*.65*exposure*(1.-exposure));
-     outgoingLight=mix(outgoingLight,mix(outgoingLight*.62,reflection,sheen),damp);
+     outgoingLight=mix(outgoingLight,mix(outgoingLight*.55,reflection,sheen),damp);
     }`:'')+`
      for(int i=0;i<2;i++){
       vec2 delta=surface.xz-beams[i].xy;
@@ -637,7 +545,7 @@ const RaceEnvironment=(()=>{
     }
    }
    const p=presets[id];
-   storm.reset(0,[]);lens.dispose();
+   storm.reset(0);lens.dispose();
    if(target&&!p.handling){
     target.dispose();target=null;reflected.value=null;
     for(const ghost of ghosts)reflectionScene.remove(ghost);ghosts.length=0;
@@ -656,6 +564,6 @@ const RaceEnvironment=(()=>{
   const api={sky,road,covered,wetness,surface,update,set,storm,reflect,collectScenery,lens,settings:presets.sunny};
   return api;
  }
- return {create,presets,waterAt,leadTimer,raceLeader};
+ return {create,presets,waterAt,createStorm};
 })();
 if(typeof module!=='undefined')module.exports=RaceEnvironment;

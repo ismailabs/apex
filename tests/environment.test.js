@@ -1,20 +1,23 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {leadTimer,raceLeader,waterAt,presets}=require('../environment');
-test('Only a continuous first place longer than five seconds triggers a strike',()=>{
- const first={slot:0,rank:40},second={slot:1,rank:35},grid=[second,first];
- const timer=leadTimer(),tick=t=>timer(raceLeader(grid,c=>c.rank),t);
- assert(!tick(0));assert(!tick(4.99));
- second.rank=44;
- assert(!tick(5));assert(!tick(10));assert(tick(10.01));assert(!tick(18));
- first.rank=45;
- assert(!tick(19));assert(tick(24.1));
- first.done=true;
- assert(!tick(32));
- assert.equal(raceLeader(grid,c=>c.rank),null);
- first.dnf=true;
- assert.equal(raceLeader(grid,c=>c.rank),second);
+const {createStorm,waterAt,presets}=require('../environment');
+test('Ambient storms follow the race seed across frame rates and late joins',()=>{
+ const host=createStorm(),guest=createStorm(),reduced=createStorm(true);
+ for(const storm of [host,guest,reduced])storm.reset(123);
+ const first=host.next;
+ assert(first>=8&&first<=14);
+ host.step(5.01);assert.equal(host.flash,0);
+ host.step(first);reduced.step(first);
+ assert(host.flash>0&&reduced.flash<host.flash);
+ assert.equal(host.clap,0);
+ for(let i=1;i<360;i++)host.step(first+i/120);
+ assert.equal(host.clap,1);
+ host.step(first+3);assert.equal(host.clap,1);
+ assert(host.next-first>=15);
+ host.step(97);guest.step(97);
+ for(const key of ['at','next','flash','wind','rumble'])assert.equal(host[key],guest[key]);
+ assert.equal(host.receive,undefined);
 });
 test('Puddles wrap continuously through negative coordinates and lighting reverses',()=>{
  const {sunrise,sunset}=presets;

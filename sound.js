@@ -21,6 +21,118 @@ function retryAudio(event){
 }
 for(const type of ['pointerdown','touchend','keydown'])
  document.addEventListener(type,retryAudio,{capture:true,passive:true});
+// Generate short collision responses once per mixer. The first pulse is the
+// chassis, followed by higher panel modes and irregular, damped fractures.
+// Only the audio noise buffer is sampled here. No race RNG or physics state.
+function collisionBuffer(ac,noise,wall,force){
+ // The resonances are below 2 kHz. A 24 kHz one-shot leaves space for the
+ // initial crack without doing full-rate synthesis on the first gesture.
+ const rate=24000,buffer=ac.createBuffer(1,Math.ceil(rate*(.24+.38*force)),rate);
+ const data=buffer.getChannelData(0),body=new Float32Array(data.length);
+ const modes=wall?[[76,.82,.082],[157,.50,.052],[478,.29,.036],[1310,.14,.069]]
+                 :[[92,.70,.065],[211,.54,.038],[316,.32,.058],[723,.19,.035]];
+ const strikes=wall?[[0,1],[.014,.33],[.047,.25],[.121,.14],[.19,.07]]
+                   :[[0,1],[.009,.56],[.033,.43],[.064,.32],[.103,.18],[.157,.12],[.246,.09]];
+ // Make one pitch-dropping response and excite it again for each buckle.
+ const fall=Math.exp(-1/(.012*rate)),tail=Math.exp(-1/(rate*(.018+.056*force)));
+ const snap=Math.exp(-1/(.008*rate)),alpha=1-Math.exp(-2*Math.PI*(wall?1250:790)/rate);
+ for(const [hz,level,decay] of modes){
+   const fade=Math.exp(-1/(rate*decay*(.64+.61*force)));
+   const freq=2*Math.PI*hz*(1-.12*force)/rate;
+   let phase=0,bend=1/3,amp=level;
+   for(let i=0;i<body.length&&amp>.0005;i++){
+     body[i]+=amp*Math.sin(phase)*Math.min(1,i*1350/rate);
+     phase+=freq*(1+bend);bend*=fall;amp*=fade;
+   }
+ }
+ for(let j=0;j<strikes.length;j++){
+   const [start,strength]=strikes[j],at=Math.round(rate*start);
+   const weight=j?strength*(.16+1.08*force):1;
+   const offset=(wall?0:rate)+j*1979;
+   let low=0,mid=0,crack=.42+.47*force,crunch=1,ring=1;
+   for(let i=at;i<data.length;i++){
+     const n=noise[(offset+i)%noise.length];
+     low+=alpha*(n-low);mid+=.65*(n-mid);
+     const grit=(n-mid)*crack+(low*1.34+(mid-low)*force)*crunch;
+     const k=Math.floor((i-at)*(1+.047*j));
+     data[i]+=weight*((body[k]||0)*ring+grit*Math.min(1,(i-at)*4200/rate));
+     crack*=snap;crunch*=tail;if(j)ring*=tail;
+   }
+ }
+ let peak=0;
+ for(let i=0;i<data.length;i++){
+   data[i]*=Math.min(1,(data.length-1-i)/240);
+   peak=Math.max(peak,Math.abs(data[i]));
+ }
+ for(let i=0;i<data.length;i++)data[i]*=.97/peak;
+ return buffer;
+}
+
+function createContactAudio(ac,output,noise){
+ const bank={};
+ for(const kind of ['wall','car'])bank[kind]=[0,.5,1].map(f=>collisionBuffer(ac,noise.getChannelData(0),kind==='wall',f));
+ const live=new Set(),drivers=[{},{}];
+ function voice(buffer,pan,loop=false){
+   const src=ac.createBufferSource(),level=ac.createGain(),stereo=ac.createStereoPanner();
+   const filter=loop?ac.createBiquadFilter():null;
+   src.buffer=buffer;src.loop=loop;stereo.pan.value=pan;
+   if(filter){filter.type='bandpass';filter.Q.value=.92;src.connect(filter);filter.connect(level)}
+   else src.connect(level);
+   level.connect(stereo);stereo.connect(output);
+   const v={src,level:level.gain,pan:stereo.pan,filter};
+   live.add(v);
+   src.onended=()=>{live.delete(v);src.disconnect();filter?.disconnect();level.disconnect();stereo.disconnect()};
+   return v;
+ }
+ function clear(){
+   if(!live.size)return;
+   for(const v of live)v.src.stop();
+   live.clear();drivers[0]={};drivers[1]={};
+ }
+ function play(c,kind,normal,slide,side,split,shared){
+   const t=ac.currentTime,second=c.playerIdx===1,state=drivers[second?1:0];
+   const wall=kind==='wall',gear=((c.gear||1)-1)/(c.spec.gears.length-1);
+   const turn=Math.abs(c.st||0),speed=Math.min(1,(c.spd||0)/90);
+   const pan=shared?0:split?(second?.36:-.36)+side*.30:side*.69;
+   const force=Math.min(1,normal/34);
+   // Debounce solver contacts, but let a heavy hit break through a light tap.
+   const prev=state[kind];
+   if(normal>.48&&(!prev||t-prev.time>.15||normal>prev.normal*1.8+2)){
+     state[kind]={time:t,normal};
+     const v=voice(bank[kind][force<.18?0:force<.62?1:2],pan);
+     v.level.value=(.07+.96*Math.pow(force,.69))*(split&&!shared?.82:1);
+     v.src.playbackRate.value=1.13-.23*force+.046*gear+.038*speed+.026*Math.sin(t*91);
+     v.src.start(t);
+   }
+   // A sliding contact renews a single short release, independent of the hit.
+   // Tangential speed drives rasp even on a fast, very shallow wall brush.
+   if(slide<2||normal<=0)return;
+   const slip=Math.min(1,slide/50),key=kind+'Rub';
+   let v=state[key];
+   if(!v||t>=v.until){
+     v=state[key]=voice(noise,pan,true);v.level.value=0;
+     v.src.start(t,t%1.9);
+   }
+   const pressure=Math.min(1,.2+normal*.13+turn*.36);
+   const level=(wall?.50:.34)*Math.sqrt(slip)*pressure;
+   v.filter.frequency.setTargetAtTime((wall?890:460)+slip*1550+gear*330+turn*210,t,.018);
+   v.src.playbackRate.setTargetAtTime(.67+slip*.63+gear*.10,t,.02);
+   v.pan.setTargetAtTime(pan,t,.015);
+   v.level.cancelScheduledValues(t);
+   v.level.setTargetAtTime(level,t,.008);
+   v.level.setTargetAtTime(0,t+.055,.034);
+   v.until=t+.24;v.src.stop(v.until);
+ }
+ return {play,clear};
+}
+
+// Contact normal points from our car to the obstacle, in the road XZ plane.
+function contactSound(c,kind,normal,slide,nx,nz,shared=false){
+ if(!mix||muted||AC.state!=='running'||S!=='race'||c.done)return;
+ const side=Math.cos(c.a)*nz-Math.sin(c.a)*nx;
+ mix.contacts.play(c,kind,normal,slide,side,splitRace,shared);
+}
+
 function createMix(ac,output){
  const gain=(dest,v=0)=>{const g=ac.createGain();g.gain.value=v;g.connect(dest);return g};
  const set=(p,v,s=.028)=>p.setTargetAtTime(v,ac.currentTime,s);
@@ -37,6 +149,7 @@ function createMix(ac,output){
    source.buffer=noiseBuffer;source.loop=true;filter.type=type;filter.frequency.value=freq;filter.Q.value=q;
    source.connect(filter);filter.connect(g);source.start(0,Math.random());return g.gain;
  }
+ const contacts=createContactAudio(ac,output,noiseBuffer);
  const air=texture(buses.wind,'lowpass',680,.55),rubber=texture(buses.tyres,'bandpass',1170,7);
  const rainHiss=texture(buses.environment,'highpass',3200,.6);
  const thunder=texture(buses.environment,'lowpass',155,1.25);
@@ -122,7 +235,8 @@ function createMix(ac,output){
  const driver=voice(buses.engine,true),pass=Array.from({length:3},()=>voice(buses.opponents,false));
  // Both drivers keep their own harmonic and gear state, even far apart.
  let second;
- return function update(live,p,others,count,inTunnel,tier,p2=null){
+ function update(live,p,others,count,inTunnel,tier,p2=null){
+   if(!live)contacts.clear();
    if(p2&&!second)second=voice(buses.engine,true);
    set(output.gain,muted?0:.8);
    driver(live?p:null,p2?-.32:0,p2?.68:1,count);
@@ -153,7 +267,9 @@ function createMix(ac,output){
      const {c,d}=item;
      v(c,((c.z-p.z)*Math.cos(p.a)-(c.x-p.x)*Math.sin(p.a))/(d+1),.8/(1+d*.12),count);
    });
- };
+ }
+ update.contacts=contacts;
+ return update;
 }
 function beep(f,d,t0=0,v=.14,type='sine',dest=master){
  if(!AC)return;
@@ -161,8 +277,8 @@ function beep(f,d,t0=0,v=.14,type='sine',dest=master){
  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
  o.connect(g);g.connect(dest);o.start(t);o.stop(t+d);
 }
-function thud(v){beep(95,.18,0,Math.min(.35,v),'triangle');beep(55,.25,0,Math.min(.3,v))}
 function setMute(m){
+ if(m)mix?.contacts.clear();
  muted=m;if(master)master.gain.setTargetAtTime(m?0:.8,AC.currentTime,.02);
  $('soundToggle').textContent=m?'Sound off':'Sound on';$('soundToggle').classList.toggle('on',!m);
  $('soundToggle').setAttribute('aria-pressed',!m);

@@ -75,15 +75,19 @@ fs.mkdirSync(folder,{recursive:true});
     if(!mobile)assert(await p.evaluate(()=>pl2.handling.grip===.75&&!weather.covered(pl2)));
     await p.evaluate(()=>moveDriver(1490));
     await snap(mobile?'wetMobile':'wetSplit');
-    const strike=await p.evaluate(()=>{
-      const at=raceT=Math.max(6,raceT),storm=weather.storm;
-      storm.reset(77,[pl]);const before=storm.clap;
-      storm.receive(pl.slot,at,at);storm.step(at);
-      storm.receive(pl.slot,at,at);storm.step(at+.1);
+    const thunder=await p.evaluate(()=>{
+      const storm=weather.storm;
+      storm.reset(77);const before=storm.clap,at=storm.next;
+      storm.step(at);storm.step(at);
+      for(let i=1;i<40;i++)storm.step(at+i*.1);
+      storm.reset(77);
       return storm.clap-before;
     });
-    assert.equal(strike,1);
-    const audio=await p.evaluate(async()=>{
+    assert.equal(thunder,1);
+    for(const id of ['rain','nightRain']){
+     const audio=await p.evaluate(async id=>{
+      if(weather.id!==id){quitToHome();$('condition').value=id;init();S='race'}
+      if(weather.id!==id||!weather.wet)throw Error('Missing storm '+id);
       async function level(clap,silent){
         const ctx=new OfflineAudioContext(1,11025,44100),out=ctx.createGain();
         const limiter=ctx.createDynamicsCompressor();
@@ -99,9 +103,10 @@ fs.mkdirSync(folder,{recursive:true});
         return Math.sqrt(samples.reduce((total,x)=>total+x*x,0)/samples.length);
       }
       return [await level(0,false),await level(1,false),await level(1,true)];
-    });
-    console.log('Ambient, strike and muted RMS',audio);
-    assert(audio[1]>audio[0]*1.5&&audio[2]===0);
+     },id);
+     console.log(id,'ambient, thunder and muted RMS',audio);
+     assert(audio[1]>audio[0]*1.5&&audio[2]===0);
+    }
     if(!mobile){
       for(const id of ['sunny','sunrise','sunset','night','rain','nightRain']){
         const flags=await p.evaluate(id=>{
@@ -112,7 +117,7 @@ fs.mkdirSync(folder,{recursive:true});
         await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       }
     }
-    console.log('Combined weather, tunnel transitions and strike deduplication passed');
+    console.log('Combined weather, tunnel transitions and ambient thunder passed');
   }else if(mobile){
     await p.waitForSelector('#loading',{state:'hidden'});
     const full=()=>p.waitForFunction(()=>!!document.fullscreenElement);

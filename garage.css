@@ -463,11 +463,6 @@ body.racing #map,body.racing #map2{left:max(12px,env(safe-area-inset-left));righ
 body.racing:not(.split) #map{bottom:max(10px,env(safe-area-inset-bottom))}
 body.mobile.racing:not(.split) #map{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 164px)}
 body.mobile.racing .dial{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 146px)}
-.strikeWarning{position:absolute;left:50%;top:26%;transform:translateX(-50%);display:flex;align-items:center;gap:.45em;padding:.42em .85em;background:#10192dec;border:1px solid #ffda61;border-radius:.35em;color:white;font-size:clamp(15px,2.5vh,28px);font-weight:700;white-space:nowrap}
-.strikeWarning svg{width:1.3em;height:1.3em;fill:#ffda61}
-.strikeWarning[hidden]{display:none}
-body.split .strikeWarning{top:min(36%,148px)}
-body.mobile .strikeWarning{top:33%}
 body.split.mobile #map,body.split.mobile #map2{top:auto}
 body.split.mobile .dial{bottom:4px}
 @media(min-width:1024px){
@@ -479,26 +474,38 @@ body.split.mobile .dial{bottom:4px}
  body.mobile.racing .dial{font-size:10px}
 }
 
+.raceIcon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#picker.difficulty #closePicker{display:none}
+#picker.difficulty .pickerTitle:after{content:"Tap outside or press Esc";font-size:clamp(13px,1.2vw,18px);color:#b8c3d0}
+#start #picker #diffList button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:.35em;padding:clamp(7px,1.5vh,18px) 1px;line-height:1.1}
+#diffList .raceIcon{width:clamp(26px,5vh,52px);height:auto;color:var(--c)}
+#diffList #d3 .raceIcon{color:#ff544a}
+#start #diffList b{font-size:clamp(14px,1.75vw,26px)}
+#start #diffList small{font-size:clamp(12px,1.35vw,19px)}
+#start #picker #diffList button:focus-visible{outline:2px solid white;outline-offset:2px}
+#start #picker #diffList .on{box-shadow:inset 0 -3px var(--c)}
+#start #opponents::picker(select){grid-template-columns:1fr 1fr;width:min(220px,88vw)}
+#start #opponents selectedcontent svg{width:1.25em;height:1.25em}
 /* Native condition picker with illustrated options where supported. */
 #start #gridSetup [for=condition]{flex:1.04}
 @supports (appearance:base-select){
- :is(#condition,#roomCondition),:is(#condition,#roomCondition)::picker(select){appearance:base-select}
- :is(#condition,#roomCondition) selectedcontent{display:flex;align-items:center;gap:.28em}
- :is(#condition,#roomCondition) svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
- :is(#condition,#roomCondition) selectedcontent small{display:none}
- :is(#condition,#roomCondition)::picker(select){
+ :is(#condition,#roomCondition,#opponents),:is(#condition,#roomCondition,#opponents)::picker(select){appearance:base-select}
+ :is(#condition,#roomCondition,#opponents) selectedcontent{display:flex;align-items:center;gap:.28em}
+ :is(#condition,#roomCondition,#opponents) svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+ :is(#condition,#roomCondition,#opponents) selectedcontent small{display:none}
+ :is(#condition,#roomCondition,#opponents)::picker(select){
   width:min(410px,94vw);max-height:88dvh;overflow:auto;padding:8px;
   grid-template-columns:repeat(3,1fr);gap:6px;background:#101620;color:#fff;
   border:1px solid #495363;border-radius:8px;box-shadow:0 10px 35px #0009;
   font:700 18px "Barlow Condensed",sans-serif;
  }
- :is(#condition,#roomCondition):open::picker(select){display:grid}
- :is(#condition,#roomCondition) option{display:grid;justify-items:center;gap:3px;padding:9px;background:#202936;border:1px solid #ffffff20;border-radius:5px}
- :is(#condition,#roomCondition) option::checkmark{display:none}
- :is(#condition,#roomCondition) option svg{width:26px;height:26px}
- :is(#condition,#roomCondition) option small{font-size:13px;color:#c6d0dc}
- :is(#condition,#roomCondition) option:checked{background:#24384e;border-color:#78c7ff;color:#8dd4ff}
- :is(#condition,#roomCondition) option:is(:hover,:focus-visible){background:#394859}
+ :is(#condition,#roomCondition,#opponents):open::picker(select){display:grid}
+ :is(#condition,#roomCondition,#opponents) option{display:grid;justify-items:center;gap:3px;padding:9px;background:#202936;border:1px solid #ffffff20;border-radius:5px}
+ :is(#condition,#roomCondition,#opponents) option::checkmark{display:none}
+ :is(#condition,#roomCondition,#opponents) option svg{width:26px;height:26px}
+ :is(#condition,#roomCondition,#opponents) option small{font-size:13px;color:#c6d0dc}
+ :is(#condition,#roomCondition,#opponents) option:checked{background:#24384e;border-color:#78c7ff;color:#8dd4ff}
+ :is(#condition,#roomCondition,#opponents) option:is(:hover,:focus-visible){background:#394859}
 }
 
 /* Size instruments against the available view, leaving space for touch pedals. */
@@ -511,7 +518,7 @@ body.mobile.racing:not(.split) .dial{font-size:clamp(12px,3.15vh,19px)}
 #start #gridSetup .opponentSetting{flex:1}
 #start #gridSetup [for=condition]{flex:1.24}
 #start #gridSetup :is(#condition,#opponents){font-size:clamp(13px,1.58vw,30px);letter-spacing:0;padding-inline:0}
-:is(#condition,#roomCondition) selectedcontent{white-space:nowrap}
+:is(#condition,#roomCondition,#opponents) selectedcontent{white-space:nowrap}
 @media(max-width:900px){
  #start #gridSetup #condition selectedcontent svg{display:none}
  #start #gridSetup>*{padding-inline:.7vw}

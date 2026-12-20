@@ -21,6 +21,7 @@ const tyreMat=new THREE.MeshLambertMaterial({color:0x16171b}),visorMat=new THREE
    Every builder returns:
      { group, body, wheels, pivots, setLivery, rain, helmet, visor, tcam }
    ====================================================================== */
+const cockpitPreview=typeof location!=='undefined'&&new URLSearchParams(location.search).get('cockpit')==='B'?'B':'A';
 const HC = (() => {
 
 const PH = (c, o) => new THREE.MeshPhongMaterial(Object.assign({ color: c, shininess: 60, specular: 0x333333, flatShading: false, side: THREE.DoubleSide }, o || {}));
@@ -234,6 +235,10 @@ function finish(c, tcam, extra) {
 
 // 499P. Station sections run aft to forward, with the wheel arches cut
 // into independent fenders so the channels beside the nose remain open.
+
+function tagExterior(body,start,part){
+  for(let i=start;i<body.children.length;i++)body.children[i].userData[part]=true;
+}
 function ferrari499(L){
   const rim=PH(0x323338,{shininess:125});
   const c=chassis(L,{fx:1.574,rx:-1.574,fr:.35,rr:.355,fw:.31,rw:.32,track:.832,
@@ -366,7 +371,7 @@ function ferrari499(L){
     const side=s<0;
     const cover=(stations,ts,mat)=>skin(rounded(stations).map(row=>ts.map(t=>canopy(row,s,t))),mat,!side);
     cover(roof.slice(0,5),[0,.35,.6,.79,.9,.97,.995,1],M);
-    cover(roof.slice(4,8),[0,.35,.6,.79],M);
+    cover(roof.slice(4,8),[0,.35,.6,.79],M).userData.canopy=true;
     cover(roof.slice(4,8),[.79,.9,.97,.995,1],G);
     cover(roof.slice(7),[0,.35,.6,.79,.9,.97,.995,1],G);
     rod(canopy(roof[7],s,.79),[.615,.54,s*.405],.023);
@@ -436,9 +441,10 @@ function ferrari499(L){
       const well=new THREE.Mesh(new THREE.CylinderGeometry(.376,.376,.34,32,1,true,Math.PI/2,Math.PI),black);
       well.rotation.x=Math.PI/2;well.position.set(ax,.355,s*.802);body.add(well);
     }
+    const podStart=body.children.length;
     rod([1.16,.68,s*.797],[1.12,.842,s*.908],.024);
     const mirror=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),A);
-    mirror.scale.set(.091,.043,.097);mirror.position.set(1.11,.854,s*.945);body.add(mirror);
+    mirror.scale.set(.091,.043,.097);mirror.position.set(1.11,.854,s*.945);body.add(mirror);tagExterior(body,podStart,'pod');
     // Light blades, lower lamp recesses and the splitter.
     const lamp=[[2.421,.31,.393],[2.396,.319,.485],[2.364,.327,.657],[2.326,.341,.797],[2.277,.365,.908],[2.222,.402,.949]];
     skin([0,1].map(t=>lamp.slice(1,5).map(([x,y,z])=>[x+.024-.009*t,y+.017+.044*t,z*s]).sort((a,b)=>b[2]-a[2])),ink,false,3);
@@ -693,7 +699,7 @@ function roadCar(id,L){
     if(!o.open){
       glass(rear,left,0,.7,speed||jesko||porsche?screen:M);
       glass(rear,left,.7,1,speed?screen:M);
-      glass(left,right,0,edge,speed||valk?carbon:M);
+      glass(left,right,0,edge,speed||valk?carbon:M).userData.canopy=true;
       if(porsche||speed||lambo){
         const start=left-(porsche?.59:speed?.621:.374);
         const edgePts=seq(9,t=>glassPt(mix(start,left,t),.969-.143*t,s));
@@ -705,10 +711,11 @@ function roadCar(id,L){
       draw(seq(8,t=>glassPt(left,mix(edge,1,Math.sin(t*Math.PI/2)),s)),.028,speed?ink:M);
     }else{
       glass(left-.095,left,0,1,D,3);
-      glass(right-.041,right,0,1,ink,3);
+      glass(right-.041,right,0,1,ink,3).userData.canopy=true;
       skin(seq(10,t=>{const x=mix(left-.12,right+.401,t);return [[x,deck(x)+.017,s*.654],[x,deck(x),s*.62],[x,.329,s*.574]]}),ink);
       skin([[-.58,.359],[-.58,.736],[-.41,.946]].map(([x,y])=>[[x,y,0],[x,y,s*.634]]),D);
     }
+    const header=body.children.length;
     if(porsche||lambo){
       // These coupes have a diagonal pillar between the screen and the door glass.
       const pillar=seq(12,t=>glassPt(mix(right-.03,nose-.061,t),mix(edge-.012,.996,t),s));
@@ -716,14 +723,17 @@ function roadCar(id,L){
       draw(pillar,.04,ink);
       draw(pillar.map(([x,y,z])=>[x+.021,y+.015,z+s*.012]),.031,M);
     }else draw(seq(10,t=>glassPt(right,Math.sin(t*Math.PI/2),s)),.018,ink);
+    body.children[header].userData.canopy=true;
     draw(seq(12,t=>glassPt(mix(right,nose,t),.981,s)),(porsche||lambo)?.018:.023,ink);
     draw(seq(10,t=>glassPt(nose-.026,t,s)),.016,ink);
     if(!speed){
+      const podStart=body.children.length;
       const x=valk?.69:porsche?.385:.555,z=width(x);
       const y=crown(x)+(porsche?.102:.139);
       draw([[x,y-.143,s*(z-.115)],[x-.019,y-.066,s*z],[x-.038,y,s*(z+.043)]],.017,D);
       ball([x-.073,y+.018,s*(z+.056)],[.114,.049,.103],lambo?D:M);
       ball([x-.156,y+.017,s*(z+.058)],[.027,.035,.088],graphite);
+      tagExterior(body,podStart,'pod');
     }
     // Door shut lines and rocker blades follow the waisted sections.
     const shut=[[.713,.658],[.776,.509],[.676,.258],[.47,.187],[-.265,.187],[-.474,.235],[-.587,.424],[-.573,.681]];
@@ -1100,6 +1110,8 @@ function mergeCar(car) {
   };
 
 
+  // Keep the exterior pods and the roof independently switchable after batching.
+  // All other parts continue to share their original material batches.
   const skip = new Set([car.flap,car.helmet, car.visor, ...(car.cockpitHide || [])]);
   const bake = root => {
     root.updateMatrixWorld(true);
@@ -1109,8 +1121,9 @@ function mergeCar(car) {
       const transform=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
       if(root===car.body)sample(o,transform);
       const coloured=root!==car.body&&!o.material.map&&o.material!==rubber;
-      const key=coloured?'alloy':o.material.uuid;
-      if (!sets.has(key)) sets.set(key, { mat: coloured?alloy:o.material, cast:false, pos:[], nor:[], uv:[], rgb:[], indices:[] });
+      const hide=o.userData.pod||(o.userData.canopy&&cockpitPreview==='A');
+      const key=coloured?'alloy':o.material.uuid+(hide?'-interior':'');
+      if (!sets.has(key)) sets.set(key, { mat: coloured?alloy:o.material, hide, cast:false, pos:[], nor:[], uv:[], rgb:[], indices:[] });
       const s=sets.get(key),gg=o.geometry.clone();
       // Offset each source index into a shared buffer. Unrolling every face
       // here would duplicate normals and UVs in all views and shadow passes.
@@ -1141,6 +1154,7 @@ function mergeCar(car) {
       if(s.rgb.length)gg.setAttribute("color",new THREE.Float32BufferAttribute(s.rgb,3));
       if (s.uv.length) gg.setAttribute("uv",new THREE.Float32BufferAttribute(s.uv,2));
       const m = new THREE.Mesh(gg, s.mat); m.castShadow = s.cast; m.receiveShadow = true; root.add(m);
+      if(s.hide)car.cockpitHide.push(m);
     }
   };
   bake(car.body); car.wheels.forEach(bake);
@@ -1407,8 +1421,10 @@ function formula(id,L){
     }else{
       line(c,[[-1.46,.315,s*.42],[-.51,.524,s*.67],[.416,.615,s*.687]],.014,A);
     }
+    const podStart=body.children.length;
     strut([.344,.57,s*.24],[.37,.693,s*.616],.014,D,body);
     scoop(.37,.702,s*.637,ferrari||bull?M:A,.067,.034,.098);
+    tagExterior(body,podStart,'pod');
     // Independent wing sweep, camber and flap count for the three packages.
     for(let j=0;j<(classic?5:4);j++){
       const rows=[0,.21,.42,.66,.84,.986].map(t=>{

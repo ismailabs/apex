@@ -175,14 +175,23 @@ const Graphics=(()=>{
   }
   function cull(a,b){
     const distance=viewDistance(),cell=c=>Math.floor(c.x/32)+','+Math.floor(c.z/32);
-    const key=distance+':'+cell(a)+(b?'/'+cell(b):'');
+    // Preload small props only in the forward corridor. Quantize heading
+    // with a wide margin so a small steering correction cannot reveal a cell.
+    const sector=c=>cell(c)+':'+Math.round(c.a*4);
+    const key=distance+':'+sector(a)+(b?'/'+sector(b):'');
     if(key===lastCell)return;
     lastCell=key;
     const detail=Math.min(distance,[350,520,820,1200,1650][level()]);
+    const ahead=Math.min(distance,scene.fog.far*.92,detail*1.65);
+    const forward=c=>({x:Math.cos(c.a),z:Math.sin(c.a)});
+    const fa=forward(a),fb=b&&forward(b);
     for(const mesh of scenery){
       const {center,radius}=mesh.geometry.boundingSphere,reach=(detail+radius+32)**2;
-      const near=c=>(center.x-c.x)**2+(center.z-c.z)**2<=reach;
-      mesh.visible=near(a)||!!(b&&near(b));
+      const near=(c,f)=>{
+        const x=center.x-c.x,z=center.z-c.z,d=x*x+z*z;
+        return d<=reach||(d<=(ahead+radius+48)**2&&x*f.x+z*f.z>.36*Math.sqrt(d));
+      };
+      mesh.visible=near(a,fa)||!!(b&&near(b,fb));
     }
     const range=distance+Math.max(50,distance*.12);
     const visible=(c,k)=>c.x+range>k.l&&c.x-range<k.r&&c.z+range>k.b&&c.z-range<k.t;

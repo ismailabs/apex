@@ -197,7 +197,7 @@ window.Garage=(()=>{
   }
   for(const [id,show,title] of [['chooseMap','mapList','Select circuit'],['diffLabel','diffList','AI difficulty'],['carLabel','carList','Select car']]){
     $(id).onclick=()=>{
-      focus=$(id);picker.hidden=false;$('pickTitle').textContent=title;
+      focus=$(id);picker.hidden=false;picker.classList.toggle('difficulty',show==='diffList');$('pickTitle').textContent=title;
       for(const child of $('start').children)child.inert=child!==picker;
       for(const el of picker.querySelectorAll('.lv'))el.style.display=el.id===show?'grid':'none';
       $('diffDesc').hidden=show!=='diffList';
@@ -211,7 +211,12 @@ window.Garage=(()=>{
     const edge=e.shiftKey?choices[0]:choices.at(-1);
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?choices.at(-1):choices[0]).focus()}
   });
-  picker.addEventListener('click',e=>{if(e.target.closest('.lv button'))close()});
+  picker.addEventListener('click',e=>{if(e.target.closest('.lv button')&&!picker.classList.contains('difficulty'))close()});
+  // The backdrop belongs to #start. Close on an outside tap after dispatch,
+  // so it cannot also activate a menu control beneath the pointer.
+  document.addEventListener('click',e=>{
+    if(!picker.hidden&&picker.classList.contains('difficulty')&&!picker.contains(e.target)&&!focus.contains(e.target))close();
+  });
   $('prevCar').onclick=()=>pick((selected+CARS.length-1)%CARS.length);
   $('nextCar').onclick=()=>pick((selected+1)%CARS.length);
   document.addEventListener('keydown',e=>{
