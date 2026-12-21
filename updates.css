@@ -1,0 +1,11 @@
+dialog.apexPanel{background:#0c121c;color:white;margin:auto;padding:clamp(18px,4vh,38px);width:min(420px,90vw);max-height:94dvh;border:1px solid #344052;border-top:4px solid var(--acc);box-shadow:0 22px 80px #0009;font:500 19px/1.25 'Barlow Condensed',sans-serif;text-align:center;box-sizing:border-box;overflow:auto}
+dialog.apexPanel::backdrop{background:#050911cf;backdrop-filter:blur(6px)}
+.apexPanel h2{font:800 clamp(30px,5.5vh,48px)/1 'Barlow Condensed',sans-serif;margin:0;text-transform:uppercase}
+.apexPanel p{color:#c3cfdd;margin:1em auto}
+.apexPanel button,#rotateFull,.apexPanel a{display:block;background:#1b2636;border:1px solid #ffffff26;border-radius:3px;width:100%;font:700 18px 'Barlow Condensed',sans-serif;color:white;padding:11px;box-sizing:border-box;text-decoration:none;min-height:42px;margin:6px 0 0}
+.apexPanel .primary,#rotateFull{background:#de1730;text-transform:uppercase;letter-spacing:.055em}
+#rotateFull{width:auto;padding-inline:24px}
+.apexPanel :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#updatePanel dl{display:grid;grid-template-columns:1fr auto;text-align:left;gap:6px}
+#updatePanel dd{font-weight:700}
+@media(max-height:420px){dialog.apexPanel{font-size:16px;padding:14px 20px}.apexPanel p,#updatePanel dl{margin:.55em auto}.apexPanel button{padding:7px}}

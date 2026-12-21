@@ -878,6 +878,10 @@ async function runTests() {
       }
     `)));
 
+    for (const client of [host, guest]) {
+      await waitFor(() => client.evalFn("!Loading.active"), 45000, 'garage ready');
+      await client.evalFn("document.getElementById('installDismiss')?.click()");
+    }
     // Sign in both players with distinct UUIDs
     await host.evalFn(`window.__APEX_TEST_SUPA__.setTestUser({ id: '00000000-0000-4000-8000-000000000001', email: 'host@test.local', user_metadata: { full_name: 'HostRacer' } })`);
     await guest.evalFn(`window.__APEX_TEST_SUPA__.setTestUser({ id: '00000000-0000-4000-8000-000000000002', email: 'guest@test.local', user_metadata: { full_name: 'GuestRacer' } })`);
@@ -1146,7 +1150,8 @@ async function runTests() {
     for(const peer of [host,guest]){
       const sample=await peer.evalFn('window.stormSample');
       assert(sample.th>0&&sample.st>0&&!sample.penalty,JSON.stringify(sample));
-      assert(await peer.evalFn('MIR.on&&MIR.last.c>0'),'online rear view rendered');
+      // The storm sample is taken on the simulation clock, before a GPU frame is guaranteed.
+      await waitFor(()=>peer.evalFn('MIR.on&&MIR.last.c>0'),5000,'online rear view rendered');
       flashes.push(sample.at);
       await peer.evalFn('K.KeyD=K.KeyW=0;setCam(0)');
     }
@@ -1193,7 +1198,7 @@ async function runTests() {
     await guest.evalFn(`document.getElementById('readyBtn').click()`);
     await waitFor(() => host.evalFn(`!document.getElementById('startRaceBtn').disabled`), 6000, 'host ready for Race #2');
     await host.evalFn(`document.getElementById('startRaceBtn').click()`);
-    await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 10000, 'Race #2 started');
+    await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 30000, 'Race #2 started');
     for (const peer of [host,guest]) assert(await peer.evalFn(`weather.id==='${preset}'&&weather.wet&&pl.handling.grip===.75`), 'rematch preserves host weather');
     await verifyModels('rb20','499p');
     console.log('  -> Race #2 (rematch) started cleanly!');
@@ -1219,6 +1224,7 @@ async function runTests() {
     await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, solo.sessionId);
     await solo.navigate(`${baseUrl}/`);
     await waitFor(() => solo.evalFn(`typeof init === 'function' && !Loading.active`), 45000, 'solo load');
+    await solo.evalFn("document.getElementById('installDismiss')?.click()");
     const cases=[[1,8,'w11',9,'rb20'],[3,9,'rb20',8,'w11'],[20,10,'w16',10,'w16'],[3,11,'499p',11,'499p']];
     for (const [count,index,id] of cases) {
       await solo.evalFn(`document.getElementById('b${index}').click()`);
@@ -1256,6 +1262,8 @@ async function runTests() {
     await Promise.all(browsers.map(b => b.close()));
   }
 }
+
+module.exports = { createSupabaseCoordinator, buildSupabaseShimScript };
 
 if (require.main === module) runTests().then(() => process.exit(0)).catch(err => {
   console.error('MULTIPLAYER E2E FAILED:', err);

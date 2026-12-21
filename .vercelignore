@@ -1,0 +1,13 @@
+windows/
+android/
+macos/
+tests/
+tools/
+supabase/
+*.keystore
+*.p12
+*.pfx
+*.jks
+*.apk
+*.exe
+*.zip

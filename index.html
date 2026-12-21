@@ -26,7 +26,6 @@
 <meta name="twitter:image" content="https://apex.ismailstudio.my/og-image.png?v=5">
 <meta name="twitter:image:alt" content="Apex GP — LaFerrari Aperta leads the Aventador SVJ, Bugatti W16 Mistral and Formula 1 cars at Marina Bay. 12 cars · 8 circuits · zero downloads.">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2">
-<link rel="manifest" href="./manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Apex GP">
@@ -117,10 +116,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #table li.me{background:#262d39}
 #table s{text-decoration:none;width:10px;height:16px;background:var(--c)}
 #table span{flex:1}
-#installNotice{position:fixed;z-index:60;left:50%;bottom:max(8px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(380px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:9px 10px;background:#171b22;border:1px solid #454c58;border-left:4px solid var(--acc);border-radius:5px;box-shadow:0 5px 24px #0009;font-size:16px;line-height:1.15}
-#installNotice p{flex:1;margin:0;color:var(--ink);font-size:16px;line-height:1.15}
-#installNotice button{flex:none;background:var(--panel);border:1px solid var(--line);color:var(--ink);font:700 15px 'Barlow Condensed','Arial Narrow',Arial,sans-serif;padding:6px 9px;border-radius:4px;cursor:pointer}
-#installNotice button.primary{background:var(--acc);border-color:var(--acc)}
 @media (max-width:760px){
 .lv.five{grid-template-columns:repeat(3,minmax(0,1fr))}
  .hud b{font-size:27px}.hud small{font-size:13px}
@@ -267,6 +262,8 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
 <link href="garage.css?v=37" rel="stylesheet">
+<link href="updates.css?v=38" rel="stylesheet">
+<!--web--><link href="downloads.css?v=38" rel="stylesheet"><!--/web-->
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -347,6 +344,7 @@ const Loading=(()=>{
   <button type="button" id="modeSingleBtn" class="on" aria-pressed="true">Single Player</button>
   <button type="button" id="modeSplitBtn" aria-pressed="false">Split Screen</button>
   <button type="button" class="sec" id="onlineBtn">Online</button>
+  <!--web--><button type="button" id="downloadsBtn">Downloads</button><!--/web-->
   </nav>
  </header>
  <div id="spinZone" title="Drag to rotate the car"></div>
@@ -459,11 +457,6 @@ const Loading=(()=>{
 <div id="tools"><button type="button" id="settingsBtn" aria-label="Settings"><span>Settings</span></button><button type="button" id="fsBtn">Full screen (F)</button>
   <div class="hud" id="hr"><div><small>Lap time</small><b id="lt">0:00.000</b></div><div><small>Best lap</small><b id="bt">--</b></div></div>
 </div>
-<div id="installNotice" role="region" aria-label="Install Apex GP" aria-live="polite" hidden>
- <p id="installNoticeText"></p>
- <button type="button" class="primary" id="installAction">Install</button>
- <button type="button" id="installDismiss">Not now</button>
-</div>
 <div id="touchUI" hidden>
  <div id="steerPad">
   <button type="button" class="tbtn" id="tLeft" aria-label="Steer left"></button>
@@ -562,6 +555,7 @@ const Loading=(()=>{
  </svg>
  <h2>Rotate to Landscape</h2>
  <p>Turn your device sideways to play Apex GP in full-screen landscape.</p>
+ <button id="rotateFull" hidden>Enter full screen</button>
 </div>
 <div id="splitResizeWarn" hidden>
  <h2>Window Too Small for Split Screen</h2>
@@ -1093,7 +1087,6 @@ function prepareOnlineMap(mapId,condition=$('roomCondition').value){
  return i;
 }
 function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,options={}){
- hideInstallNotice();
  const mapIndex=prepareOnlineMap(mapId,options.condition);if(mapIndex<0)return false;
  aud();
  armRaceFullscreen();
@@ -2665,12 +2658,12 @@ function endRace(){
  }
  $('backToLobbyBtn').hidden=!onlineRaceMode;$('endLeaveBtn').hidden=!onlineRaceMode;$('homeBtn').hidden=onlineRaceMode;
  renderResults();
- $('end').hidden=false;syncDashVisibility();hideMirrors();scheduleInstallNotice()}
+ $('end').hidden=false;syncDashVisibility();hideMirrors();}
 
 /* ================= INPUT & UI ================= */
 const driving=()=>S==='race'||S==='count';
 addEventListener('keydown',e=>{
- if(Loading.active)return;
+ if(Loading.active||document.querySelector('dialog[open]'))return;
  K[e.code]=1;
  if(driving()&&$('settingsPanel').hidden&&/^(Space|Arrow)/.test(e.code))e.preventDefault();
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -2761,7 +2754,7 @@ function armRaceFullscreen(){
  else lockMobileLandscape()
 }
 document.addEventListener('click',e=>{
- if(!e.isTrusted||e.target.closest('#fsBtn,#fsSettingsBtn,#goBtn,#restartRaceBtn'))return;
+ if(!e.isTrusted||e.target.closest('#installAction,#downloadsBtn,#downloads,#rotateFull,#fsBtn,#fsSettingsBtn,#goBtn,#restartRaceBtn'))return;
  if(e.target.closest('#startRaceBtn,#readyBtn.go'))armRaceFullscreen();
  else tryMobileFullscreen()
 });
@@ -2779,13 +2772,13 @@ async function enterFullscreen(){
  if(fullscreenElement())void lockMobileLandscape();
  resize();checkOrientation();syncFsUI()}
 async function lockMobileLandscape(){
- if(/Android/i.test(navigator.userAgent))try{await screen.orientation?.lock?.('landscape')}catch(_){}
+ if(mobileUI && inFullscreen())try{await screen.orientation?.lock?.('landscape')}catch(_){}
 }
 function syncFsUI(){
  const supported=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled||document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
  const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
  const standalone=!active&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||(!supported&&inFullscreen()));
- $('fsBtn').hidden=standalone;
+ $('fsBtn').hidden=!supported||standalone;
  $('fsBtn').textContent=active?'Exit full screen':mobileUI?'Full':'Full screen (F)';
  $('fsSettingsBtn').hidden=!supported||standalone;
  $('fsSettingsBtn').setAttribute('aria-pressed',active);
@@ -2798,7 +2791,7 @@ async function toggleFullscreen(){
  if(!fullscreenElement()){
   manualWindow=false;
   if(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)return enterFullscreen();
-  return showIosInstallInstructions();
+  return;
  }
  manualWindow=true;
  fullRequestActive=true;
@@ -2809,7 +2802,13 @@ async function toggleFullscreen(){
  }finally{fullRequestActive=false;syncFsUI();resize();checkOrientation()}
 }
 $('fsBtn').onclick=e=>{e.currentTarget.blur();void toggleFullscreen()};
+$('rotateFull').onclick=()=>{manualWindow=false;void enterFullscreen()};
+function syncRotateButton(){
+ $('rotateFull').hidden=inFullscreen()||!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)
+}
+syncRotateButton();
 function fullscreenChanged(){
+ syncRotateButton();
  autoFullPending=false;
  syncFsUI();resize();checkOrientation();
 }
@@ -2818,55 +2817,6 @@ for(const event of ['fullscreenchange','webkitfullscreenchange','fullscreenerror
 addEventListener('resize',()=>{resize();checkOrientation()});
 addEventListener('orientationchange',()=>{resize();checkOrientation()});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{resize();checkOrientation()});
-/*INSTALL-ELIGIBILITY-START*/
-function shouldShowInstall({ua='',standalone=false,dismissedAt=null,now=Date.now(),hasPromptEvent=false,maxTouchPoints=0,installed=false}={}){
- if(standalone||installed)return false;
- const dismissed=Number(dismissedAt);
- if(Number.isFinite(dismissed)&&dismissed>0&&now-dismissed<14*24*60*60*1000)return false;
- const ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&maxTouchPoints>1);
- return ios||!!hasPromptEvent;
-}
-/*INSTALL-ELIGIBILITY-END*/
-let installPromptEvent=null,installNoticeTimer=0,installedApp=false;
-try{installedApp=localStorage.getItem('apexInstalled')==='1'}catch(_){}
-function isStandalone(){try{return !!(installedApp||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)}catch(_){return false}}
-function isIosDevice(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)}catch(_){return false}}
-function installDismissedAt(){try{return Number(localStorage.getItem('apexInstallDismissed'))||null}catch(_){return null}}
-function hideInstallNotice(){try{$('installNotice').hidden=true}catch(_){}}
-function dismissInstallNotice(){try{localStorage.setItem('apexInstallDismissed',String(Date.now()))}catch(_){}hideInstallNotice()}
-function showInstallNotice(forceIOS=false){
- try{
- const panel=$('installNotice'),text=$('installNoticeText'),action=$('installAction'),dismiss=$('installDismiss');
- if(!forceIOS){
-  const onStart=S==='menu'&&!$('start').hidden,onResults=S==='end'&&!$('end').hidden;
-  if((!onStart&&!onResults)||!shouldShowInstall({ua:navigator.userAgent,maxTouchPoints:navigator.maxTouchPoints,standalone:isStandalone(),installed:installedApp,dismissedAt:installDismissedAt(),now:Date.now(),hasPromptEvent:!!installPromptEvent})){hideInstallNotice();return false}
- }
- const ios=forceIOS||isIosDevice();text.textContent=ios?'Install Apex GP: tap Share, then Add to Home Screen':'Install Apex GP for full-screen play';
- action.hidden=ios||!installPromptEvent;dismiss.hidden=ios;action.textContent='Install';dismiss.textContent='Not now';
- if(ios){action.hidden=false;action.textContent='Got it'}
- panel.hidden=false;return true
- }catch(_){hideInstallNotice();return false}
-}
-function showIosInstallInstructions(){try{showInstallNotice(true)}catch(_){}}
-function scheduleInstallNotice(){
- try{clearTimeout(installNoticeTimer);hideInstallNotice();installNoticeTimer=setTimeout(()=>{try{showInstallNotice()}catch(_){hideInstallNotice()}},3000)}catch(_){hideInstallNotice()}
-}
-try{
- $('installDismiss').addEventListener('click',dismissInstallNotice);
- $('installAction').addEventListener('click',async()=>{
-  try{
-   if(isIosDevice()||!installPromptEvent){dismissInstallNotice();return}
-   const promptEvent=installPromptEvent;installPromptEvent=null;
-   await promptEvent.prompt();await promptEvent.userChoice;hideInstallNotice()
-  }catch(_){hideInstallNotice()}
- });
- addEventListener('beforeinstallprompt',e=>{try{e.preventDefault();installPromptEvent=e;scheduleInstallNotice()}catch(_){hideInstallNotice()}});
- addEventListener('appinstalled',()=>{try{installedApp=true;try{localStorage.setItem('apexInstalled','1')}catch(_){}hideInstallNotice();syncFsUI()}catch(_){hideInstallNotice()}});
- scheduleInstallNotice();
-}catch(_){hideInstallNotice()}
-try{addEventListener('load',()=>{
- try{if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}
-},{once:true})}catch(_){}
 function syncTouches(e){
  if(e.cancelable)e.preventDefault();
  if(!mobileUI)enableMobileUI();
@@ -3298,7 +3248,7 @@ const toggleSettings=show=>{
  else lastFocus?.focus?.({preventScroll:true});
  checkOrientation()
 };
-const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;splitNoAiRace=false;document.body.classList.remove('racing','split','cam-cockpit');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncDashVisibility();hideMirrors();syncViewportRestrictions();scheduleInstallNotice()};
+const quitToHome=()=>{clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];splitResizePaused=false;splitRace=false;splitNoAiRace=false;document.body.classList.remove('racing','split','cam-cockpit');$('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('end').hidden=true;$('splitResizeWarn').hidden=true;$('start').hidden=false;clearTouch();S='menu';assignGrid(false);newGrid();toggleSettings(false);syncDashVisibility();hideMirrors();syncViewportRestrictions();};
 $('splitQuitBtn').onclick=quitToHome;
 $('settingsBtn').onclick=e=>{e.currentTarget.blur();toggleSettings(true)};
 $('startGyroBtn').onclick=()=>{toggleSettings(true);Garage.tab('Controls')};
@@ -3325,9 +3275,9 @@ function loadRace(){
  armRaceFullscreen();
  return Loading.run('Preparing '+APEX_MAPS.LIST[selectedMap].name,init,400);
 }
-const startRace=()=>{if(Loading.active)return;LAPS=normalizeLapCount($('lapCount').value);hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();loadRace()};
+const startRace=()=>{if(Loading.active)return;LAPS=normalizeLapCount($('lapCount').value);aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();loadRace()};
 $('goBtn').onclick=startRace;
-$('homeBtn').onclick=()=>{S='menu';splitRace=false;splitNoAiRace=false;assignGrid(false);newGrid();$('end').hidden=true;$('start').hidden=false;syncViewportRestrictions();scheduleInstallNotice()};
+$('homeBtn').onclick=()=>{S='menu';splitRace=false;splitNoAiRace=false;assignGrid(false);newGrid();$('end').hidden=true;$('start').hidden=false;syncViewportRestrictions();};
 
 /* ================= MAIN LOOP ================= */
 let W=0,H=0,lastRatio=0;
@@ -3683,5 +3633,8 @@ if(location.protocol==='file:'){
  await import('./lobby-ui.js?v=32');
 }
 </script>
+<script src="release.js?v=38"></script>
+<script src="updates.js?v=38"></script>
+<!--web--><script src="downloads.js?v=38"></script><!--/web-->
 </body>
 </html>

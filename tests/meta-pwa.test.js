@@ -43,7 +43,7 @@ assert.strictEqual(manifest.start_url, '/');
 assert.strictEqual(manifest.scope, '/');
 assert.strictEqual(manifest.display, 'fullscreen');
 assert(!Object.hasOwn(manifest, 'display_override'));
-assert.strictEqual(manifest.orientation, 'any');
+assert.strictEqual(manifest.orientation, 'landscape');
 assert.strictEqual(manifest.background_color, '#101318');
 assert.strictEqual(manifest.theme_color, '#101318');
 assert(manifest.categories.includes('games'));
@@ -60,7 +60,7 @@ for (const icon of manifest.icons) {
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert(serviceWorker.split('const THREE_URL')[0].includes("'/google-logo.svg'"), 'precache the sign-in icon for offline reloads');
 assert(html.includes('<title>ApexGP</title>'));
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v37'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v38'"), 'service worker cache version must be bumped');
 for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','trackside.js','singapore.js','circuits.js','environment.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','lobby-ui.js','net-codec.js']){
   const version=file.startsWith('assets/')?13:file==='circuits.js'?17:['dynamics.js','garage.js','vehicles.js','garage.css'].includes(file)?37:
     ['environment.js','effects.js','sound.js'].includes(file)?36:['maps.js','trackside.js'].includes(file)?35:32;
@@ -76,16 +76,14 @@ assert(!serviceWorker.includes('cache.addAll('), 'one failed precache resource m
 assert(serviceWorker.includes('!response.redirected'), 'navigation must not return redirected responses');
 assert(serviceWorker.includes('return Response.error();'), 'navigation fallback must always return a Response');
 
-const helper = html.match(/\/\*INSTALL-ELIGIBILITY-START\*\/([\s\S]*?)\/\*INSTALL-ELIGIBILITY-END\*\//);
-assert(helper, 'install eligibility markers missing');
-const shouldShowInstall = new Function(`${helper[1]}; return shouldShowInstall;`)();
-const now = 2_000_000_000_000;
-assert(shouldShowInstall({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', now }), 'iOS should show install instructions');
-assert(shouldShowInstall({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', maxTouchPoints: 5, now }), 'iPadOS should be detected when it reports Macintosh');
-assert(!shouldShowInstall({ ua: 'Mozilla/5.0 (iPhone)', standalone: true, now }), 'standalone app should suppress notice');
-assert(!shouldShowInstall({ ua: 'Mozilla/5.0 (Windows NT 10.0)', dismissedAt: now - 13 * 86400000, now, hasPromptEvent: true }), '14-day dismissal cooldown should suppress notice');
-assert(shouldShowInstall({ ua: 'Mozilla/5.0 (Windows NT 10.0)', dismissedAt: now - 15 * 86400000, now, hasPromptEvent: true }), 'expired dismissal should permit notice');
-assert(shouldShowInstall({ ua: 'Mozilla/5.0 (Windows NT 10.0)', now, hasPromptEvent: true }), 'Chromium prompt event should permit notice');
-assert(!shouldShowInstall({ ua: 'Mozilla/5.0 (Windows NT 10.0)', now }), 'desktop without prompt should not show notice');
-
-console.log('meta and PWA tests passed');
+for(const file of ['release.js','updates.js','updates.css','downloads.js','downloads.css']){
+  const asset=file+'?v=38';
+  assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
+}
+const downloads=fs.readFileSync(path.join(root,'downloads.js'),'utf8');
+assert(!html.includes('rel="manifest"'));
+assert(!/beforeinstallprompt|apexInstallDismissed|apexInstalled|appinstalled/.test(html+downloads));
+assert(downloads.includes('serviceWorker.register'));
+assert(serviceWorker.indexOf("url.pathname === '/version.json'")>0);
+assert(serviceWorker.indexOf("startsWith('/download/')")<serviceWorker.indexOf("request.mode === 'navigate'"));
+console.log('metadata and offline cache tests passed');
