@@ -5,15 +5,15 @@ function buildTrackside(ctx){
  const {THREE:G,track:t,mapDef:{id},scene,tex,night,disposeList}=ctx;
  const {station,at,T,Y,left,right}=t;
  const steel=0x626d79,white=0xf1eee4,slate=0x27323e,glass=0x38586d,red=0xc8272b;
- const pos=[],rgb=[],ix=[],labels=[],bulbs=[],color=new G.Color();
+ const pos=[],rgb=[],ix=[],labels=[],bulbs=[],lit=[],color=new G.Color();
  const V=G.Vector3,up=new V(0,1,0);
  function point(d,l,h,x=0){
   const i=station(d),[a,b]=at(i,l);
   return new V(a+x*Math.cos(T[i]),Y[i]+h,b+x*Math.sin(T[i]));
  }
  // Exact longitudinal spacing even on sections sampled every four metres.
- function frame(d){
-  const p=(x,h,l)=>point(d,l,h,x);
+ function frame(d,base=0){
+  const p=(x,h,l)=>point(d,l,h+base,x);
   function block(x,h,l,w,b,z,c){
    const layer=y=>[p(x-w/2,y,l-z/2),p(x+w/2,y,l-z/2),p(x+w/2,y,l+z/2),p(x-w/2,y,l+z/2)];
    solid(layer(h-b/2),layer(h+b/2),c);
@@ -39,6 +39,11 @@ function buildTrackside(ctx){
   const {p}=frame(d),v=(i,j)=>p(x-i*side*w/2,h+j*b/2,l+i*(side?0:1)*w/2);
   labels.push({text,bg,fg,corners:[v(-1,-1),v(1,-1),v(1,1),v(-1,1)]});
  }
+ // Lighted trim and windows share a single unlit batch.
+ function lightPane(a,b,c,d,paint){
+  color.setHex(paint);
+  for(const p of [a,b,c,a,c,d])lit.push(p.x,p.y,p.z,color.r,color.g,color.b);
+ }
  function mast(d,l,h,colors,vertical=false){
   const {block}=frame(d);
   block(0,h/2,l,.12,h,.12,white);
@@ -46,6 +51,42 @@ function buildTrackside(ctx){
    if(vertical)block(.5+k,h-.95,l,1,1.9,.08,c);
    else block(1.4,h-.35-k*.63,l,2.8,.64,.08,c);
   });
+ }
+ function nationalFlag(d,l,h,country){
+  const w=country==='GB'?4.8:3.6;
+  frame(d).block(0,h/2,l,.106,h,.106,white);
+  sign(d,l+w/2,h-1.2,w,2.4,{country},'#fff');
+ }
+ function paintFlag(g,w,top,country){
+  g.save();g.translate(0,top);g.scale(w/(country==='GB'?60:45),128/30);
+  g.beginPath();g.rect(0,0,60,30);g.clip();
+  function rect(c,x,y,a,b){g.fillStyle=c;g.fillRect(x,y,a,b)}
+  function disc(c,x,y,r){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+  if(country==='JP')disc('#bc002d',22.5,15,9);
+  if(country==='GB'){
+   const blue='#012169',crimson='#c8102e';
+   rect(blue,0,0,60,30);
+   for(const [x,y,s,t] of [[0,0,1,1],[60,30,-1,-1],[60,0,-1,1],[0,30,1,-1]]){
+    g.save();g.translate(x,y);g.scale(s,t);g.rotate(Math.atan(.5));
+    rect('#fff',-2,-3,36,6);rect(crimson,-2,s===t?0:-2,36,2);g.restore();
+   }
+   rect('#fff',25,0,10,30);rect('#fff',0,10,60,10);
+   rect(crimson,27,0,6,30);rect(crimson,0,12,60,6);
+  }
+  if(country==='SG'){
+   rect('#ed2939',0,0,45,15);disc('#fff',8,7.5,5.65);disc('#ed2939',10.65,7.5,5.58);
+   g.fillStyle='#fff';
+   for(let i=0;i<5;i++){
+    const a=i*2*Math.PI/5,x=11.9+Math.sin(a)*3.43,y=7.55-Math.cos(a)*3.43;
+    g.beginPath();
+    for(let j=0;j<10;j++){
+     const b=j*Math.PI/5,r=j%2?.62:1.44;
+     g.lineTo(x+r*Math.sin(b),y-r*Math.cos(b));
+    }
+    g.fill();
+   }
+  }
+  g.restore();
  }
  function lamp(d,l,h){
   const {block}=frame(d),c=point(d,l,h);
@@ -60,7 +101,62 @@ function buildTrackside(ctx){
   sign(d,l,h-1,4,2.6,name,'#b91825','#fff',0,-1.54);
   for(let j=0;j<9;j++)block(-1.28,h-4-j*1.38,l,.13,.47,2.45,j%3?0xe5dfd2:0xff9944);
  }
+ // Instanced spectator silhouettes are baked once as strips. Only heads
+ // and shoulders move, with independent phases and no per-person objects.
+ const crowd=[],jerseys=[0xd6dbe1,0x2d405e,0xaf2323,0xf5ac2a,0x315766,0x292931];
+ function spectators(d,side,off,y,rows,len,rise=.68,depth=1.13){
+  const {p}=frame(d),stride=ctx.quality==='low'?1.24:.85;
+  for(let j=0;j<rows;j++)for(let x=-len/2;x<len/2;x+=stride){
+   const n=Math.floor(Math.abs(Math.sin((x+d+j*23)*23.81))*1091);
+   if(n%7===0)continue;
+   const foot=y+j*rise,l=side*(off+j*depth),h=foot+.58+(n%13)*.017;
+   function rect(a,b,w,c){
+    color.setHex(c);if(night)color.multiplyScalar(.47);
+    for(const [u,v] of [[-1,a],[1,a],[1,b],[-1,a],[1,b],[-1,b]]){
+     const v3=p(x+u*w,v,l);
+     crowd.push(v3.x,v3.y,v3.z,color.r,color.g,color.b,n,v-foot);
+    }
+   }
+   rect(foot,h,.238,jerseys[n%6]);rect(h,h+.227,.123,n%3?0xd89b71:0x664132);
+  }
+ }
+ function tribune(d,side,off,rows,length,color){
+  const {block,p}=frame(d),l=side*off;
+  for(let k=0;k<rows;k++)block(0,-1+k*.38,l+side*k*1.14,length,4+k*.76,1.16,k%2?color:steel);
+  const y=rows*.76+5;
+  for(let x=-length/2;x<=length/2;x+=length/6){
+   block(x,y*.5,l+side*rows,.28,y+3,.28,steel);
+   beam(p(x,y+1,l+side*rows),p(x,y-.7,l-2*side),.3,white);
+   beam(p(x,y-2,l+side*rows),p(x,y-.7,l-2*side),.18,steel);
+  }
+  quad(p(-length/2,y-.6,l-2*side),p(length/2,y-.6,l-2*side),
+    p(length/2,y+1.1,l+side*(rows+2)),p(-length/2,y+1.1,l+side*(rows+2)),white);
+  block(0,y-.7,l-2*side,length,.93,.46,color);
+  spectators(d,side,off,1.05,rows,length-1,.76,1.14);
+ }
  function sepang(){
+  spectators(-87,-1,19,3.1,7,180,.72,1.22);
+  // Tension cables converge above the centre of each scallop.
+  for(let d=-204;d<36;d+=30){
+   const {p,block}=frame(d);
+   block(0,12,-30,.72,29,.72,white);
+   for(let k=-1;k<=1;k++)beam(p(0,26,-30),p(15*k,14.1,-16),.19,white);
+   beam(p(0,26,-30),p(0,12,-43),.37,steel);
+   if(night)for(let j=0;j<2;j++){
+    const y=5.5+j*3.5;
+    lightPane(p(-14,y,23),p(14,y,23),p(14,y+.47,23),p(-14,y+.47,23),j?0x98d9ea:0xffefa4);
+    lightPane(p(-14,13,-16),p(14,13,-16),p(14,13.24,-16),p(-14,13.24,-16),0xb3d6df);
+   }
+  }
+  // The fan of the double-sided stand is also visible from the back straight.
+  const lotus=frame(4690);
+  for(let k=0;k<18;k++){
+   const rim=(a,n)=>lotus.p(Math.cos(a*Math.PI/9)*n,15+(23-n)*.31+Math.sin(a*3.14)*3,-53+Math.sin(a*Math.PI/9)*n);
+   for(const j of [k,k+.5])quad(rim(j,22),rim(j+.5,22),rim(j+.5,2),rim(j,2),j===k?0xfcf9ec:0xc1d7d6);
+   beam(rim(k,22),rim(k,2),.38,steel);
+  }
+  lotus.block(0,9,-53,4,29,4,white);
+  lotus.block(0,4,-53,25,11,19,glass);
   // Scalloped tensile bays with a dark truss beneath each fabric seam.
   const {p,block}=frame(-90);
   for(let j=-8;j<8;j++){
@@ -90,8 +186,9 @@ function buildTrackside(ctx){
   }
   for(let d=-187;d<14;d+=48)sign(d,18.19,9.7,29,1.5,'SEPANG   INTERNATIONAL   CIRCUIT','#075654','#ffffff',1);
   // Separate fronds over the tropical infield beyond the pit exit.
-  for(let j=0;j<29;j++){
-   const d=186+j*12,l=-left[station(d)]-7-j%3*3,h=8+j%5;
+  for(let j=0;j<106;j++){
+   const d=j<38?116+j*12:j<68?4180+(j-38)*19:890+(j-68)*17;
+   const l=(j%5===1?1:-1)*(left[station(d)]+8+j%4*6),h=9+j%6;
    const {p}=frame(d);if(t.clearOf(...at(station(d),l))<18)continue;
    beam(p(0,-4,l),p(1,h,l),.43,0x695742);
    for(let k=0;k<10;k++){
@@ -102,6 +199,8 @@ function buildTrackside(ctx){
   }
  }
  function monaco(){
+  spectators(115,1,20,2.2,5,68);
+  spectators(2710,-1,23,1.5,5,46);
   // Terraced hotel at Portier. Set the entire frontage above the tunnel.
   const {block}=frame(1560);
   block(5,21,0,21,21,54,0xeadbc5);
@@ -131,16 +230,79 @@ function buildTrackside(ctx){
     block(0,4.5,side*15.38,8.32,9,.47,0x9d968b);
    }
   }
+  // Service conduits, ochre tile courses and continuous lower rub rail.
+  for(let d=1560;d<2100;d+=4)for(const side of [-1,1]){
+   const v=(x,h)=>point(d+x,side*14.18,h);
+   for(const [a,b,c] of [[.2,1.6,slate],[1.6,1.87,0xb97739],[1.87,4.85,0xb9afa1],[4.85,7.5,0x6e6b66]])
+    quad(v(0,a),v(4,a),v(4,b),v(0,b),c);
+   if(d%16===0)lightPane(v(0,2),v(.45,2),v(.45,3.25),v(0,3.25),0xffc473);
+   const k=(x,h)=>point(d+x,side*5.6,h);
+   quad(k(0,8.33),k(4,8.33),k(4,8.53),k(0,8.53),slate);
+  }
+  // Stacked, projecting restaurant balconies face the hairpin.
+  const hotel=frame(1330);
+  for(let j=-1;j<=2;j++){
+   const x=48+j*3,l=13+j*13;
+   if(t.clearOf(...at(station(1330),l).map((a,k)=>a+x*(k?Math.sin:Math.cos)(T[station(1330)])))<26)continue;
+   hotel.block(x,1,l,11,46,13,0xd8ceb5);
+   for(let k=0;k<7;k++){
+    const h=2+k*3.2;
+    hotel.block(x-5.6,h,l,.28,2.7,12.7,glass);
+    hotel.block(x-6.32,h-1.28,l,2.8,.48,13.5,white);
+    for(let n=-1;n<=1;n++){
+     hotel.block(x-6.44,h,l+n*4.3,2.6,3.2,.27,white);
+     if(night&&(j*3+k+n)%3===1){
+      const pane=(w,b)=>hotel.p(x-5.82,h+b,l+n*4.3+2+w);
+      lightPane(pane(-1.5,-1),pane(1.5,-1),pane(1.5,.89),pane(-1.5,.89),k%2?0xc29167:0xebca8a);
+     }
+    }
+   }
+   hotel.block(x-6.6,23.3,l,3.2,1,13,0xb66048);
+  }
+  // Wall-mounted warm pools run along the quays and up the hairpin.
+  for(let d=0;d<3337;d+=29){
+   if(d>=1540&&d<2110)continue;
+   const i=station(d),s=d>2100&&d<2750?1:d%2?1:-1,l=s*((s<0?left:right)[i]+.82);
+   const {p,block}=frame(d);
+   block(0,3.8,l,.17,8.5,.17,steel);
+   beam(p(0,8,l),p(0,8.7,l-3*s),.18,steel);
+   block(0,8.62,l-3*s,1.54,.23,.75,slate);
+   if(night){
+    bulbs.push(p(0,8.42,l-3*s));
+    lightPane(p(-.7,8.46,l-3.3*s),p(.7,8.46,l-3.3*s),p(.7,8.46,l-2.7*s),p(-.7,8.46,l-2.7*s),0xffe2ac);
+   }
+  }
   // Port Hercule. A staggered row of masts, stays and deckhouses.
-  for(let d=2230;d<2420;d+=24){
-   const {p,block}=frame(d),l=right[station(d)]+14,h=14+d%9;
+  for(let d=2150;d<2450;d+=32){
+   const {p,block}=frame(d),l=-left[station(d)]-15,h=13+d%9;
    if(t.clearOf(...at(station(d),l))<19)continue;
-   block(0,.8,l,17,3.8,6,white);block(1,3,l,9,1.7,5,glass);
-   block(1,4,l,11,.5,6,white);beam(p(0,4,l),p(0,h,l),.15,white);
-   for(const s of [-1,1])beam(p(0,h,l),p(s*8,2,l),.06,steel);
+   const deck=(y,w,len,c)=>block(0,y,l,len,.36,w,c);
+   const hull=(y,w,len)=>[p(-len,y,l-w),p(len*.65,y,l-w),p(len*1.34,y,l),p(-len,y,l+w)];
+   solid(hull(-4,3.5,11),hull(2,4.5,12),white);
+   for(let k=0;k<3;k++){
+    const y=2+k*2.3,w=8-k*1.4,len=18-k*4;
+    block(0,y+1,l,len,2,w,k===2?white:glass);deck(y+2.1,w+1.4,len+2,white);
+    for(let j=-2;j<=2;j++)block(j*len/5,y+1,l+w/2,.17,2,.22,white);
+    if(night)lightPane(p(-len/2,y+1.6,l+w/2+.15),p(len/2,y+1.6,l+w/2+.15),p(len/2,y+1.86,l+w/2+.15),p(-len/2,y+1.86,l+w/2+.15),0xffca80);
+   }
+   beam(p(0,8,l),p(0,h,l),.21,white);deck(9,2.2,4,slate);
+   for(const s of [-1,1])beam(p(0,h,l),p(s*9,3,l),.085,white);
+   mast(d,l-2,h,[red,white]);
   }
  }
  function spa(){
+  // Long stepped grandstand on the descent and a second, open
+  // spectator bank beyond the left turn. Leave the sightline to Raidillon.
+  tribune(760,-1,31,10,94,0xb82229);
+  tribune(1140,1,38,8,64,0x373d46);
+  for(let j=0;j<3;j++){
+   const {p}=frame(865);
+   const ridge=(k,y)=>p(610+j*130,y??(64+36*j+22*Math.sin(k*.34+j)+8*Math.sin(k*1.8)),k*49);
+   for(let k=-14;k<14;k++){
+    if(t.clearOf(ridge(k).x,ridge(k).z)<100)continue;
+    quad(ridge(k,-90),ridge(k),ridge(k+1),ridge(k+1,-90),[0x32543c,0x476759,0x5f7770][j]);
+   }
+  }
   // Ardennes chalet with a steep half-timbered gable, verandah and forest edge.
   const {p,block}=frame(939);
   block(0,3,-38,24,20,15,0xeee0bf);
@@ -161,18 +323,41 @@ function buildTrackside(ctx){
    for(let k=0;k<3;k++)block(0,k*.68+.28,l+k*.24,12.5,.65,1.5,k%2?0xd9cdb7:0xa89b86);
    if(d<950)mast(d,-left[i]-2,7,[0x222222,0xfed740,0xce262d],true);
   }
-  // Deepen the tree line without a new vegetation draw call.
-  for(let j=0;j<155;j++){
-   const d=815+j*3,l=right[station(d)]+11+(j*17%24),{p}=frame(d);
-   if(t.clearOf(...at(station(d),l))<18)continue;
-   const h=10+j*23%12;
-   for(let k=0;k<5;k++){
-    const edge=a=>p(3.35*Math.cos(a*1.257),-3,l+3.35*Math.sin(a*1.257));
-    quad(edge(k),p(0,h,l),p(0,h,l),edge(k+1),[0x184130,0x2e5335,0x21442b][j%3]);
-   }
-  }
  }
  function silverstone(){
+  for(const d of [-28,12,52,92,3950,3980])nationalFlag(d,d<120?-25:-49,14,'GB');
+  tribune(47,-1,26,11,164,0x214177);
+  tribune(3950,-1,52,9,115,0x405771);
+  // Open airfield. Low, barrel-roofed hangars, windsocks and safety
+  // aprons keep the horizon low through the fast changes of direction.
+  // The airfield folds back towards Wellington Straight. Reserve the
+  // whole hangar (including its doors) against every stretch of track.
+  const clearance=Math.hypot(24.25,24)+Math.max(...left,...right)+t.SEG/2;
+  for(const d of [3640,4050,4490,4770]){
+   const i=station(d);
+   for(const l of [94,152]){
+    const [x,z]=at(i,l);
+    if(t.clearOf(x,z)<clearance)continue;
+    const {p,block}=frame(d,ctx.terrainHeightAt(x,z)-Y[i]);
+    const roof=(k,x)=>p(x,6+6*Math.sin(k*Math.PI/12),l-24+4*k);
+    block(0,1,l,47,10,48,0x818987);
+    for(let k=0;k<12;k++){
+     quad(roof(k,-24),roof(k+1,-24),roof(k+1,24),roof(k,24),0xb5b9b5);
+     quad(roof(k,-23),roof(k+1,-23),p(-23,6,l-20+4*k),p(-23,6,l-24+4*k),steel);
+    }
+    block(-24,3,l,.5,6.7,29,slate);
+   }
+   const l=right[i]+5,{block}=frame(d);
+   block(0,5,l,.17,13,.17,white);
+   for(let k=0;k<6;k++)block(k*.67,11.6-k*.21,l,.72,1-k*.12,1-k*.12,k%2?white:0xe04217);
+  }
+  for(let d=3620;d<4160;d+=4){
+   const i=station(d),s=t.CURV[i]<0?1:-1,w=t.width[i]+1.65;
+   const limit=(s<0?left:right)[i]-1;
+   if(limit<w+.5)continue;
+   const edge=(j,l)=>point(j,s*l,.012+t.bank[station(j)]*s*l);
+   quad(edge(d,w),edge(d,limit),edge(d+4,limit),edge(d+4,w),d%24<4?white:0x237e70);
+  }
   const {p,block}=frame(25);
   // Folded aluminium skin, tall upturned leading edge and sawtooth roof.
   const folds=[[-106,25],[-84,14],[-61,12],[-33,17],[-9,12],[28,16],[54,12],[96,15]];
@@ -205,6 +390,23 @@ function buildTrackside(ctx){
   sign(113,0,10.5,21,2.9,'SILVERSTONE','#182435','#fff',0,-3.52);
  }
  function eifel(){
+  // Concrete segment boundaries, outer red-white rail markers, timber
+  // retaining steps and camp flags at the rim of the Karussell.
+  for(let d=16264;d<16410;d+=4){
+   const i=station(d),l=right[i]+1.4,{p,block}=frame(d);
+   const floor=(x,z)=>p(x,t.bank[i]*z+.056,z);
+   quad(floor(0,-t.width[i]+.33),floor(0,1.4),floor(.074,1.4),floor(.074,-t.width[i]+.33),0x363932);
+   for(let k=0;k<4;k++)block(0,k*.55,l+k*.5,4.2,.58,1.6,k%2?0x665641:0x514736);
+   if(d%16===0)block(0,1.64,l-.96,.36,2.5,.45,white);
+   if(d%32===0)mast(d,l+4,8,[0x15181a,red,0xffcd31]);
+  }
+  for(let d=-100;d<195;d+=36){
+   const {p,block}=frame(d);
+   block(0,16,16,36,7,9,glass);
+   for(let j=0;j<5;j++)beam(p(-18+j*8,12,11.3),p(-14+j*8,19,11.3),.32,white);
+   block(0,19.7,16,36,.64,12,white);
+   mast(d,13,23,[0x121518,red,0xffca2c]);
+  }
   // Suspension fans on the main tribune and a round race-control turret.
   for(let d=-96;d<=210;d+=48){
    const {p,block}=frame(d);
@@ -250,6 +452,23 @@ function buildTrackside(ctx){
   }
  }
  function suzuka(){
+  // Open grandstand at the exit of the Esses, and the roller coaster
+  // behind the wheel seen from the run to the Casio Triangle.
+  tribune(1290,-1,34,7,68,0x408358);
+  const park=frame(5490);
+  for(let k=-14;k<13;k++){
+   const rail=(j,z)=>park.p(j*10,16+8*Math.sin(j*.52)+4*Math.cos(j*.86),-161+z+16*Math.cos(j*.41));
+   for(const z of [-1,1])beam(rail(k,z),rail(k+1,z),.47,0x028986);
+   if(k%2===0)for(const z of [-1,1])beam(rail(k,0),park.p(k*10+z*5,-8,-161+16*Math.cos(k*.41)),.86,white);
+  }
+  for(const d of [6,64,130,926,990,1080])nationalFlag(d,d<200?15:-left[station(d)]-7,d<200?18:10,'JP');
+  const bridge=frame(4930);
+  for(const s of [-1,1]){
+   bridge.block(0,-.6,s*8.98,42,1,.28,0x207058);
+   bridge.block(0,-1.11,s*8.97,42,.18,.4,white);
+   for(let j=-20;j<=20;j+=4)bridge.block(j,-.63,s*9.17,.23,1,.18,white);
+   sign(4930,s*9.24,-.59,14,.91,'SUZUKA   •   JAPAN','#126047','#fff',s);
+  }
   // Projecting white V2 decks and the stacked red-and-white pit fascia.
   for(let d=-96;d<=192;d+=24){
    const {p,block}=frame(d);
@@ -295,6 +514,8 @@ function buildTrackside(ctx){
   }
  }
  function singapore(){
+  for(const d of [-18,20,58,100,155])nationalFlag(d,21,17,'SG');
+  spectators(48,1,14.5,3.05,6,153,.76,1.32);
   // Two-level hospitality loggias, shade fins and roof marquees.
   for(let d=-96;d<=348;d+=12){
    const {p,block}=frame(d);
@@ -352,6 +573,17 @@ function buildTrackside(ctx){
    for(let k=-65;k<65;k++)quad(ridge(k,true),ridge(k,false),ridge(k+1,false),ridge(k+1,true),eifel?0x305447:0x516d66);
   }
  }
+ // Bake the same pit fixtures into the stand, supports and glazing.
+ if(night&&id==='sepang'){
+  for(let i=0;i<pos.length;i+=3){
+   let peak=0;
+   for(const p of bulbs){
+    const d=(p.x-pos[i])**2+(p.y-pos[i+1])**2+(p.z-pos[i+2])**2;
+    if(d<1700)peak=Math.max(peak,1/(1+d/185));
+   }
+   rgb[i]*=1+peak*1.65;rgb[i+1]*=1+peak*1.9;rgb[i+2]*=1+peak*2.1;
+  }
+ }
  const geometry=new G.BufferGeometry();
  geometry.setAttribute('position',new G.Float32BufferAttribute(pos,3));
  geometry.setAttribute('color',new G.Float32BufferAttribute(rgb,3));
@@ -365,7 +597,8 @@ function buildTrackside(ctx){
    labels.forEach(({corners,bg,fg,text},i)=>{
     g.fillStyle=bg;g.fillRect(0,i*128,w,128);
     g.fillStyle=fg;g.font='italic 800 79px Arial';g.textAlign='center';g.textBaseline='middle';
-    g.fillText(text,w/2,i*128+66,w-46);
+    if(text.country)paintFlag(g,w,i*128,text.country);
+    else g.fillText(text,w/2,i*128+66,w-46);
     const k=pts.length/3;
     corners.forEach((p,j)=>{pts.push(p.x,p.y,p.z);uv.push(j===1||j===2?1:0,1-(i+(j<2?.98:.02))/labels.length)});
     indices.push(k,k+1,k+2,k,k+2,k+3);
@@ -376,6 +609,29 @@ function buildTrackside(ctx){
   panel.setAttribute('uv',new G.Float32BufferAttribute(uv,2));panel.setIndex(indices);
   const paint=new G.MeshBasicMaterial({map:atlas,side:G.DoubleSide,color:night?0xbcc9de:0xffffff});
   scene.add(new G.Mesh(panel,paint));disposeList.push(panel,paint);
+ }
+ if(lit.length){
+  const glow=new G.BufferGeometry(),data=new G.InterleavedBuffer(new Float32Array(lit),6);
+  glow.setAttribute('position',new G.InterleavedBufferAttribute(data,3,0));
+  glow.setAttribute('color',new G.InterleavedBufferAttribute(data,3,3));
+  const mat=new G.MeshBasicMaterial({vertexColors:true,side:G.DoubleSide});
+  scene.add(new G.Mesh(glow,mat));disposeList.push(glow,mat);
+ }
+ if(crowd.length){
+  const geo=new G.BufferGeometry(),buf=new G.InterleavedBuffer(new Float32Array(crowd),8);
+  geo.setAttribute('position',new G.InterleavedBufferAttribute(buf,3,0));
+  geo.setAttribute('color',new G.InterleavedBufferAttribute(buf,3,3));
+  geo.setAttribute('motion',new G.InterleavedBufferAttribute(buf,2,6));
+  const mat=new G.MeshBasicMaterial({vertexColors:true,side:G.DoubleSide});
+  const phase={value:0};
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.phase=phase;
+   shader.vertexShader='attribute vec2 motion; uniform float phase;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n transformed.y+=.094*motion.y*sin(motion.x+phase*(.8+fract(motion.x*.29)));');
+  };
+  const fans=new G.Mesh(geo,mat);fans.name='Spectators';fans.layers.set(1);
+  fans.onBeforeRender=()=>{phase.value=clock*3};
+  scene.add(fans);disposeList.push(geo,mat);
  }
  lightCircuit(ctx,bulbs);
 }
@@ -413,7 +669,7 @@ function lightCircuit(ctx,bulbs){
     const r2=(x-lamp.x)**2+(z-lamp.z)**2;
     if(r2<3600)peak=Math.max(peak,1/(1+r2/(lamp.y-t.Y[i]>20?1040:310)));
    }
-   levels[i*2+j]=tunnel?inside*(night?1.05*peak:-.39):peak*(id==='singapore'?1.48:1.68);
+   levels[i*2+j]=tunnel?inside*(night?1.05*peak:-.29)+(1-inside)*peak*1.18:peak*(id==='singapore'?1.48:1.68);
   }
  }
  const values=new Float32Array(6*N);

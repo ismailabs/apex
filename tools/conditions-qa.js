@@ -50,6 +50,8 @@ const only=process.argv[2],run=name=>!only||only===name;
     await p.keyboard.press('ArrowLeft');await p.keyboard.press('Enter');
     assert(await p.evaluate(()=>selectedDiff===3&&!$('picker').hidden));
     await p.keyboard.press('Escape');
+    assert(await p.evaluate(()=>!$('picker').hidden&&$('settingsPanel').hidden));
+    await p.focus('#closePicker');await p.keyboard.press('Enter');
     assert(await p.evaluate(()=>$('picker').hidden&&document.activeElement===$('diffLabel')));
     await p.keyboard.press('Enter');
    }
@@ -60,8 +62,46 @@ const only=process.argv[2],run=name=>!only||only===name;
    assert.deepEqual(await bounds(),[]);
    await p.selectOption('#opponents','ai');
    await shot(p,'setup'+width+(touch?'t':''));
+   await click('#chooseMap');
+   await click('#m2');
+   await p.keyboard.press('Escape');
+   assert(await p.evaluate(()=>selectedMap===2&&!$('picker').hidden&&$('settingsPanel').hidden));
+   await shot(p,'circuit'+width+(touch?'t':''));
+   const rect=await p.locator('#mapList').boundingBox();
+   const x=rect.x+rect.width*.48,y=rect.y+rect.height*.8;
+   if(touch){
+    const cdp=await p.context().newCDPSession(p);
+    const gesture=(type,dy)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y:y-dy}]});
+    await gesture('touchStart',0);
+    for(let i=1;i<=6;i++)await gesture('touchMove',i*14);
+    await gesture('touchEnd',0);await cdp.detach();
+   }else{
+    await p.mouse.move(x,y);await p.mouse.wheel(0,240);
+   }
+   await p.waitForTimeout(240);
+   assert(await p.evaluate(()=>!$('picker').hidden&&selectedMap===2&&
+    ['picker','mapList'].every(id=>{const el=$(id);return el.scrollHeight<=el.clientHeight+1||el.scrollTop>0})));
+   if(touch)await click('#closePicker');
+   else{await p.focus('#closePicker');await p.keyboard.press('Enter')}
+   assert(await p.evaluate(()=>$('picker').hidden&&document.activeElement===$('chooseMap')));
+   await click('#chooseMap');
+   const outside=await p.evaluate(()=>{
+    const modal=$('picker').getBoundingClientRect();
+    for(const id of ['goBtn','settingsBtn','prevCar','nextCar','diffLabel']){
+     const r=$(id)?.getBoundingClientRect();if(!r?.width)continue;
+     const x=r.left+r.width/2,y=r.top+r.height/2;
+     if(x<modal.left||x>modal.right||y<modal.top||y>modal.bottom)return [x,y];
+    }
+    return [8,8];
+   });
+   const car=await p.evaluate(()=>selected);
+   if(touch)await p.touchscreen.tap(...outside);else await p.mouse.click(...outside);
+   assert(await p.evaluate(i=>S==='menu'&&!Loading.active&&$('settingsPanel').hidden&&$('picker').hidden&&selected===i,car));
    console.log('Menu',touch?'touch':'pointer and keys',width,height);
   }
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active);
+  assert.deepEqual(await p.evaluate(()=>[selectedMap,selectedDiff]),[2,touch?4:3]);
   await p.close();
  }
  if(run('matrix')){

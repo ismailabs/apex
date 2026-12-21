@@ -25,7 +25,7 @@ function buildMarinaBay(ctx,common){
     g.fillStyle='#eff6ff';g.fillRect(0,0,w,6);
     g.fillStyle='#e0a333';g.fillRect(0,89,w,5);
     g.fillStyle='#fff';g.font='italic bold 54px Arial';g.textAlign='center';
-    g.fillText('APEX GP',232,69);
+    g.fillText('ApexGP',232,69);
     g.font='bold 42px Arial';g.fillText('S I N G A P O R E',742,66);
     for(let k=0;k<4;k++){g.fillStyle='#d3e3ff';g.fillRect(k*256,0,2,h)}
   },1,1);
@@ -127,10 +127,10 @@ function buildMarinaBay(ctx,common){
 
   // The bay, river and Kallang waterfront sit below the road decks.
   const water=tex(512,512,(g,w,h)=>{
-    g.fillStyle='#070f24';g.fillRect(0,0,w,h);
+    g.fillStyle=night?'#070f24':'#376679';g.fillRect(0,0,w,h);
     for(let i=0;i<6500;i++){
       const x=rand()*w;
-      g.globalAlpha=rand()**3*(.1+.58*Math.pow(Math.cos(x*.046),16));
+      g.globalAlpha=rand()**3*(night?1:.3)*(.1+.58*Math.pow(Math.cos(x*.046),16));
       g.fillStyle=x%148<75?'#ffbc66':'#5abaff';g.fillRect(x,rand()*h,rand()*20,1.4);
     }
     g.globalAlpha=1;
@@ -141,7 +141,10 @@ function buildMarinaBay(ctx,common){
   bay(-775,712,770,758);bay(330,20,520,1730);bay(-1250,463,380,93,-.32);
   // Esplanade's paired shells and the ArtScience Museum's petal roof.
   for(const x of [-943,-843]){
-    const dome=mesh(new G.SphereGeometry(1,24,10,0,Math.PI*2,0,Math.PI/2),basic(null,{color:0xafaee2,wireframe:true}),x,7,305);
+    const shell=mesh(new G.SphereGeometry(1,36,15,0,Math.PI*2,0,Math.PI/2),
+      new G.MeshLambertMaterial({color:0x9a8b71,emissive:night?0x573113:0}),x,7,305);
+    shell.scale.set(52.7,28.6,38.7);
+    const dome=mesh(new G.SphereGeometry(1,42,15,0,Math.PI*2,0,Math.PI/2),basic(null,{color:night?0xf2c581:0xdacbb4,wireframe:true}),x,7,305);
     dome.scale.set(53,29,39);
     block(glass,x,5,305,82,14,70,0xfad59a);
   }
@@ -156,13 +159,51 @@ function buildMarinaBay(ctx,common){
       if(i%9===0)along(solid,i,0,-5,3,8,18,0xbfb39d);
       for(const s of [-1,1])along(lit,i,s*8,-.3,4.2,.25,.24,0xffcd88);
     }
-    for(const s of [-1,1])for(let d=lo;d<hi;d+=4){
-      const i=station(d),h=lo===2890?2+6*Math.sin(Math.PI*(d-lo)/(hi-lo)):0;
-      if(h){
-        const [x,z]=at(i,s*8.1),[a,b]=at(i+1,s*8.1);
-        beam([x,Y[i]+h,z],[a,Y[i+1]+2+6*Math.sin(Math.PI*(d+4-lo)/(hi-lo)),b],.26,0xfff3ce);
-        along(solid,i,s*8.1,h/2,.18,h,.18,0xf4eccc);
+    const anderson=lo===2890;
+    for(let d=lo;d<hi;d+=4){
+      const i=station(d),j=i+1;
+      const h=n=>2.4+7.1*Math.sin(Math.PI*(n-lo)/(hi-lo));
+      const edge=(n,side,height)=>{
+        const [x,z]=at(n,side*((side<0?left:right)[n]+.75));return [x,Y[n]+height,z]
+      };
+      for(const side of [-1,1]){
+        const from=y=>edge(i,side,y),to=y=>edge(j,side,y);
+        if(anderson){
+          beam(from(h(d)),to(h(d+4)),.46,0xffebd1);
+          beam(from(h(d)-1.1),to(h(d+4)-1.1),.19,0xecc89a);
+          beam(from(.45),from(h(d)),.24,0xf0e9d6);
+          beam(from(1.1),to(h(d+4)-.7),.12,0xffeac9);
+          beam(from(h(d)-.7),to(1.1),.12,0xffeac9);
+        }
+        for(const y of [1.25,1.74])beam(from(y),to(y),.13,night?0xfeb962:0xb0b8bf);
+        if(!anderson&&i%4===0)beam(from(-1),from(1.75),.21,0x96969f);
       }
+      if(anderson&&h(d)>7.2&&h(d+4)>7.2){
+        beam(edge(i,-1,h(d)),edge(i,1,h(d)),.24,0xf8dfbb);
+        for(const side of [-1,1])beam(edge(i,side,h(d)),edge(j,-side,h(d+4)),.1,0xf0c899);
+      }
+    }
+  }
+  // A low quayside and stepped Fullerton colonnade at the hairpin.
+  const historic=station(3020);
+  for(let k=-5;k<=5;k++){
+    const [x,z]=at(historic+k,42);
+    if(t.clearOf(x,z)<24)continue;
+    for(const y of [3,10,17,24]){
+      along(solid,historic+k,42,y,4.25,7,19,0xcbbb9c);
+      along(solid,historic+k,32,y+2.85,4.3,.78,4,0xeee3cf);
+      along(solid,historic+k,31,y,.63,6,.62,0xf6e5c8);
+      along(lit,historic+k,32.3,y,2.7,4,.35,k%3?0xffc679:0x544744);
+    }
+  }
+  for(let k=0;k<48;k++){
+    const a=-1030+k*10,b=398+Math.sin(k*.075)*23;
+    if(t.clearOf(a,b)<23)continue;
+    block(solid,a,-2,b,10.5,8,6,0x7a7974);
+    block(lit,a,2.3,b,10.4,.25,4,0xe79b5d);
+    if(k%3===0){
+      block(solid,a,5,b,.21,7,.21,0x8496a4);
+      block(lit,a,8.6,b,1,.77,1,0xffdda6);
     }
   }
   // Elevated boulevard over the last sector and the T1 approach.
@@ -227,7 +268,7 @@ function buildMarinaBay(ctx,common){
   });
   const banner=tex(1024,128,(g,w,h)=>{
     g.fillStyle='#111e54';g.fillRect(0,0,w,h);g.fillStyle='#ffc52d';g.fillRect(0,h-10,w,10);
-    g.fillStyle='#fff';g.font='italic 800 80px Arial';g.textAlign='center';g.fillText('SINGAPORE   •   2024',w/2,90,w-10);
+    g.fillStyle='#fff';g.font='italic 800 80px Arial';g.textAlign='center';g.fillText('ApexGP    /    SINGAPORE',w/2,90,w-10);
   });
   const sign=basic(banner);
   for(const d of [293,802,1570,2320,3410,4020,4600]){

@@ -26,7 +26,7 @@ const APEX_MAPS = (() => {
       difficulty: 'Easy', weatherLabel: 'Clear', cp: CLASSIC_CP, sc: 0.28, ox: 1600, oy: 1030, elev: null,
       sky: { horizon: 0xbfd8ee, top: 0x4a8fd8, sunColor: 0xfff2d0, sunDir: [-0.5, 0.8, -0.3], sunIntensity: 1.2,
              hemiSky: 0xcfe6ff, hemiGround: 0x4a6b3a, hemiIntensity: 0.6, ambientIntensity: 0.3, fogNear: 200, fogFar: 900, nightMode: false },
-      ground: { base: 0x3f7d36, particle: [90, 130, 60], road: 0x2a2a2e, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xcccccc },
+      ground: { base: 0x3f7d36, particle: [158, 108, 65], road: 0x2a2a2e, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xcccccc },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
     { id: 'sepang', name: 'Sepang, Malaysia', desc: 'Hot tropical GP circuit: layered umbrella grandstand, teal run-offs and hazy blue hills.',
@@ -34,7 +34,7 @@ const APEX_MAPS = (() => {
       ...GPData.layout('sepang'),
       sky: { horizon: 0xe5eeee, top: 0x3a8fe0, sunColor: 0xfff0d2, sunDir: [-0.2, 0.85, -0.3], sunIntensity: 1.2,
              hemiSky: 0xdcecf8, hemiGround: 0x4a7a3a, hemiIntensity: 0.72, ambientIntensity: 0.32, fogNear: 170, fogFar: 900, nightMode: false },
-      ground: { base: 0x3f8a3a, particle: [70, 125, 55], road: 0x6e7178, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
+      ground: { base: 0x3f8a3a, particle: [165, 105, 62], road: 0x6e7178, curb: [0x00a99d, 0xffffff], barrier: 0xe8eef0 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
     { id: 'monaco', tunnels:[[1560,2100]], name: 'Monte Carlo, Monaco', desc: 'Faithful street circuit: Sainte Devote, Casino hill, the Fairmont hairpin, the tunnel and the harbour chicane.',
@@ -50,7 +50,7 @@ const APEX_MAPS = (() => {
       ...GPData.layout('spa'),
       sky: { horizon: 0xd3e3ec, top: 0x3d86cf, sunColor: 0xfff1d0, sunDir: [-0.3, 0.8, 0.3], sunIntensity: 1.1,
              hemiSky: 0xcfe4f5, hemiGround: 0x3f6a38, hemiIntensity: 0.65, ambientIntensity: 0.3, fogNear: 200, fogFar: 950, nightMode: false },
-      ground: { base: 0x3a7a34, particle: [60, 115, 50], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
+      ground: { base: 0x3a7a34, particle: [151, 102, 64], road: 0x2c2c30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xdfe3e6 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
         { id: 'silverstone', name: 'Silverstone, UK', desc: 'Fast British GP circuit: Copse, Maggotts-Becketts, the Wing and Hangar Straight.',
@@ -58,7 +58,7 @@ const APEX_MAPS = (() => {
       ...GPData.layout('silverstone'),
       sky: { horizon: 0xdde7ef, top: 0x4f8fd6, sunColor: 0xfff3d6, sunDir: [-0.25, 0.8, -0.3], sunIntensity: 1.05,
              hemiSky: 0xd6ecff, hemiGround: 0x4a7a3a, hemiIntensity: 0.68, ambientIntensity: 0.3, fogNear: 220, fogFar: 1000, nightMode: false },
-      ground: { base: 0x4a8a3c, particle: [74, 138, 60], road: 0x2f2f33, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e9ec },
+      ground: { base: 0x4a8a3c, particle: [162, 112, 68], road: 0x2f2f33, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e9ec },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
     { id:'nurburgring24h',name:'Nürburgring 24h, Germany',desc:'GP circuit and Nordschleife through the Eifel forest.',
       difficulty:'Hard',weatherLabel:'Clear',
@@ -69,7 +69,7 @@ const APEX_MAPS = (() => {
          'Brünnchen':18426,Pflanzgarten:19101,'Döttinger Höhe':22151,Hohenrain:24586,'GP return':24997}),
       sky:{horizon:0xdce8eb,top:0x538abb,sunColor:0xfff0cf,sunDir:[-.4,.74,.52],sunIntensity:1.21,
         hemiSky:0xe6f1ff,hemiGround:0x566446,hemiIntensity:.71,ambientIntensity:.26,fogNear:230,fogFar:1050,nightMode:false},
-      ground:{base:0x51722f,particle:[91,107,52],road:0x383a3c,curb:[0xc7232c,0xeeeeea],barrier:0xb9c0c6},
+      ground:{base:0x51722f,particle:[149,101,63],road:0x383a3c,curb:[0xc7232c,0xeeeeea],barrier:0xb9c0c6},
       weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}},
     { id:'suzuka',name:'Suzuka, Japan',desc:'The Esses, Spoon and 130R on a figure-eight course.',
       difficulty:'Hard',weatherLabel:'Clear',crossover:true,
@@ -79,7 +79,7 @@ const APEX_MAPS = (() => {
          '200R':3360,Spoon:3900,Overpass:4930,'130R':5050,'Casio Triangle':5426}),
       sky:{horizon:0xe2edf6,top:0x438cd4,sunColor:0xfff3dd,sunDir:[.34,.86,-.38],sunIntensity:1.15,
         hemiSky:0xe3f1ff,hemiGround:0x697647,hemiIntensity:.69,ambientIntensity:.26,fogNear:260,fogFar:1120,nightMode:false},
-      ground:{base:0x769743,particle:[119,133,59],road:0x383a3c,curb:[0xc7232c,0xeeeeea],barrier:0xc2c5c8},
+      ground:{base:0x769743,particle:[170,114,70],road:0x383a3c,curb:[0xc7232c,0xeeeeea],barrier:0xc2c5c8},
       weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}},
     {id:'singapore',name:'Marina Bay, Singapore',desc:'19 turns under the floodlights on the 2024 waterfront street circuit.',
       difficulty:'Hard',weatherLabel:'Night',street:true,...GPData.marinaBay(),
@@ -337,7 +337,7 @@ const APEX_MAPS = (() => {
     }
   }
 
-  // Real-brand sponsor boards standing on the barriers along the straights.
+  // Venue boards standing on the barriers along the straights.
   // brands: [{ text, bg, fg }]
   function addSponsorBoards(ctx,added,brands,every=7,skip=null){
     return addSponsorBoardsInst(ctx,added,brands,{every,maxCurv:1/120,skip,w:12});
@@ -563,8 +563,8 @@ const APEX_MAPS = (() => {
     const { N, SEG, WALL, at, yAt } = track;
     const pos = [], uv = [], idx = [];
     for (let k = 0; k <= n; k++) {
-      const i = (i0 + k) % N, p = at(i, side * (WALL + 0.15)), h = yAt(i, 0);
-      pos.push(p[0], h + y0, p[1], p[0], h + y1, p[1]); uv.push(k * SEG / tile, 0, k * SEG / tile, 1);
+      const i=(i0+k)%N,p=at(i,side*((side<0?track.left:track.right)[i]+.15)),h=yAt(i,0);
+      pos.push(p[0], h + y0, p[1], p[0], h + y1, p[1]); uv.push(-side * k * SEG / tile, 0, -side * k * SEG / tile, 1);
       if (k < n) { const j = 2 * k; idx.push(j, j + 1, j + 3, j, j + 3, j + 2); }
     }
     const g = new THREE.BufferGeometry();
@@ -583,9 +583,9 @@ const APEX_MAPS = (() => {
     }, 1, 1);
     return {
       board,
-      petronas: rx => tex(512, 64, (g, w, h) => {        // teal board, white lettering, dark green end cap
+      venuePanel: rx => tex(512, 64, (g, w, h) => {        // teal board, white lettering, dark green end cap
         g.fillStyle = '#00a19b'; g.fillRect(0, 0, w, h); g.fillStyle = '#006b66'; g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h);
-        g.fillStyle = '#ffffff'; g.font = 'bold 40px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PETRONAS', w / 2, h / 2 + 2);
+        g.fillStyle = '#ffffff'; g.font = 'bold 40px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ApexGP', w / 2, h / 2 + 2);
       }, rx, 1),
       crowd: tex(256, 64, (g, w, h) => {                // green and white seat blocks with scattered spectators
         for (let b = 0; b < 4; b++) {
@@ -628,7 +628,7 @@ const APEX_MAPS = (() => {
   }
 
   // Main grandstand: two seating tiers with a glazed hospitality band, layered petal canopies (large lower, smaller upper),
-  // central mast with a waving Malaysian flag, tilted wing roofs, PETRONAS boards on the front. About 16 draw calls, no instances.
+  // central mast with a waving Malaysian flag, tilted wing roofs, ApexGP boards on the front. About 16 draw calls, no instances.
   function addSepangMainStand(ctx, added, idx, side, T0) {
     const { THREE, scene, track, lam, onTick, disposeList } = ctx;
     const { T, WALL, Y, at } = track;
@@ -637,7 +637,7 @@ const APEX_MAPS = (() => {
     const q = v => side * v, face = side < 0 ? 4 : 5;                       // box face looking at the track
     const bm = (col, em) => { const m = new THREE.MeshLambertMaterial({ color: col, emissive: em || 0 }); disposeList.push(m); return m; };
     const crowdMat = new THREE.MeshLambertMaterial({ map: T0.crowd, side: THREE.DoubleSide }); disposeList.push(crowdMat);
-    const boardMat = new THREE.MeshBasicMaterial({ map: T0.petronas(L / 12), side: THREE.DoubleSide }); disposeList.push(boardMat);
+    const boardMat = new THREE.MeshBasicMaterial({ map: T0.venuePanel(L / 12), side: THREE.DoubleSide }); disposeList.push(boardMat);
 
     // front boards and seating
     const bg = new THREE.PlaneGeometry(L, 1.8); disposeList.push(bg);
@@ -680,7 +680,7 @@ const APEX_MAPS = (() => {
   }
 
   // Long white two-storey pit building with glass-fronted upper floor, garage bays, projecting dark-soffit roof, control tower,
-  // PETRONAS teal boards on the barrier, and a tapered pit lane with yellow edge line, entry and exit signs.
+  // ApexGP teal boards on the barrier, and a tapered pit lane with yellow edge line, entry and exit signs.
   function addSepangPits(ctx, added, idx, side, T0) {
     const { THREE, scene, track, tex, lam, disposeList } = ctx;
     const { N, T, WALL, Y, at } = track;
@@ -701,8 +701,8 @@ const APEX_MAPS = (() => {
     const tg = mergeBoxes(THREE, [[95, 11, 0, 9, 22, 9], [95, 23.6, 0, 11, 3.4, 11], [95, 25.6, 0, 12, 0.6, 12]]), tm = new THREE.Mesh(tg, bm(0xeef3f5)); tm.castShadow = true; g.add(tm); disposeList.push(tg);
     const ag = new THREE.CylinderGeometry(0.12, 0.2, 9, 5), am = new THREE.Mesh(ag, bm(0xb9c2c8)); am.position.set(95, 30, 0); g.add(am); disposeList.push(ag);
 
-    // PETRONAS boards continuously along the barrier in front of the pits
-    const boardMat = new THREE.MeshBasicMaterial({ map: T0.petronas(1), side: THREE.DoubleSide }); disposeList.push(boardMat);
+    // ApexGP boards continuously along the barrier in front of the pits
+    const boardMat = new THREE.MeshBasicMaterial({ map: T0.venuePanel(1), side: THREE.DoubleSide }); disposeList.push(boardMat);
     const n = 64, i0 = ((idx - 32) % N + N) % N;
     addSepangWallBoards(ctx, i0, n, side, 1.25, 2.85, boardMat, 12);
 
@@ -765,14 +765,10 @@ const APEX_MAPS = (() => {
     const terr = addSepangTerrain(ctx, { near, flatEx, floorY: -3 });
     added.push(terr.mesh);
 
-    // Sponsor boards: continuous PETRONAS runs at the pits and grandstand, discrete boards elsewhere (none inside the start zone)
+    // Sponsor boards: continuous ApexGP runs at the pits and grandstand, discrete boards elsewhere (none inside the start zone)
     addSponsorBoards(ctx, added, [
-      { text: 'PETRONAS', bg: '#00a19b', fg: '#ffffff' },
-      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-      { text: 'Fly Emirates', bg: '#d71921', fg: '#ffffff' },
-      { text: 'PETRONAS', bg: '#ffffff', fg: '#00a19b' },
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
-      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }
+      {text:'MALAYSIA',bg:'#063855',fg:'#fff'},
+      {text:'ApexGP',bg:'#007c73',fg:'#fff'}
     ], 7, i => edge0(i) < 36);
 
     // Landmarks
@@ -1158,7 +1154,9 @@ function mcPrism(THREE, w, h, d) {
         g.fillStyle = fg; g.font = 'bold ' + Math.floor(Ht * 0.52) + 'px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, Wd / 2, Ht / 2 - (stripe ? 3 : 0));
       }, 1, 1);
       // White base so per-instance tints work. rows = floors, so window size stays right for each height class
-      const mkFacade = (rows, cols, style) => tex(128, 256, (g, w, h) => {
+      const windows = new WeakMap();
+      const mkFacade = (rows, cols, style) => {
+        const facade = tex(256, 512, (g, w, h) => {
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
         const cw = w / cols, rh = h / rows;
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -1178,7 +1176,27 @@ function mcPrism(THREE, w, h, d) {
         }
         g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 9, w, 9);
       }, 1, 1);
-      const texMat = (map, color) => { const m = new THREE.MeshLambertMaterial({ map, color: color === undefined ? 0xffffff : color }); disposeList.push(m); return m; };
+        if(ctx.night)windows.set(facade,tex(256,512,(g,w,h)=>{
+          const cw=w/cols,rh=h/rows;
+          g.fillStyle='#000';g.fillRect(0,0,w,h);
+          for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+            const seed=(r*47+c*97+r*c*13+rows*53)%113;
+            if(seed<(r===rows-1?19:54))continue;
+            const x=(c+.2)*cw,y=(r+.2)*rh;
+            g.fillStyle=['#ffd69b','#abd3ea','#f29a4e','#ffe7c3','#d4d8bf'][seed%5];
+            g.globalAlpha=.34+.62*((seed*17)%23)/23;
+            g.fillRect(x,y,.59*cw,.51*rh);
+            g.globalAlpha=.11;g.fillRect(x-.13*cw,y-.09*rh,.86*cw,.79*rh);
+            g.fillStyle='#000';g.globalAlpha=.8;g.fillRect(x+cw*.36,y,1.4,.54*rh);
+          }
+        },1,1));
+        return facade;
+      };
+      const texMat = (map, color) => {
+        const m = new THREE.MeshLambertMaterial({map,color:color??0xffffff});
+        if(windows.has(map)){m.emissiveMap=windows.get(map);m.emissive.setHex(0xffffff)}
+        disposeList.push(m);return m;
+      };
       const facBox = (lm, map, color, cx, cy, cz, sx, sy, sz) => lm.add(new THREE.BoxGeometry(sx, sy, sz), texMat(map, color), cx, cy, cz);
 
       let oldTown = () => {}, flushTown = () => {}, genTown = () => {};
@@ -1197,8 +1215,20 @@ function mcPrism(THREE, w, h, d) {
             roofPitch.push(ridgeX ? { x, y: top, z, sx: d + 0.8, sy: 2.4 + rand() * 1.4, sz: w + 0.8, r: r + Math.PI / 2, c: 0xb5532f } : { x, y: top, z, sx: w + 0.8, sy: 2.4 + rand() * 1.4, sz: d + 0.8, r, c: rand() < 0.8 ? 0xb5532f : 0xa84a2a });
           } else roofFlat.push({ x, y: top + 0.45, z, sx: w + 1.0, sy: 0.9, sz: d + 1.0, r, c: rand() < 0.5 ? 0x9a9a98 : 0xcfc8b8 });
         };
-        const nBlocks = HI ? 430 : 170, bx0 = track.BX[0] - 300, bx1 = track.BX[1] + 300, bz0 = track.BZ[0] - 330, bz1 = track.BZ[1] + 300;
+        const nBlocks = HI ? 620 : 390, bx0 = track.BX[0] - 300, bx1 = track.BX[1] + 300, bz0 = track.BZ[0] - 330, bz1 = track.BZ[1] + 300;
         genTown = () => {
+          // Apartment terraces above the tunnel behind the Fairmont turn.
+          // The portal roof remains clear even where the road doubles back.
+          const i=track.station(1330);
+          for(let j=-5;j<=6;j++){
+            const depth=145+Math.abs(j%3)*14;
+            const [a,b]=at(i,j*21);
+            const x=a+Math.cos(T[i])*depth,z=b+Math.sin(T[i])*depth;
+            if(near(x,z).d<28||inWater(x,z,4))continue;
+            const h=surfaceAt(x,z);
+            taken.push([x,z,14]);
+            addBlock(x,z,19,18,-T[i],Math.min(h,-1),Math.max(h,11),26+(j*7+40)%32,false,tones[(j+5)%5]);
+          }
           let tries = 0, made = 0;
           while (made < nBlocks && tries++ < 26000) {
             const x = bx0 + rand() * (bx1 - bx0), z = bz0 + rand() * (bz1 - bz0);
@@ -1339,7 +1369,7 @@ function mcPrism(THREE, w, h, d) {
           const cols = ['#d61f1f', '#1c3f94', '#f58020', '#00a19b', '#2f9e44', '#e8e8e8', '#6a4fb3', '#d6a800'];
           for (let k = 0; k < 18; k++) { g.fillStyle = cols[k % 8]; g.fillRect(6, 20 + k * 5.6, 5, 4); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(14, 21 + k * 5.6, 28 + (k % 3) * 6, 2); }
           g.fillStyle = '#5a7a9a'; g.fillRect(80, 24, 160, 90); g.fillStyle = '#7a7f85'; g.fillRect(80, 70, 160, 14); g.fillStyle = '#fff'; g.fillRect(150, 70, 2, 14);
-        }, 1, 1), scrMat = new THREE.MeshBasicMaterial({ map: scrTex }), boardMat = new THREE.MeshBasicMaterial({ map: signTex('MSC CRUISES', '#0d3b7a', '#ffffff', 256, 48) });
+        }, 1, 1), scrMat = new THREE.MeshBasicMaterial({ map: scrTex }), boardMat = new THREE.MeshBasicMaterial({ map: signTex('ApexGP', '#0d3b7a', '#ffffff', 256, 48) });
         disposeList.push(scrMat, boardMat);
         for (const [px, py] of [[252, 88], [200, 125], [238, 118], [200, 170], [150, 228], [186, 270], [550, 100], [330, 110]]) tryPlace(px, py, 9, (x, z, nn, lo) => {
           const lm = newLM(x, lo, z, yawToRoad(x, z, nn));
@@ -1421,7 +1451,7 @@ function mcPrism(THREE, w, h, d) {
           for (const phi of [Math.PI * 0.3, Math.PI * 0.7]) { const p = at(i, Math.sign(Math.cos(phi))*9.1); lights.push({ x: p[0], y: Y[i]+8.31, z: p[1], r: -T[i], sx: 6.9, sy: 0.22, sz: 0.58 }); }
         }
         ctx.lamps=lights;
-        if (lights.length) added.push(instanced(unit(), lam(0x838991,ctx.night?0xffd690:0), lights, false));
+        if (lights.length) added.push(instanced(unit(), lam(0x838991,ctx.night?0xffd690:0xffdbab), lights, false));
         // Hill over the tunnel: its own half-ellipse shell (terrain stays untouched, so nothing can rise into the road).
         const ea = TR + 20, eb = TR + 8, mp = [], mc = [], mi = [], row = segs + 1;
         for (let k = 0; k <= span; k++) {
@@ -1450,18 +1480,9 @@ function mcPrism(THREE, w, h, d) {
         scene.add(mm); added.push(mm); disposeList.push(mg, mm.material);
       });
 
-      // ---- Barrier sponsor boards (as seen in the reference photos: MSC Cruises, Heineken, UBS, Zepter ...) -----
       addSponsorBoardsInst(ctx, added, [
-        { text: 'MSC CRUISES', bg: '#0d3b7a', fg: '#ffffff' },
-        { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff', stripe: '#d61f1f' },
-        { text: 'UBS', bg: '#ffffff', fg: '#e60000' },
-        { text: 'ZEPTER', bg: '#f3f3f3', fg: '#111111', stripe: '#ffcc00' },
-        { text: 'TAG HEUER', bg: '#0e0e10', fg: '#ffffff', stripe: '#d61f1f' },
-        { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
-        { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-        { text: 'MONACO', bg: '#d61f1f', fg: '#ffffff' },
-        { text: 'aws', bg: '#232f3e', fg: '#ffffff', stripe: '#ff9900' },
-        { text: 'FLY EMIRATES', bg: '#d71921', fg: '#ffffff' }
+        {text:'MONACO',bg:'#ac1731',fg:'#fff'},
+        {text:'ApexGP',bg:'#101827',fg:'#fff',stripe:'#e53a48'}
       ], { every: 4, maxCurv: 1 / 40, w: 9, h: 1.3, y0: 1.2, skip: i => { const k = tunnelK(i); return k >= 0 || i < 12 || i > N - 12; } });
 
       // ---- Grandstands, placed from the lettered map: K M L T N P A1 X1 X2 V B C (+ extras) ------------------------
@@ -1532,7 +1553,7 @@ function mcPrism(THREE, w, h, d) {
           const sd = (i / 9 | 0) % 2 ? 1 : -1, p = at(i, sd * (WALL + 6)); if (clearOf(...p)<WALL+4 || inWater(p[0], p[1], 4) || !free(p[0], p[1], 5)) continue;
           const y = surfaceAt(p[0], p[1]);
           poles.push({ x: p[0], y: y + 6, z: p[1], sx: 0.12, sy: 12, sz: 0.12, c: 0xe8e8e8 });
-          flags.push({ x: p[0] + Math.cos(T[i]) * 1.4, y: y + 10.8, z: p[1] + Math.sin(T[i]) * 1.4, sx: 2.6, sy: 1.6, sz: 0.08, r: -T[i], c: rand() < 0.5 ? 0xd61f1f : 0xf4f4f4 });
+          for(const stripe of [0,1])flags.push({x:p[0]+Math.cos(T[i])*1.4,y:y+11.2-stripe*.8,z:p[1]+Math.sin(T[i])*1.4,sx:2.6,sy:.8,sz:.08,r:-T[i],c:stripe?0xffffff:0xce1836});
         }
         if (poles.length) { added.push(instanced(new THREE.CylinderGeometry(1, 1, 1, 5), L(0xffffff), poles, false)); added.push(instanced(unit(), L(0xffffff), flags, false)); }
       });
@@ -1587,7 +1608,7 @@ function mcPrism(THREE, w, h, d) {
     // concrete: plinth sunk below the road, hospitality body, rear wall
     put(mergeBoxes(THREE, [[0, -2, 2 + depth / 2, len, 4, depth], [0, y0 / 2, 7, len, y0, 10], [0, (yTop + 1.2 - 3) / 2, v0 + rows * run + 0.3, len, yTop + 4.2, 0.6]]), lam(0xc9ced3), 0, 0, 0);
     // front facade: glazing bands, white fascia, sponsor panels along the base
-    const brands = o.brands || [['MSC CRUISES', '#0d3b7a', '#fff'], ['HEINEKEN', '#00843d', '#fff'], ['UBS', '#ffffff', '#e60000'], ['ROLEX', '#0a5c36', '#f3e3a3'], ['TAG HEUER', '#0e0e10', '#fff'], ['ZEPTER', '#f2f2f2', '#111'], ['PIRELLI', '#ffd400', '#111'], ['MONACO', '#d61f1f', '#fff']];
+    const brands = Array.from({length:8},(_,i)=>i%2?['MONACO','#ad1833','#fff']:['ApexGP','#152134','#fff']);
     const fac = tex(1024, 160, (c, w, h) => {
       c.fillStyle = '#d7dbde'; c.fillRect(0, 0, w, h);
       for (const [p, q] of [[14, 60], [72, 114]]) {
@@ -1779,7 +1800,7 @@ function mcPrism(THREE, w, h, d) {
     // concrete: plinth sunk below the road, hospitality body, rear wall
     put(mergeBoxes(THREE, [[0, -2, 2 + depth / 2, len, 4, depth], [0, y0 / 2, 7, len, y0, 10], [0, (yTop + 1.2 - 3) / 2, v0 + rows * run + 0.3, len, yTop + 4.2, 0.6]]), lam(0xc9ced3), 0, 0, 0);
     // front facade: glazing bands, white fascia, sponsor panels along the base
-    const brands = [['ARAMCO', '#00a3e0', '#fff'], ['PIRELLI', '#ffd400', '#111'], ['HEINEKEN', '#00843d', '#fff'], ['QATAR AIRWAYS', '#5c0632', '#fff'], ['ROLEX', '#0a5c36', '#f3e3a3'], ['DHL', '#ffcc00', '#d40511'], ['PIRELLI', '#ffd400', '#111'], ['ARAMCO', '#00a3e0', '#fff']];
+    const brands = Array.from({length:8},(_,i)=>i%2?['BELGIUM','#efcb39','#15181f']:['ApexGP','#202739','#fff']);
     const fac = tex(1024, 160, (c, w, h) => {
       c.fillStyle = '#d7dbde'; c.fillRect(0, 0, w, h);
       for (const [p, q] of [[14, 60], [72, 114]]) {
@@ -1829,6 +1850,44 @@ function mcPrism(THREE, w, h, d) {
     }
     put(mergeBoxes(THREE, pil), lam(0x9aa0a8), 0, 0, 0);
     return { B, f: [fx, fz], n: [nx, nz], len, depth };
+  }
+
+  // Alpha-tested, crossed foliage shares a single texture per species.
+  function crossed(list){
+    return list.concat(list.map(t=>({...t,r:(t.r||0)+Math.PI/2})));
+  }
+  function foliage(ctx,conifer=false){
+    const {tex,THREE}=ctx;
+    let seed=573;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const map=conifer?tex(256,512,(g,w,h)=>{
+      g.clearRect(0,0,w,h);
+      g.fillStyle='#788673';g.fillRect(125,16,6,465);
+      for(let j=0;j<390;j++){
+        const y=432-rand()*415,sign=rand()<.5?1:-1;
+        const x=128+sign*(5+Math.pow(y/425,.84)*(50+rand()*70));
+        const tone=Math.floor(92+rand()*130);
+        g.strokeStyle='rgb('+tone+','+tone+','+tone+')';
+        g.lineWidth=3;g.beginPath();
+        for(let k=0;k<27;k++){
+          const t=k/27,X=128+(x-128)*t,Y=y+Math.abs(x-128)*.20*t+Math.sin(t*3)*7;
+          g.moveTo(X,Y);g.lineTo(X+sign*8*rand(),Y+(rand()-.62)*(13+(1-t)*22));
+        }
+        g.stroke();
+      }
+    },1,1):tex(256,256,g=>{
+      g.clearRect(0,0,256,256);
+      for(let j=0;j<115;j++){
+        const a=rand()*Math.PI*2,r=Math.sqrt(rand()),x=126+93*r*Math.cos(a),y=125+84*r*Math.sin(a);
+        const tone=116+rand()*59+(225-y)*.34;
+        for(let k=0;k<69;k++){
+          const v=Math.floor(tone+rand()*36);
+          g.fillStyle='rgb('+v+','+v+','+v+')';
+          g.beginPath();g.arc(x+(rand()-.5)*43,y+(rand()-.5)*49,2+rand()*5,0,7);g.fill();
+        }
+      }
+    },1,1);
+    return new THREE.MeshLambertMaterial({map,alphaTest:.41,side:THREE.DoubleSide});
   }
 
   function buildSpa(ctx) {
@@ -1884,9 +1943,8 @@ function mcPrism(THREE, w, h, d) {
 
     // Sponsor boards (instanced, one draw call per brand)
     addSponsorBoardsInst(ctx, added, [
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' }, { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-      { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' }, { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' },
-      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' }, { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' }
+      {text:'BELGIUM',bg:'#192632',fg:'#fff'},
+      {text:'ApexGP',bg:'#b71f30',fg:'#fff'}
     ], { every: 7, maxCurv: 1 / 60, y0: 1.2, w: 10, h: 1.4, skip: i => i < 8 || i > N - 30 });
 
     let frame=null;
@@ -1942,37 +2000,27 @@ function mcPrism(THREE, w, h, d) {
       trunks.push({ x, y: gy + 1.5 * s, z, s });
       trees.push({x,y:gy,z,s,r,c});
     }
-    // Crossed cutouts preserve branch silhouettes at eight triangles per tree.
-    const needles=tex(256,512,(g,w,h)=>{
-      g.clearRect(0,0,w,h);
-      g.fillStyle='#788673';g.fillRect(125,16,6,465);
-      for(let j=0;j<390;j++){
-        const y=432-rand()*415,sign=rand()<.5?1:-1;
-        const x=128+sign*(5+Math.pow(y/425,.84)*(50+rand()*70));
-        const tone=Math.floor(92+rand()*130);
-        g.strokeStyle='rgb('+tone+','+tone+','+tone+')';
-        g.lineWidth=3;g.beginPath();
-        for(let k=0;k<27;k++){
-          const t=k/27,X=128+(x-128)*t,Y=y+Math.abs(x-128)*.20*t+Math.sin(t*3)*7;
-          g.moveTo(X,Y);g.lineTo(X+sign*8*rand(),Y+(rand()-.62)*(13+(1-t)*22));
-        }
-        g.stroke();
-      }
-    },1,1);
+    // Fill the steep right bank without blocking the climb or the chalet.
+    for(let j=0;j<185;j++){
+      const i=track.station(795+j*3),l=track.right[i]+12+(j*17%26);
+      const [x,z]=track.at(i,l);
+      if(track.clearOf(x,z)<18)continue;
+      trees.push({x,y:gAt(x,z)-1,z,s:1.22+rand()*.87,r:rand()*6,c:greens[j%4]});
+    }
     const crown=new THREE.PlaneGeometry(4.8,12).translate(0,6,0);
-    const treeMat=new THREE.MeshLambertMaterial({map:needles,alphaTest:.43,side:THREE.DoubleSide});
+    const treeMat=foliage(ctx,true);
     added.push(
       instanced(new THREE.CylinderGeometry(.13,.27,3,5),lam(0x392a21),trunks,false),
-      instanced(crown,treeMat,trees.concat(trees.map(t=>({...t,r:t.r+Math.PI/2}))),false)
+      instanced(crown,treeMat,crossed(trees),false)
     );
-    const aT = [], aB = [], autumn = [0xd9a21b, 0xc7691f, 0x9aa83a, 0x6b8f3a, 0xb8482a];
+    const aT = [], aB = [], autumn = [0x637d36,0x40592e,0x7f933b,0x426740,0x425d22];
     for (let tries = 0; aT.length < 130 && tries++ < 4000;) {
       const x = track.BX[0] - 100 + rand() * (track.BX[1] - track.BX[0] + 200), z = track.BZ[0] - 100 + rand() * (track.BZ[1] - track.BZ[0] + 200), d = near(x, z).d;
       if (d < WALL + 8 || d > WALL + 80 || camp(x, z) || inStand(x, z)) continue;
       const s = 1.3 + rand() * 0.7, gy = gAt(x, z);
-      aT.push({ x, y: gy + 2 * s, z, s }); aB.push({ x, y: gy + 6.2 * s, z, s, c: autumn[Math.floor(rand() * autumn.length)] });
+      aT.push({ x, y: gy + 2 * s, z, s }); aB.push({ x, y: gy + 5.8 * s, z, sx:s*1.17,sy:s*.88,sz:s, c: autumn[Math.floor(rand() * autumn.length)] });
     }
-    added.push(instanced(new THREE.CylinderGeometry(0.35, 0.5, 4, 5), lam(0x5a4632), aT, false), instanced(new THREE.SphereGeometry(3.4, 6, 5), lam(0xffffff), aB, false));
+    added.push(instanced(new THREE.CylinderGeometry(0.35, 0.5, 4, 5), lam(0x5a4632), aT, false), instanced(new THREE.PlaneGeometry(8,7.6),foliage(ctx),crossed(aB),false));
 
     return added;
   }
@@ -2062,15 +2110,11 @@ function mcPrism(THREE, w, h, d) {
     const terr = addTerrain(ctx, { map: detailTex });
     added.push(terr.mesh);
     const hAt = terr.heightAt;
+    ctx.terrainHeightAt = hAt;
 
     addSponsorBoards(ctx, added, [
-      { text: 'DHL', bg: '#ffcc00', fg: '#d40511' },
-      { text: 'LENOVO', bg: '#e2231a', fg: '#ffffff' },
-      { text: 'QATAR AIRWAYS', bg: '#5c0632', fg: '#ffffff' },
-      { text: 'PIRELLI', bg: '#ffd400', fg: '#111111' },
-      { text: 'ROLEX', bg: '#0a5c36', fg: '#f3e3a3' },
-      { text: 'HEINEKEN', bg: '#00843d', fg: '#ffffff' },
-      { text: 'ARAMCO', bg: '#00a3e0', fg: '#ffffff' }
+      {text:'UNITED KINGDOM',bg:'#192549',fg:'#fff'},
+      {text:'ApexGP',bg:'#bc1635',fg:'#fff'}
     ]);
 
     // White grid boxes (positions match gridIdx / gridLat in index.html)
@@ -2084,7 +2128,7 @@ function mcPrism(THREE, w, h, d) {
       added.push(instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), g, false));
     }
 
-    // Luffield lawn with gold ROLEX logo and mown stripes (centre = middle of the Luffield turn)
+    // Luffield lawn with gold ApexGP logo and mown stripes (centre = middle of the Luffield turn)
     let lawn = null;
     {
       const [x, z] = at(track.station(2210),52), r = Math.min(26, clearOf(x, z) - WALL - 3);
@@ -2093,7 +2137,7 @@ function mcPrism(THREE, w, h, d) {
         const logoTex = tex(512, 512, (g, w, h) => {
           for (let k = 0; k < 16; k++) { g.fillStyle = k % 2 ? '#0c6a36' : '#12803f'; g.fillRect(0, k * h / 16, w, h / 16 + 1); }
           g.fillStyle = '#e2c46b'; g.font = 'bold 118px Arial, Helvetica, sans-serif';
-          g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROLEX', w / 2, h / 2);
+          g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ApexGP', w / 2, h / 2);
         }, 1, 1);
         const geo = new THREE.CircleGeometry(r, 32), mat = new THREE.MeshBasicMaterial({ map: logoTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         const m = new THREE.Mesh(geo, mat);
@@ -2289,14 +2333,14 @@ function mcPrism(THREE, w, h, d) {
           const [x,z]=at(i,off+side*u);
           const q=nearest(x,z);
           if(q.d<Math.max(left[q.i],right[q.i])+6.4)continue;
-          const base=y+rise*Math.min(24,u)-1.3,ht=9+rand()*8+row*2;
+          const base=y+rise*Math.min(24,u)-3.1,ht=12+rand()*9+row*2;
           const color=[0x1d3925,0x2c4528,0x25472b,0x385029,0x435b2f,0x233f2a][Math.floor(rand()*6)];
-          crowns.push({x,z,y:base+ht*.59,r:rand()*6.28,sx:3+rand()*3,sy:ht,sz:3+rand()*3,c:color});
+          crowns.push({x,z,y:base+ht*.5,r:rand()*6.28,sx:3+rand()*3,sy:ht,sz:3+rand()*3,c:color});
           if(row===0)trunks.push({x,z,y:base+ht*.18,sx:.36,sy:ht*.44,sz:.36});
         }
       }
     }
-    const turf=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+    const turf=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:ctx.night?0x030705:0x0c180c});
     disposeList.push(turf);
     // Limit the terrain submitted to each camera, including rear views.
     for(let k=0;k<indices.length;k+=24*112){
@@ -2317,29 +2361,8 @@ function mcPrism(THREE, w, h, d) {
       scene.add(surface);disposeList.push(g);
     }
     if(crowns.length){
-      // Three overlapping whorls, with a darker skirt and a tapered crown.
-      const pine=new THREE.BufferGeometry(),v=[],col=[];
-      // Put a full-height silhouette first. Distant cells need only
-      // these six faces, even when the mirror looks into a forest.
-      for(const [h,r,tip] of [[-.5,1,.5],[-.27,.84,.31],[-.03,.61,.5]]){
-        for(let k=0;k<6;k++){
-          const a=k*Math.PI/3,b=a+Math.PI/3;
-          v.push(Math.cos(a)*r,h,Math.sin(a)*r,0,tip,0,Math.cos(b)*r,h,Math.sin(b)*r);
-          col.push(.6,.67,.64,1.2,1.17,1,.68,.72,.66);
-        }
-      }
-      pine.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
-      pine.setAttribute('color',new THREE.Float32BufferAttribute(col,3));pine.computeVertexNormals();
-      const leaves=lam(0xffffff);leaves.vertexColors=true;
-      const firstTree=scene.children.length;
-      instanced(pine,leaves,crowns,false);
-      for(const cell of scene.children.slice(firstTree)){
-        const bounds=cell.geometry.boundingSphere;
-        cell.onBeforeRender=(_r,_s,camera,g)=>{
-          const near=bounds.center.distanceTo(camera.position)-bounds.radius<260;
-          g.setDrawRange(0,near?g.attributes.position.count:18);
-        };
-      }
+      const pines=new THREE.PlaneGeometry(2,1.08);
+      instanced(pines,foliage(ctx,true),crossed(crowns),false);
       instanced(new THREE.BoxGeometry(1,1,1),lam(0x564639),trunks,false);
     }
     function block(i,lat,h,sx,sy,sz,c){
@@ -2387,7 +2410,15 @@ function mcPrism(THREE, w, h, d) {
     // colours while avoiding thousands of hidden box faces.
     const crowd=lam(0xffffff);
     crowd.side=THREE.DoubleSide;
+    const phase={value:0},start=scene.children.length;
+    crowd.onBeforeCompile=shader=>{
+      shader.uniforms.phase=phase;
+      shader.vertexShader='uniform float phase;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n transformed.y+=.1*(position.y+.5)*sin(phase+instanceMatrix[3].x*7.);');
+    };
     instanced(new THREE.PlaneGeometry(1,1),crowd,people,false);
+    for(const cell of scene.children.slice(start))cell.onBeforeRender=()=>{phase.value=clock*3};
+
   }
 
   function buildEifel(ctx){
@@ -2395,7 +2426,12 @@ function mcPrism(THREE, w, h, d) {
     addBanks(ctx,true);
     const {station,width}=ctx.track,lo=station(16265),hi=station(16412);
     ctx.ribbon(i=>-width[i]+.28,1.45,.036,{layer:5,when:i=>i>=lo&&i<hi,
-      sub:2,color:i=>i%2?0x635f56:0x6f6c63});
+      sub:2,color:i=>[0x706e67,0x79766a,0x716e62,0x67655e,0x6c6960][i%5]});
+    // Polished lines left in the concrete bowl.
+    for(const z of [-3.85,-2.25]){
+      ctx.ribbon(z-.17,z+.17,.038,{layer:6,when:i=>i>=lo&&i<hi,tint:0x373631,opacity:.25});
+    }
+    addSponsorBoards(ctx,[],[{text:'GERMANY',bg:'#242932',fg:'#ffe9ad'},{text:'ApexGP',bg:'#9f1228',fg:'#fff'}],8,i=>i>station(3500)&&i<station(23800));
   }
   function addSuzukaPark(ctx){
     const {THREE,track,scene,lam,box,instanced,rand,disposeList}=ctx;
@@ -2403,7 +2439,7 @@ function mcPrism(THREE, w, h, d) {
     // Place the wheel on the park side behind the final chicane.
     const origin=station(5490),[x,z]=at(origin,-125);
     const frame=new THREE.Group();
-    frame.position.set(x,Y[origin]+34,z);frame.rotation.y=.51;scene.add(frame);
+    frame.position.set(x,Y[origin]+34,z);frame.rotation.y=-.80;scene.add(frame);
     const white=lam(0xe5e6e2),red=lam(0xbe182d);
     const rim=new THREE.TorusGeometry(29,.52,6,56);
     disposeList.push(rim);
@@ -2438,7 +2474,7 @@ function mcPrism(THREE, w, h, d) {
         trunks.push({x:tx,z:tz,y:base+1,sx:.65,sy:9,sz:.65});
       }
     }
-    instanced(new THREE.IcosahedronGeometry(1,0),lam(0xffffff),trees,false);
+    instanced(new THREE.PlaneGeometry(2.4,1.86),foliage(ctx),crossed(trees),false);
     instanced(new THREE.BoxGeometry(1,1,1),lam(0x534339),trunks,false);
   }
 
@@ -2446,6 +2482,7 @@ function mcPrism(THREE, w, h, d) {
     buildCommonTrack(ctx,{groundY:-5,wallOpts:{colorA:'#208751',colorB:'#eef1eb'}});
     addBanks(ctx,false);
     addSuzukaPark(ctx);
+    addSponsorBoards(ctx,[],[{text:'JAPAN',bg:'#fcfaf7',fg:'#be1630'},{text:'ApexGP',bg:'#bb172b',fg:'#fff'}],8,i=>Math.abs(i-ctx.track.station(2550))<18);
     const {track,box,lam}=ctx,{at,Y,T,station}=track;
     const i=station(ctx.mapDef.landmarks.Overpass);
     const [x,z]=at(i,0),concrete=lam(0x85898a),girder=lam(0x243f48);

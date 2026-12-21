@@ -7,7 +7,7 @@ async page=>{
   const click=selector=>page.locator(selector).click();
   const start=await page.evaluate(()=>selected);
   await click('#nextCar');
-  expect(await page.evaluate(start=>selected===(start+1)%CARS.length,start),'garage next');
+  expect(await page.evaluate(start=>selected===garageOrder[(garageOrder.indexOf(start)+1)%CARS.length],start),'garage next');
   await click('#prevCar');
   expect(await page.evaluate(start=>selected===start,start),'garage previous');
   await click('#carLabel');await click('#b7');

@@ -30,6 +30,9 @@ async page=>{
   }
   mapGroup.traverse(o=>{
     if(!o.isMesh||o.isInstancedMesh)return;
+    // The chase camera sits above the old 2.5 m cutoff. Check Silverstone
+    // buildings up to 6 m, below the bridge over Hamilton Straight.
+    const clearance=o.name==='silverstone architecture'?6:2.5;
     const g=o.geometry,idx=g.index?.array;
     if(!g.attributes.position)return;
     const p=g.attributes.position;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
@@ -44,7 +47,7 @@ async page=>{
        const s=((x-a.x)*cz-(z-a.z)*cx)/D,t=(bx*(z-a.z)-bz*(x-a.x))/D;
        if(s<0||t<0||s+t>1)continue;
        const dh=a.y+s*(b.y-a.y)+t*(c.y-a.y)-y;
-       if(dh>.08&&dh<2.5){over++;if(hit.length<4)hit.push([i,l,dh,p.count])}
+       if(dh>.08&&dh<clearance){over++;if(hit.length<4)hit.push([i,l,dh,p.count])}
       }
     }
   });

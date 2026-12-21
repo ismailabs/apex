@@ -307,7 +307,7 @@
     return { vx: Math.cos(a) * s, vz: Math.sin(a) * s };
   }
 
-  function resolveCarCollision(localCar, remoteCar) {
+  function resolveCarCollision(localCar, remoteCar, both = false) {
     if (!localCar || !remoteCar || localCar.done || remoteCar.done || remoteCar.dnf || remoteCar.paused || remoteCar.disconnected) {
       return { hit: false, relSpeed: 0 };
     }
@@ -316,44 +316,48 @@
     if (dxCenter * dxCenter + dzCenter * dzCenter > 49) {
       return { hit: false, relSpeed: 0 };
     }
-    let best = null;
-    const cosA = Math.cos(localCar.a);
-    const sinA = Math.sin(localCar.a);
-    const cosB = Math.cos(remoteCar.a);
-    const sinB = Math.sin(remoteCar.a);
-    const offsets = [-1.5, 0, 1.5];
-    const contact = ((localCar.spec?.width || 2.1) + (remoteCar.spec?.width || 2.1)) / 2;
-    for (let ui = 0; ui < 3; ui++) {
-      const u = (localCar.spec?.points || offsets)[ui];
-      const ax = localCar.x + cosA * u;
-      const az = localCar.z + sinA * u;
-      for (let wi = 0; wi < 3; wi++) {
-        const w = (remoteCar.spec?.points || offsets)[wi];
-        const dx = (remoteCar.x + cosB * w) - ax;
-        const dz = (remoteCar.z + sinB * w) - az;
-        const d = Math.hypot(dx, dz);
-        if (d < contact && d > 0.05 && (!best || d < best.d)) {
-          best = { d, nx: dx / d, nz: dz / d };
-        }
-      }
+    // Project the two oriented footprints. Continuous flanks avoid the
+    // alternating normals of the old three overlapping collision circles.
+    const a=localCar,b=remoteCar,dx=-dxCenter,dz=-dzCenter;
+    const f=Math.cos(a.a),g=Math.sin(a.a),u=Math.cos(b.a),v=Math.sin(b.a);
+    const aw=(a.spec?.width||2.1)/2,bw=(b.spec?.width||2.1)/2;
+    const al=(a.spec?.length||5.1)/2,bl=(b.spec?.length||5.1)/2;
+    let depth=Infinity,nx=0,nz=0;
+    function overlaps(x,z){
+      const dot=dx*x+dz*z;
+      const ra=al*Math.abs(f*x+g*z)+aw*Math.abs(f*z-g*x);
+      const rb=bl*Math.abs(u*x+v*z)+bw*Math.abs(u*z-v*x);
+      const d=ra+rb-Math.abs(dot);
+      // At track-scale coordinates an exactly separated pair can still
+      // project a few ulps inside. Do not hit the same peer sample twice.
+      if(d<=1e-6)return false;
+      if(d<depth){depth=d;const sign=dot<0?-1:1;nx=x*sign;nz=z*sign}
+      return true;
     }
-    if (!best) return { hit: false, relSpeed: 0 };
-
-    const push = contact - best.d;
-    localCar.x -= best.nx * push;
-    localCar.z -= best.nz * push;
-
-    const rvx = Number.isFinite(remoteCar.vx) ? remoteCar.vx : 0;
-    const rvz = Number.isFinite(remoteCar.vz) ? remoteCar.vz : 0;
-    const rv = (rvx - localCar.vx) * best.nx + (rvz - localCar.vz) * best.nz;
-    if (rv < 0) {
-      const impulse = -rv * 0.62;
-      localCar.vx -= impulse * best.nx;
-      localCar.vz -= impulse * best.nz;
-      localCar.spd = Math.hypot(localCar.vx, localCar.vz);
-      return { hit: true, relSpeed: -rv };
+    if(!overlaps(f,g)||!overlaps(-g,f)||!overlaps(u,v)||!overlaps(-v,u))return {hit:false,relSpeed:0};
+    const vx=a.vx-(b.vx||0),vz=a.vz-(b.vz||0);
+    const normal=Math.max(0,vx*nx+vz*nz),tangent=vz*nx-vx*nz;
+    const closing=normal/Math.max(.01,Math.hypot(vx,vz));
+    const bounce=closing*Math.min(.16,normal*.009);
+    const normalImpulse=normal*(1+bounce)*.5;
+    const drag=Math.sign(tangent)*Math.min(Math.abs(tangent)*.08,.09*normalImpulse+.016);
+    const ix=normalImpulse*nx-drag*nz,iz=normalImpulse*nz+drag*nx;
+    // Bound correction of a deep overlap. A peer owns only its own car.
+    const move=both?Math.min(.27,Math.max(0,depth-.003)*.43):Math.min(1.12,depth);
+    a.x-=nx*move;a.z-=nz*move;a.vx-=ix;a.vz-=iz;
+    a.spd=Math.hypot(a.vx,a.vz);
+    if(both){
+      b.x+=nx*move;b.z+=nz*move;b.vx+=ix;b.vz+=iz;
+      b.spd=Math.hypot(b.vx,b.vz);
     }
-    return { hit: true, relSpeed: 0 };
+    // Midpoint of the interval shared along the tangent, including
+    // offset bumper hits where the midpoint of car centres is in air.
+    const support=(x,z,l,w)=>l*Math.abs(x*nx+z*nz)+w*Math.abs(x*nz-z*nx);
+    const line=support(f,g,al,aw)-depth/2;
+    const spanA=support(f,g,aw,al),spanB=support(u,v,bw,bl),along=dz*nx-dx*nz;
+    const mid=(Math.max(-spanA,along-spanB)+Math.min(spanA,along+spanB))*.5;
+    return {hit:true,relSpeed:normal,slide:Math.abs(tangent),nx,nz,
+      x:a.x+move*nx+nx*line-nz*mid,z:a.z+move*nz+nz*line+nx*mid};
   }
 
   function evaluateStartReadiness(players, localUserId, isPeerOpen, localPeerOpen = true, options = null) {

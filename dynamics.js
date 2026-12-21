@@ -17,7 +17,7 @@ const Dynamics=(()=>{
   define('m720s','McLaren','4.0 L V8 Twin Turbo Hybrid',8,true,4.543,1.93,1.196,2.67,1495,.58,530,8500,341,[93,142,192,240,284,322,368]);
   profiles.mp44.openWheel=true;
   for(const id of ['w11','rb20','w16']){
-    define(id,id==='rb20'?'Red Bull Racing':'Mercedes-AMG','1.6 L V6 Turbo Hybrid',6,true,
+    define(id,id==='rb20'?'Red Bull Racing':id==='w11'?'Aston Martin':'Mercedes-AMG','1.6 L V6 Turbo Hybrid',6,true,
       5.46,2,1.15,3.6,798,.60,735,12500,335,[87,129,174,213,252,289,321,348]);
     profiles[id].openWheel=true;
   }

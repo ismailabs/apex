@@ -1,3 +1,198 @@
+## Local vehicle review • v37
+
+The 2022 Aston Martin AMR22 #18 occupies slot nine. The internal ID `w11` stays in saved games and online packets. The 2025 Mercedes-AMG W16 remains in the lineup. Vehicle dynamics, collision dimensions, the 120 Hz simulation and packet layout are unchanged.
+
+### Visual review and provenance
+
+All meshes, badge drawings, paint combinations and driver parts in this update are procedural. The links below are study references. No external photographs, manufacturer CAD, logo files or downloaded car models ship with this change. Brand names and marks belong to their respective owners. Colours, lettering, proportions and small details are visual approximations. A numeric match to factory paint or hidden geometry has not been established. The drivers are original helmeted figures.
+
+The gallery uses a fixed 1280 × 720 studio and the same perspective for both builds. The counts below are studio submissions at full detail. Each car also has a middle representation and a distant silhouette. Review the deliberate openings, arch clearances, controller motion and light placement from more than one angle.
+
+| Study reference | Areas reviewed | Triangles | Draws |
+| --- | --- | ---: | ---: |
+| [Aston Martin AMR22 · 2022 launch · #18](https://www.astonmartinf1.com/en-GB/news/gallery/gallery-the-best-shots-from-the-amr22-launch) | Launch body, high vent banks, intake lips, #18 and lime trim | 25712 | 38 |
+| [Ferrari F1-75 · 2022](https://www.formula1.com/en/latest/article/analysis-ferrari-sidepods-hint-at-unique-direction-for-f1-75.7CoDEDU1HKSZHZmv6Ri3eM) | Scalloped pods, vents, wing and shields | 24872 | 38 |
+| [Red Bull RB20 · 2024](https://www.formula1.com/en/latest/article/gallery-check-out-every-angle-of-red-bulls-new-f1-car-the-rb20.5DopaBmqEY9SvzsrEbWrJt) | Inlet slot, engine channels, wing and nose | 25368 | 38 |
+| [Mercedes-AMG W16 · 2025](https://www.formula1.com/en/latest/article/gallery-all-the-angles-as-mercedes-launch-their-w16-challenger.W8qUe7aaZM4LdnXwu0VOE) | Silver shoulders, intake rim, star treatment and trim | 25096 | 38 |
+| [Ferrari 499P · #50](https://www.fiawec.com/en/news/la-ferrari-499p/7470) | Fin rails, rear light, shield and wing endplates | 27876 | 39 |
+| [Ferrari LaFerrari Aperta](https://www.red-dot.org/project/laferrari-aperta-1-11520) | Buttresses, roll hoops, open seat and rear horse | 45118 | 32 |
+| [Bugatti W16 Mistral](https://newsroom.bugatti.com/en/press-releases/bugatti-w16-mistral-the-ultimate-roadster) | Grille, badge, two tapered scoops and X lights | 45290 | 33 |
+| [Koenigsegg Jesko Absolut](https://www.koenigsegg.com/model/jesko-absolut) | Twin fin edges, fin roots and exhaust | 42722 | 33 |
+| [Porsche 911 GT3 RS](https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html) | Headlamps, arch louvres and wing supports | 47934 | 32 |
+| [Lamborghini Aventador SVJ](https://www.lamborghini.com/en-en/history/aventador-svj) | Deck intake, side crease and tailpipes | 45666 | 33 |
+| [Aston Martin Valkyrie](https://www.astonmartin.com/en-gb/models/valkyrie) | Floor tunnels, winglets and low canopy | 40578 | 33 |
+| [McLaren Speedtail](https://www.mclaren.com/cars/gl_en/ultimate-models/mclaren-speedtail) | Centre seat, camera stalks and stationary front covers | 43922 | 31 |
+
+Other references include the [AMR22 launch and Barcelona comparison](https://www.motorsport.com/f1/news/f1-aston-martin-update-package/10307734/), [Koenigsegg’s graphite Jesko](https://news.cision.com/koenigsegg/r/its-alive--the-first-jesko-absolut%2Cc3553146), the [SVJ launch](https://www.lamborghini.com/fr-en/nouvelles/aventador-svj-unveiled-monterey-car-week) and [Speedtail design options](https://www.slashgear.com/mclaren-shows-off-speedtail-design-inspirations-31559581/).
+
+### Checks
+
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed 36/36 during development. The local coordinator exercised two browser processes, PeerJS reconnect, results and rematch. Retested the service worker manifest after the final CSS cache change.
+- [x] `node tools/car-review.js after --race --rig` rendered all 12 cars. The rig checks cover elbow continuity and hand position at left lock, centre and right lock in both views, independent duplicate transforms, race colours and manual Ultra at 900 m. Recaptured affected cars after refining the intakes, wheel covers and wing height.
+- [x] `node tools/browser-qa.js --views` passed dimensions, wheel contact, detail switching and garage labels. Adjusted the GT3 RS rear wing after its maximum height exceeded the existing tolerance. The revised ratio is 1.048.
+- [x] `node tools/browser-qa.js` passed the menu and lobby checks from 640 × 360 through 2560 × 1080. Fixed the toolbar intercepting Sign out at 1024 × 768. The controls passed hit testing and the lobby fit without scrolling.
+- [x] Playwright CLI ran `tools/vehicle-controls.js` over HTTP. Verified steering, speed, handbrake, reset, camera, rear view, mute, settings and an independent duplicate Speedtail at 1024 × 560 in split screen.
+- [x] `node tools/file-qa.js` passed local launch, loading, settings, restart and driving. `node tools/browser-qa.js --switch` passed nine track selections with stable geometry and texture counts on return. `--weather` passed wet night lighting, tunnel transitions and thunder.
+- [ ] Physical phone, motion sensor and controller testing, authenticated cross-network racing and prolonged Ultra testing on a discrete GPU remain unverified.
+
+- [x] Verified the AMR22 at both steering limits with gear 3 and 97 km/h on the side panel while an arm crossed the centre display. Camera and PWA tests passed after the display adjustment.
+- [x] Switching Ultra → Auto → Medium during a 32-car split race kept 32, 2 and 2 full models respectively at the sampled grid positions. Three garage cycles over all cars held steady at 539 uploaded geometries and 57 textures.
+- [x] The local review gallery loaded 168 before and after views and its comparison divider. At 390 px wide the gallery fit without horizontal scrolling.
+
+### Frame measurements
+
+Chromium 159.0.8154.6 via ANGLE D3D11 on Intel UHD Graphics 8A56. Sepang, rain, 32 cars, 1280 × 720, seed 419, 30 warm-up frames and 150 measured frames per view. Times include all passes, with mirrors in both cockpit modes. Rain shadows were enabled on Medium and Ultra. Auto selected a reduced tier without rain shadows. The benchmark injects slip and contacts. The two runs can follow different trajectories.
+
+Use `APEX_STRESS=1`, `APEX_LOCAL_THREE=1`, `APEX_CAR=8`, `APEX_QUALITY=Medium` and `OUT` pointing to the review folder. Run `node tools/upgrade-qa.js before bench rain` with the saved starting files under `OUT/base`, then `node tools/upgrade-qa.js after bench rain`. Slot 0 uses the Ferrari. The baseline was the existing working tree including local changes.
+
+| Preset and model | View | Mean FPS | p50 / p95 / p99 (ms) | Mean draws | Mean triangles |
+| --- | --- | ---: | --- | ---: | ---: |
+| Medium · W11 baseline | Chase | 46.9 | 16.7 / 34 / 68.8 | 332 | 249004 |
+| Medium · W11 baseline | Cockpit | 52.7 | 16.7 / 33.3 / 50.9 | 346 | 270199 |
+| Medium · W11 baseline | Split cockpit | 19.7 | 33.4 / 116.7 / 498.8 | 553 | 411297 |
+| Medium · AMR22 | Chase | 48.4 | 16.7 / 33.5 / 50 | 288 | 255533 |
+| Medium · AMR22 | Cockpit | 56.7 | 16.7 / 33.2 / 33.5 | 314 | 274719 |
+| Medium · AMR22 | Split cockpit | 34.1 | 33.2 / 33.7 / 49.9 | 547 | 412709 |
+| Auto · AMR22 | Chase | 60.1 | 16.6 / 16.8 / 17.1 | 204 | 132855 |
+| Auto · AMR22 | Cockpit | 60.1 | 16.6 / 16.8 / 17.1 | 233 | 152243 |
+| Auto · AMR22 | Split cockpit | 56 | 16.7 / 33.3 / 33.5 | 448 | 298803 |
+| Ultra · AMR22 | Chase | 27.6 | 33.4 / 49.9 / 50.1 | 667 | 862273 |
+| Ultra · AMR22 | Cockpit | 19.1 | 50 / 82.6 / 116.6 | 1361 | 1704553 |
+| Ultra · AMR22 | Split cockpit | 18 | 50.1 / 83 / 83.6 | 1922 | 2401774 |
+| Medium · F1-75 baseline | Chase | 55.3 | 16.7 / 33.1 / 33.8 | 311 | 244326 |
+| Medium · F1-75 baseline | Cockpit | 59.3 | 16.6 / 17 / 33.3 | 335 | 267309 |
+| Medium · F1-75 baseline | Split cockpit | 39.5 | 32.8 / 33.6 / 34.2 | 540 | 387337 |
+| Medium · F1-75 interim | Chase | 53.9 | 16.7 / 33.3 / 33.4 | 318 | 291286 |
+| Medium · F1-75 interim | Cockpit | 57.8 | 16.6 / 17.9 / 33.4 | 341 | 310858 |
+| Medium · F1-75 interim | Split cockpit | 31.6 | 33.3 / 34.2 / 50.3 | 560 | 426157 |
+
+Auto came closest to the 16.7 ms target on this GPU. Medium missed 33.3 ms at p95 in chase and split. Manual Ultra draws the full field even in mirrors and was below 30 FPS throughout. The baseline split sample contained large stalls, so the comparison cannot establish a sustained speedup. The F1-75 comparison preceded the last Medium distance adjustment and intake refinements. The final dash change reuses the existing texture to repeat gear and speed on the left display in tight turns. Frame measurements preceded this change.
+
+## Local driving review • v36
+
+### Exhaust, cockpits and storms
+
+- [x] Steady throttle now feeds a continuous flame in each forward gear. RPM, gear and accelerator position change its shape. A shift adds a small swell while a lift can trigger a final crackle before the jet cools. Local drivers receive particle slots first. A 120 Hz sweep in `tests/exhaust.test.js` checks every automatic shift on all 12 engine profiles, progressive lift, boost, idle and cooling.
+- [x] Chromium sampled the LaFerrari’s four pipes under held throttle across six shifts. All 590 sampled frames contained flame particles above 0.2 opacity (68–88 points). This checks submitted particles. A separate chase screenshot at 227 km/h in Night Rain confirmed visible sustained flames. The audio analyser measured RMS 0.056 on engine load, 0.165 during thunder and zero after mute. Those levels establish signal activity, not subjective sound quality.
+- [x] Inspected all 12 driver views and exercised both mixed camera combinations at 1024×560. Each driver’s floating map, timing and dial hide independently. The instruments use one texture per cockpit. The 640×360 touch preview kept the gear and speed clear. Small text and the outer corners of the auxiliary panels remain the tightest fit. The two cameras use the same quality-dependent draw range. Dry camera limits at the five settings were 1,200 / 1,800 / 2,700 / 3,700 / 4,800 m. Wet fog still limits actual visibility.
+- [x] Playwright CLI confirmed the tab title and eight flags. Classic uses a chequered flag. Pointer and keyboard menu checks passed at 640×360, 1024×560, 1366×768 and 2560×1080. Touch emulation passed at 640×360 and 844×390. Tested flag selection, focus return and menu scrolling. All new graphics and sounds are procedural.
+- [x] `tools/conditions-qa.js` passed all 48 track and weather combinations, mirror checks, and both storms with steering and throttle held in single and split views. `tools/tunnel-qa.js` passed portal and droplet drainage checks. A forced time reversal during a visual probe exposed an overbright flash. The storm now rebuilds from its seed when the clock moves behind the last strike. A regression test checks this and the reduced-motion pulse.
+- [x] Direct file launch, restart, settings and local driving passed. The localhost service worker cached 39 resources. The local coordinator test verified WebRTC, the shared storm, reconnect, results and rematch. Physical phones, hardware gyro and authenticated separate-network play were not tested.
+
+### AI consistency
+
+The old test averaged the recovery margin over all tracks. A single corner multiplier had a different effect on the short, technical Classic circuit and the longer straights at Spa. The old following rule also collapsed several levels to a 6.3 m floor. Each circuit now has fixed corner calibration. Race position changes passing and defence. The braking calculation accounts for upcoming dry and wet segments.
+
+- [x] All 32 cars finished on each of eight circuits at all five levels. Winners, tenth place and median lap pace improved at each difficulty step on every circuit. The table shows the range of winner time above the same solo reference lap on each circuit. The grid start contributes proportionally more on short courses.
+- [x] The P13 pilot sweep covered 40 combinations before the last following-distance adjustment. In the final Overdrive setup the faster scripted driver started 13th at Suzuka and finished second over three laps (318.30 s vs 317.17 s). It won over five laps (517.42 s vs 527.24 s). This demonstrates a possible win using ordinary driving inputs. Human win rates and equal difficulty for every race length remain unverified.
+- [x] The wet Monaco grip test registered 64 tunnel transitions. The initial counter incorrectly excluded the exit when the dry test surface was null. It now checks whether the previous inside/outside state exists. This test isolates grip changes. Browser tests cover water, crosswind and drainage.
+- [x] The serial Node suite passed 34 of 36 on the first run. The exhaust cooling and Monaco counter failures were fixed. Both affected files passed on focused reruns, as did the updated storm and cache checks. No database writes or release.
+
+| Level | Winner gap before | Winner gap after | Contact events before → after |
+|---|---|---|---|
+| Ignition | 28.27–36.13% | 32.58–33.65% | 480 → 135 |
+| Slipstream | 13.38–18.37% | 16.09–17.02% | 590 → 500 |
+| Apex | 9.58–13.62% | 11.55–11.99% | 604 → 532 |
+| Redline | 4.39–6.61% | 4.98–5.69% | 658 → 681 |
+| Overdrive | 0.56–3.16% | 1.58–3.21% | 699 → 771 |
+
+Contacts include repeated impacts over 3 m/s with barriers and cars. Harder competition produced more of these events on the top two levels. Tenth-place gaps still vary more than the winner gaps, for example 18.23–23.85% on Apex.
+
+### Full frame measurements
+
+Chromium on Intel UHD Graphics 8A56 via ANGLE D3D11. `APEX_STRESS=1` with `tools/upgrade-qa.js before bench rain` and `after bench rain` compared the initial working files with the upgrade. Sepang, 1280×720 Medium, 32 cars, seed 419, shadows, mirrors in cockpit views, forced slip and contacts. One run per case, 30 warm-up frames and 150 measured frames. Timing includes all render passes. The measurement preceded the last AI clearance and boost response adjustments.
+
+| View | FPS before → after | Before p50 / p95 / p99 (ms) | After p50 / p95 / p99 (ms) | Mean calls before → after | Geometries / textures after |
+|---|---|---|---|---|---|
+| Chase | 56.0 → 56.7 | 16.7 / 33.3 / 35.4 | 16.6 / 17.7 / 33.5 | 315 → 311 | 253 / 47 |
+| Cockpit | 59.3 → 60.1 | 16.7 / 17.0 / 32.8 | 16.7 / 17.1 / 17.5 | 330 → 334 | 303 / 53 |
+| Split cockpit | 31.9 → 40.9 | 33.2 / 50.2 / 166.4 | 16.9 / 33.6 / 49.6 | 549 → 528 | 331 / 56 |
+
+The 95th percentile still exceeds the 16.7 ms target. Rainy split-screen also exceeds the slower 33.3 ms target by 0.3 ms. The same frame count spans different amounts of race time, so contact counts differ. Treat the comparison as a local sample.
+
+## Local driving review • v35
+
+The v35 exhaust replaces the blue jet shown in the archived v34 review. The other car and gameplay upgrades remain in place.
+
+| Check | Result |
+|---|---|
+| Silverstone, Wellington Straight | In the LaFerrari chase view at 22% lap progress, Sunny, Ultra, 1365×590, the road and skyline are clear. Two hangar placements failed the new whole-circuit clearance check. The remaining hangars use local terrain height. |
+| Overhead clearance | At 2 m intervals from 1150 to 1650 m, 753 upward rays at the centre and both edges found 58 hits before the fix and zero after it. The previous hits spanned 1338–1388 m. Low and High checks passed on all eight layouts with 1,438,560 wheel samples and zero overhead failures. Silverstone buildings now have a 6 m clearance check. |
+| Exhaust fire and smoke | Compared against [GitHub main at b1eb04d](https://github.com/ismailabs/apex/blob/b1eb04d791b6fb3e193d8fa8850453db12b9e01b/effects.js) using matched pipe layouts, outlet counts and random seeds. All 7,200 sampled frames across 12 engine profiles matched for particle counts, positions, colours, sizes, rotation, type and opacity. Visually checked the LaFerrari's four outlets in chase view at 202 km/h. |
+| Grass drift | All 152 sampled tyre particles during the Silverstone slide changed from green RGB (74, 138, 60) to brown (162, 112, 68). Checked dirt colours on all six grass circuits. Gravel dust, asphalt smoke and rain spray keep their previous colours. |
+| Local loading | Direct file launch and local driving passed. Chromium cached 39 resources under apex-v35 on localhost, including maps, trackside and effects. Contact audio and mirrors passed. |
+| Regression suite | The serial suite passed 35 of 36 tests. The software-rendered multiplayer run timed out waiting 5 s for host readiness. The unchanged test passed separately with GPU acceleration in Chromium, including WebRTC reconnect, race results, rematch, single-player and split-screen. Both clients used the local coordinator. |
+
+**Full frames** in milliseconds, measured with Chromium 159.0.8154.6 on Intel UHD Graphics 8A56 via ANGLE D3D11. One browser ran three alternating pairs. Each case used 45 warm-up frames and 180 measured frames, 1280×720 Medium, 32 cars, cockpit, mirrors, shadows and seed 419. Each reported percentile is the median of three runs.
+
+| Case | p50 | p95 | p99 | Individual p95 values |
+|---|---|---|---|---|
+| Marina Bay Night | 16.7 | 16.8 | 18.3 | 33.4, 16.8, 16.8 |
+| Sepang Rain split | 33.3 | 50.1 | 66.5 | 50.0, 52.1, 50.1 |
+
+Wet split-screen still exceeds the 33.3 ms fallback at p95 on this GPU. These checks cover the local build only.
+
+## Archived local driving review • v34 against b1eb04d
+
+Medium at 1280×720, Chromium 159.0.8154.6, Intel UHD 8A56 via ANGLE D3D11, fixed seed 419, all mirrors and preset shadows. Three launches per case with 45 warm-up and 180 measured full frames each. Compare median run p95. A repeatable increase above 10% blocks release. Target 16.7 ms, fallback 33.3 ms. All car rows include neutral front, profile and rear studio, chase and cockpit at −144 m on sunny Sepang. Stations in metres from timing, negative on approach.
+
+| Scope | Visual or functional check | Capture |
+|---|---|---|
+| Jesko Absolut | Twin fins, long tail, central oval, dished wheels | Rear, night and wet |
+| 911 GT3 RS | Oval eyes, swan necks, ducktail, louvers | Side and chase |
+| Valkyrie | Teardrop cell, daylight under raised arches | Low rear, wet and night |
+| Speedtail | Orange uninterrupted taper, slim glass, front discs | Profile and rear |
+| Aventador SVJ | Wedge, split wing, high twin pipes | Rear quarter |
+| LaFerrari Aperta | Open buttresses and circular lights | Rear |
+| W16 Mistral | Paired scoops, X lamps, horseshoe | Front and rear |
+| 499P #50 | Race diffuser, fin and elevated light blade | Rear, night and wet |
+| Mercedes W11 | Green upper nose, narrow waist and high wing | Front and night |
+| Mercedes W16 | Gray nose, swept pods and rear shoulders | Front and night |
+| RB20 | Deep inlet, overhead channels and pinched cover | Front quarter |
+| Ferrari F1-75 | Scalloped sidepods and broad shoulders | High rear |
+| Monaco | Portier, tunnel adaptation, harbour and stepped town | 1508, 1750, 2080, 2330 day and night |
+| Sepang | Shell roof, pit galleries, palms, pool lighting | −210, 85 day and night, 4550 return |
+| Singapore | Anderson trusses and Esplanade Bridge, bay lighting | 2844, 2888, 3140 and 3340 |
+| Spa | Eau Rouge, Raidillon and wooded crest | 700, 867, 1130 |
+| Silverstone | Wing, open airfield and fast runoff | −52, 3650, 3860 and 4530 |
+| Nürburgring 24h | GP tribune, forest bank and Karussell slabs | −120, 16258, 16307 |
+| Suzuka | Pit wheel, spectator slopes, both decks | −102, 1040, 2490, 4880 and 5200 |
+| Slip and audio | Straight, bend, drift, recovery, water and distance | Two players and traffic |
+| Exhaust | Original ignition, smooth light → full → light, shift, lift and cool | All profiles and anchors |
+| Contacts | Tap, rub, glance, heavy hit, rear and pileup | Repeat speed and angle, local and peer |
+| Signs and crowds | Country flags, ad replacement, animation | Pits and fast sectors |
+| Follow Driver | Context and legibility, laps and crossing | Hairpin, straight, split and phone |
+| Garage | Order, focus, Close, outside, scrolling, persistence | Keyboard, pointer and touch |
+| Modes | Solo, AI, split, peer, resets and swaps | All eight tracks, six presets |
+| Performance | 32 cars, cockpit, accelerated from grid with W and ArrowUp held | Marina Bay Night, Sepang Rain split |
+
+**Local candidate v34** — The v34 full run (node --test --test-concurrency=1 tests/*.test.js) passed 35/36. Host transmission was 44 Hz against a 45 Hz minimum. The unchanged multiplayer test passed on its own with host send/receive at 50/50 Hz and guest at 51/52 Hz. An earlier v33 run timed out at host ready. Throughput varies under load. Two local clients using PeerJS and a test coordinator each recorded one collision response and passed reconnect, results and rematch. Direct file launch, service worker v34 and the separate audio check passed. Playwright CLI passed controls, 1,438,560 wheel contact samples across all eight maps (worst offset 0.719 mm) and six accelerated laps. All solo, grid and split runs at Sepang and Suzuka covered 64 sectors with no resets. All 32 cars finished each grid and split race.
+
+The registry has seven road cars, the 499P prototype and four Formula cars. The internal IDs mp44, chiron and m720s select the F1-75, Mistral and Speedtail. Only display order changed. Seven of eight circuits received scenery changes. Classic stayed in the regression checks. The six conditions are Sunny, Sunrise, Sunset, Rain, Night and Night + Rain.
+
+**Sources and limits** — This run's uploads 1–4 informed drift density, 5–6 the original jet study, 7–9 collision streaks, 10–11 the green W11 and 12–14 the gray W16. The driver's later decision supersedes the orange exhaust reference. The final target is a compact blue-white jet with continuous flow. Earlier supplied F1-75, Aperta, Mistral, Jesko, Speedtail, SVJ, 911 GT3 RS, RB20 and W16 photos informed the studio comparisons. [Koenigsegg](https://www.koenigsegg.com/technical-specifications-jesko-absolut), [Porsche](https://newsroom.porsche.com/dam/jcr%3A46a23375-e7ee-4507-a577-d9761b784d33/992%20911%20GT3%20RS%20Press%20Kit%201.pdf#page=4), [Aston Martin](https://media.astonmartin.com/aston-martin-valkyrie-secrets-of-exterior-and-interior-design-revealed/?lang=eng) and [McLaren](https://cars.mclaren.com/jp-ja/ultimate-series/mclaren-speedtail) informed fins, wing, tunnels and canopy respectively. The 499P retains the existing #50 theme. Geometry, paint, smoke and jet textures are procedural. No third-party photographs, fonts or badge files were added. Existing lettering remains. Unavailable emblems use plain detailing. Pipe alignment was checked against the game models. Exact real pipe dimensions remain estimates.
+
+Landmark checks used the [Sepang roof](https://www.sepangcircuit.com/architecture), [Singapore GP bridge sequence](https://singaporegp.sg/en/news/2015/enhancements-to-marina-bay-street-circuit/), [Monaco layout](https://www.formula1.com/en/latest/article/need-to-know-monaco.6Hml5OgTnicaeuU0iqkSwc), [Spa venues](https://www.spa-francorchamps.be/en/evenement-locationdesalles), [Silverstone grandstands](https://www.silverstone.co.uk/news/silverstone-grandstands-faqs), [Karussell banking](https://nring.info/nurburgring-nordschleife-corners/caracciola-karussell/) and indexed [Suzuka guide](https://wwwf1.suzukacircuit.jp/course_s/pdf/suzuka_courseguide.pdf). Full Suzuka PDF, some FIA, Spa and Toyota images and [onboard playback](https://www.formula1.com/en/video/onboard-lewis-hamiltons-monaco-pirelli-pole-position-lap.6060939339001) could not be verified. Compare approximate landmarks and sightlines. These are stylized environments with simplified facades, spectators, tree masses and lighting. The existing circuit notices still apply.
+
+**Checks** — The initial comparison used Monaco day and night, the Jesko, slides in both conditions and wall contact. The final review contains 18 matched chase pairs across seven circuits, including four each at Monaco and Sepang. The harness placed the car on approach, ran 36 physics steps with steering and 25% throttle, then checked position, camera, speed and lap state for equality across builds. Speeds ranged from 90 to 168 km/h. Static studies and accelerated lap checks are separate.
+
+* Both local player slots showed 0 dry smoke on the straight, braking and ordinary turns. Rear contact-patch slip peaked at 0.93 and returned below 0.004 after recovery. Both rears emitted. Rain produced low spray. Hard cornering alone caused no impact. Six alternating night and rain starts cleared the previous effects. After warm-up the repeated geometry/texture counts were 253/40 in Singapore and 269/48 at Sepang.
+* At Monaco, three repetitions of each wall contact used the same steering and recovery inputs. Speed in m/s before contact → immediately after → at 2.5 s was 2 at 31° → 1.71 → 25.06, 27 at 1° → 26.87 → 37.53, 36 at 14° → 33.54 → 32.41, and 57 at 47° → 25.60 → 30.43. All were still on the edge at 1 s and back on track by 2.5 s. Only the last case lit contact fire. Rear contact at 23 and 19 gave 20.928 and 21.072 with one event. Five cars settled at 16.4 with a 3 mm contact tolerance.
+* All 21 outlets across 12 models aligned within 0.004 mm of the model anchors in the 56 m/s test. Checked idle, steady, load changes, upshift, lift and cool from chase and a second offset angle. A direct comparison with b1eb04d gave the same heat, shift, lift, boost and gas state for 43,200 ticks. No active jet competes with smoke for particle capacity.
+* Follow Driver and Full Circuit were compared at the Monaco hairpin, Sepang straight and Suzuka decks. The percentage rolled from 99 to 100 to 0. Menu pointer/keyboard checks covered 640×360 through 2560×1080, touch emulation 640×360 and 844×390, split from 1024×560. The circuit and difficulty dialogs retained focus return, inside scrolling, selection persistence and outside dismissal. The conditions matrix covered all 48 map and weather combinations. Phone hardware, physical gyro and authenticated separate-network multiplayer remain unverified.
+* Exhaust review recorded a seven-second continuous Jesko sweep at Sepang. The trigger went from 18% to 100%, held, returned to 18% and released. Jet length went from 0.235 to 1.328 and back to 0.236 m. All 390 active frames of the encoded clip had visible blue pixels at the pipe, including shifts from third to sixth. One final shutoff, zero restarts. The capture ran two 120 Hz ticks per frame with the game mixer in OfflineAudioContext and an added throttle readout. Video cadence is independent of live performance.
+
+**Frame times** — Full frames in milliseconds, median of each percentile, same settings as above. The first three baseline runs at b1eb04d had p95 values 33.2, 17.2, 17.2 and 50.4, 66.7, 66.4. A later v33 run had 33.7, 100, 116.5 and 150.1, 149.5, 99.9. With memory pressure on this 4 GB machine, the final comparison used sixteen fresh browser launches in order A B B A B A A B followed by B A A B A B B A. A is the same b1eb04d archive and B is v34. Three r128 was local and lobby networking was idle in both. Traffic responds to contacts, so later trajectories vary.
+
+| Case | A p50 / p95 / p99 | B p50 / p95 / p99 | p95 change | Calls | Triangles |
+|---|---|---|---|---|---|
+| Marina Bay Night | 16.7 / 33.35 / 67.4 | 16.7 / 33.8 / 108.25 | 1.3% | 223 → 225 | 266308 → 274464 |
+| Sepang Rain split | 33.35 / 58.45 / 75.15 | 33.5 / 50.65 / 75 | -13.3% | 579 → 581 | 461857 → 522294 |
+
+Night p95 runs were 33.2, 33.6, 66.5, 33.3, 33.3, 33.2, 33.7, 33.4 → 33.4, 33.4, 49.5, 49.9, 33.5, 33.4, 34.1, 50. Rain split was 50, 50.4, 83.1, 66.6, 50, 50, 66.6, 66.5 → 50, 66.4, 66.5, 50.6, 50.1, 50.4, 50.7, 66.7. The first four comparisons put night p95 at 33.45 → 41.45 ms. Reversing the order gave 33.35 → 33.80 ms. The combined median was 1.3% higher at night and 13.3% lower in wet split. A slowdown above 10% did not repeat across the two sets. Night p99 rose from 67.4 to 108.25 ms and longer pauses remain a concern. Both p95 values miss 16.7 ms and exceed the 33.3 ms fallback on this device, particularly in wet split. No preset defaults were lowered.
+
+Open the local review to see per-run data and a route. In Single Player, choose Jesko, Solo, Sepang and Sunny. Build to third gear or higher, then use the right trigger for light → full → light. W applies full throttle. Repeat a handbrake slide in Rain and visit Portier at Night. No push, database change or deployment.
+
 ## Production migration · v26
 
 - [x] Applied only `20261218230000_race_condition.sql` to the linked Supabase project. Verified the sunny default, five-value constraint, authenticated execute grant and anonymous denial. A rollback-only database test with synthetic data exercised all five lobby changes, invalid input, guest rejection and rejection after the race started. The advisor flags the authenticated security-definer RPC. It uses an empty search path and checks the caller against the lobby leader. This supersedes the migration status in the local test notes below.

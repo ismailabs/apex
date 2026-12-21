@@ -9,6 +9,10 @@ assert.deepStrictEqual(MAPS.LIST.map(m => m.id), EXPECTED_IDS, 'map ids must mat
 for (const m of MAPS.LIST) {
   assert(m.sky && typeof m.sky === 'object', `${m.id} missing sky`);
   assert(m.ground && typeof m.ground === 'object', `${m.id} missing ground`);
+  if (['classic','sepang','spa','silverstone','nurburgring24h','suzuka'].includes(m.id)) {
+    const [r,g,b] = m.ground.particle;
+    assert(r > g && g > b, m.id+' grass should throw brown dirt');
+  }
   assert(m.weather && typeof m.weather === 'object', `${m.id} missing weather`);
   assert.strictEqual(typeof m.buildEnv, 'function', `${m.id} missing buildEnv function`);
 }

@@ -18,7 +18,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #start #modeList button{background:none;color:#b7c0cc;white-space:nowrap;padding:0 .4vw;height:100%;border:0;border-bottom:3px solid transparent;text-transform:uppercase;letter-spacing:.06em}
 #start #modeList button.on{color:white;border-color:var(--acc);background:linear-gradient(transparent 45%,#ff33451c)}
 body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:auto;right:var(--edge);height:var(--header);align-items:center;max-width:none}
-#tools button{background:#151c25;border-color:#ffffff25}
+/* Only the buttons should intercept clicks above the lobby header. */
+#tools{pointer-events:none}
+#tools button{pointer-events:auto;background:#151c25;border-color:#ffffff25}
 #spinZone{position:absolute;inset:var(--header) 0 24% 34%;touch-action:none;cursor:grab}
 #spinZone:active{cursor:grabbing}
 #machine{position:absolute;left:var(--edge);top:45%;transform:translateY(-50%);max-width:39%;pointer-events:none}
@@ -81,6 +83,7 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #roomLobby .lv{margin:0 0 1vh}
 #lobbyMapHost #mapList{grid-template-columns:repeat(8,minmax(0,1fr))}
 #mapList button b{white-space:normal;overflow-wrap:anywhere}
+#mapList .circuitFlag{display:inline-block;vertical-align:.01em;width:1.32em;height:.88em;border-radius:2px;margin-right:.36em;color:white;box-shadow:0 0 0 1px #ffffff45}
 #mapList .routeCredit{grid-column:1/-1;color:#afbed1;text-align:right;font-size:12px;line-height:1.15}
 #mapList .routeCredit br{display:none}
 #mapList .routeCredit a+a,#mapList .routeCredit br+a{margin-left:1em}
@@ -427,7 +430,18 @@ body.split #tools button{padding:5px 9px}
 .dial .ratio{top:32%;font-size:1.86em;font-weight:800}
 .dial .unit{top:42%;left:70%;font-size:.72em;font-weight:700;letter-spacing:.06em}
 .dial .rpm{top:91%;font-size:.72em;font-weight:700;color:#a7efff;letter-spacing:.07em;white-space:nowrap}
-.cam-cockpit .dial{font-size:clamp(12px,1.85vh,20px)}
+/* Camera mode belongs to a viewport. Keep messages, controls and mirrors live. */
+body.cam-cockpit :is(#hl,#hr,#map,#hudP1 .dial),
+body.cam-cockpit2 :is(#hl2,#hr2,#map2,#hudP2 .dial){display:none!important}
+/* Keep the side instruments clear of the two thumb zones. */
+body.cam-cockpit.mobile #camPad{bottom:auto;top:max(8px,env(safe-area-inset-top));gap:6px}
+body.cam-cockpit.mobile :is(#steerPad,#pedalPad){gap:5px;bottom:max(6px,env(safe-area-inset-bottom))}
+body.cam-cockpit.mobile #steerPad{left:max(6px,env(safe-area-inset-left))}
+body.cam-cockpit.mobile #pedalPad{right:max(6px,env(safe-area-inset-right))}
+body.cam-cockpit.mobile :is(#tLeft,#tRight,#tBrake,#tGas){width:clamp(46px,7.2vw,84px);height:clamp(52px,14vh,84px);font-size:16px}
+body.cam-cockpit.mobile #tHb{width:clamp(54px,8vw,88px);height:44px}
+body.cam-cockpit.mobile :is(#tLeft,#tRight){font-size:25px}
+body.cam-cockpit.mobile #tBrake{font-size:14px}
 body.split .dial{font-size:clamp(11px,1.5vh,17px);bottom:4px}
 body.mobile .dial{font-size:12px}
 @media(max-height:440px){body:not(.split) .dial{font-size:10.5px;bottom:3px}}
@@ -475,8 +489,12 @@ body.split.mobile .dial{bottom:4px}
 }
 
 .raceIcon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#picker.difficulty #closePicker{display:none}
-#picker.difficulty .pickerTitle:after{content:"Tap outside or press Esc";font-size:clamp(13px,1.2vw,18px);color:#b8c3d0}
+#picker #closePicker{min-height:38px;flex:none}
+#picker #closePicker:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#picker #mapList{overscroll-behavior:contain;touch-action:pan-y}
+#picker[data-list="mapList"]{max-height:94dvh;display:flex;flex-direction:column}
+#picker[data-list="mapList"][hidden]{display:none}
+#picker[data-list="mapList"] .pickerTitle{flex:none}
 #start #picker #diffList button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:.35em;padding:clamp(7px,1.5vh,18px) 1px;line-height:1.1}
 #diffList .raceIcon{width:clamp(26px,5vh,52px);height:auto;color:var(--c)}
 #diffList #d3 .raceIcon{color:#ff544a}

@@ -33,7 +33,7 @@ fs.mkdirSync(dir,{recursive:true});
   const list=await page.evaluate(()=>CARS.map(c=>c.id));
   for(const [i,id] of list.entries()){
     if(process.env.ONLY&&!process.env.ONLY.split(',').includes(id))continue;
-    const result=await page.evaluate(i=>{
+    const result=await page.evaluate(([i,checkRig])=>{
       pick(i);
       const {room,cache}=studioQA,cam=new THREE.PerspectiveCamera(19,16/9,.05,60);
       const car=cache[i],out={};
@@ -64,8 +64,42 @@ fs.mkdirSync(dir,{recursive:true});
         }
       }
       const {calls,triangles}=renderer.info.render;
+      if(checkRig){
+        const car=POOL_A[i],other=POOL_B[i];
+        if(car.driver.wheel===other.driver.wheel||car.driver.wheel.children[1].geometry!==other.driver.wheel.children[1].geometry)
+          throw Error('Driver sharing '+car.carId);
+        const old=Graphics.prefs.quality;
+        Graphics.prefs.quality='Ultra';vehicleLOD(car,900);
+        if(car.midCar.visible||car.distant.visible||!car.body.visible)throw Error('Ultra '+car.carId);
+        Graphics.prefs.quality=old;vehicleLOD(car,0);
+        if(car.carId==='w11'&&(Dynamics.profiles.w11.make!=='Aston Martin'||CARS[i].short!=='AMR22'))throw Error('Bad Aston Martin identity');
+        if(Dynamics.profiles[car.carId].openWheel||car.carId==='499p'){
+          if(ALT_LIV[i].m!==CARS[i].liv.m||ALT_LIV[i].a!==CARS[i].liv.a)throw Error('Changed racing colours');
+        }
+        const initial=other.driver.wheel.rotation.x;
+        ensureCockpit({m:car});
+        const rig=car.cockpit;
+        for(const st of [-1,1,0]){
+          HC.poseDriver(car,st*WHEEL_LOCK,st,0);
+          rig.update({m:car,st,spec:Dynamics.profiles[car.carId],gear:1,spd:0,vf:0,rpm:1800,idx:0});
+          for(const root of [rig.root,car.driver.wheel.parent]){
+            const hands=root.getObjectByName('gloves');
+            if(!hands||hands.parent.rotation.x!==st*WHEEL_LOCK)throw Error('Hands off wheel '+car.carId);
+            root.updateWorldMatrix(true,true);
+            for(const s of [-1,1]){
+              const upper=root.getObjectByName('upper'+s),lower=root.getObjectByName('sleeve'+s);
+              const elbow=new V3(0,1,0).applyMatrix4(upper.matrixWorld);
+              const wrist=new V3(0,1,0).applyMatrix4(lower.matrixWorld);
+              const grip=new V3(-.051,0,s*(Dynamics.profiles[car.carId].openWheel||['499p','valkyrie'].includes(car.carId)?.135:.151)).applyMatrix4(hands.matrixWorld);
+              if(!(elbow.distanceTo(lower.getWorldPosition(new V3()))<.0001&&grip.distanceTo(wrist)<.0001))
+                throw Error('Detached arm '+car.carId+' at '+st);
+            }
+          }
+        }
+        if(other.driver.wheel.rotation.x!==initial)throw Error('Crossed control inputs');
+      }
       return {out,stats:{calls,triangles,levels}};
-    },i);
+    },[i,process.argv.includes('--rig')]);
     for(const [name,data] of Object.entries(result.out))fs.writeFileSync(path.join(dir,id+'-'+name+'.jpg'),Buffer.from(data.split(',')[1],'base64'));
     console.log(id,JSON.stringify(result.stats));
     if(process.argv.includes('--race')){

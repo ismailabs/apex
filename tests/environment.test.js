@@ -10,13 +10,18 @@ test('Ambient storms follow the race seed across frame rates and late joins',()=
  host.step(5.01);assert.equal(host.flash,0);
  host.step(first);reduced.step(first);
  assert(host.flash>0&&reduced.flash<host.flash);
+ assert(host.bolt>0&&reduced.bolt===0);
+ host.step(first+.09);const trough=host.bolt;
+ host.step(first+.156);assert(host.bolt>trough,'return stroke');
  assert.equal(host.clap,0);
- for(let i=1;i<360;i++)host.step(first+i/120);
+ for(let i=19;i<360;i++)host.step(first+i/120);
  assert.equal(host.clap,1);
  host.step(first+3);assert.equal(host.clap,1);
  assert(host.next-first>=15);
  host.step(97);guest.step(97);
- for(const key of ['at','next','flash','wind','rumble'])assert.equal(host[key],guest[key]);
+ for(const key of ['at','next','flash','wind','rumble','bolt','power','bearing'])assert.equal(host[key],guest[key]);
+ host.step(first-.1);
+ assert.equal(host.flash,0);assert.equal(host.bolt,0);
  assert.equal(host.receive,undefined);
 });
 test('Puddles wrap continuously through negative coordinates and lighting reverses',()=>{

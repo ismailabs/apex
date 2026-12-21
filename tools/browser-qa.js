@@ -236,7 +236,7 @@ fs.mkdirSync(folder,{recursive:true});
     }
     for(let i=0;i<12;i++){
       await p.evaluate(i=>pick(i),i);
-      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Absolut','911 GT3 RS','Aventador SVJ','Valkyrie','Speedtail','W11','RB20','W16','499P #50'];
+      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Absolut','911 GT3 RS','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50'];
       assert.equal(await p.textContent('#model'),expected[i]);
       await snap('studio-'+i);
       for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
@@ -321,8 +321,8 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
     await p.waitForSelector('#loading',{state:'hidden'});
     if(!process.argv.includes('--lobby')){
     await p.click('#carLabel');await p.click('#b2');
-    await p.click('#chooseMap');await p.click('#m4');
-    await p.click('#diffLabel');await p.click('#d1');
+    await p.click('#chooseMap');await p.click('#m4');await p.click('#closePicker');
+    await p.click('#diffLabel');await p.click('#d1');await p.click('#closePicker');
     assert.deepEqual(await p.evaluate(()=>[selected,selectedMap,selectedDiff]),[2,4,1]);
     assert.deepEqual(await p.locator('#mapList small').allTextContents(),
       ['2.047 km','5.542 km','3.337 km','7.004 km','5.891 km','25.344 km','5.810 km','4.940 km']);

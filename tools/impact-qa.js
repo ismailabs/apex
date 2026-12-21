@@ -105,13 +105,13 @@ const prefix=new URL(base).protocol==='http:'?'local':'live';
   }
   await p.evaluate(()=>quitToHome());
   if(await p.evaluate(()=>('serviceWorker' in navigator)&&(location.protocol==='https:'||location.hostname==='localhost'))){
-   await p.waitForFunction(async()=>!!navigator.serviceWorker.controller&&(await caches.keys()).includes('apex-v31'));
+   await p.waitForFunction(async()=>!!navigator.serviceWorker.controller&&(await caches.keys()).includes('apex-v37'));
    const precache=await p.evaluate(async()=>{
-    const c=await caches.open('apex-v31');
+    const c=await caches.open('apex-v37');
     return (await c.keys()).map(r=>new URL(r.url).pathname+new URL(r.url).search);
    });
-   for(const file of ['/vehicles.js?v=31','/sound.js?v=31','/trackside.js?v=30','/index.html'])assert(precache.includes(file),'cache missing '+file);
-   console.log('apex-v31',precache.length,'cached resources');
+   for(const file of ['/vehicles.js?v=37','/sound.js?v=36','/trackside.js?v=35','/maps.js?v=35','/net-codec.js?v=32','/effects.js?v=36','/garage.js?v=37','/graphics.js?v=32','/index.html'])assert(precache.includes(file),'cache missing '+file);
+   console.log('apex-v37',precache.length,'cached resources');
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close()}

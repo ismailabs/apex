@@ -213,6 +213,49 @@ assert(hitRes.relSpeed > 0, 'approaching cars produce positive impact relative s
 assert(localCar.x <= -1.0 + 1e-5, 'local car is pushed clear of overlap');
 assert(localCar.vx < 25, 'local car receives collision impulse');
 
+// An offset side rub transfers only the closing component plus bounded
+// friction. The contact point remains on the shared patch of the two flanks.
+{
+ const a={x:0,z:0,a:0,vx:34,vz:.7}, b={x:2,z:2.05,a:0,vx:12,vz:0};
+ const hit=codec.resolveCarCollision(a,b,true);
+ assert(hit.hit&&hit.relSpeed===.7&&hit.slide===22);
+ assert(hit.x>0&&hit.x<2&&Math.abs(hit.z-1.025)<.001);
+ assert(a.vx>33.8&&Math.abs(a.vx+b.vx-46)<1e-8);
+ const next=codec.resolveCarCollision(a,b,true);
+ assert(next.relSpeed===0&&Math.abs(a.vz-b.vz)<.02);
+}
+// Local solver converges even when a queue compresses between bumpers.
+{
+ const queue=[33,22,15,9,3].map((vx,i)=>({x:i*4.98,z:0,vx,vz:0,a:0}));
+ for(let tick=0;tick<120;tick++){
+  for(let i=1;i<queue.length;i++)codec.resolveCarCollision(queue[i-1],queue[i],true);
+  for(const c of queue){assert(c.vx>=0&&c.vx<=33);c.x+=c.vx/120}
+ }
+ assert(Math.abs(queue.reduce((sum,c)=>sum+c.vx,0)-82)<1e-6);
+ for(let i=1;i<queue.length;i++)assert(queue[i].x-queue[i-1].x>5.09);
+}
+{
+ const a={x:0,z:0,a:.2,vx:20,vz:0};
+ const peer=Object.freeze({x:4.8,z:0,a:0,vx:16,vz:0});
+ assert(codec.resolveCarCollision(a,peer).hit);
+ assert(a.vx<20&&a.vx>17,'local bumper slows without editing the peer');
+}
+
+// Re-solving the exact same interleaved peer sample must be idempotent.
+{
+ const {profiles}=require('../dynamics');
+ for(let heading=0;heading<360;heading++){
+  const a=heading*Math.PI/180,f=Math.cos(a),g=Math.sin(a);
+  const b=Object.freeze({x:-435,z:-100,a,vx:21*f,vz:21*g,spec:profiles.w16});
+  const gap=(b.spec.length+profiles.w11.length)/2-.08;
+  const driver={x:b.x-gap*f,z:b.z-gap*g,vx:30*f,vz:30*g,a,spec:profiles.w11};
+  assert(codec.resolveCarCollision(driver,b).hit);
+  const once={...driver};
+  assert(!codec.resolveCarCollision(driver,b).hit,'repeated peer contact at '+heading);
+  assert.deepStrictEqual(driver,once);
+ }
+}
+
 // Finished, DNF, paused, or disconnected remote cars do not physically block local car
 const carClear = { x: 0, z: 0, a: 0, vx: 25, vz: 0, spd: 25, done: false };
 assert.strictEqual(codec.resolveCarCollision(carClear, { x: 1, z: 0, a: 0, vx: 0, vz: 0, done: true, dnf: false }).hit, false);

@@ -3,7 +3,7 @@
 // so even at 88 m/s their roots stay attached to the rendered chassis.
 const MAXP=1800,fxCapacity=MAXP+2200;
 const pGeo=new THREE.BufferGeometry();
-for(const [key,n] of [['position',3],['col',3],['style',4]]){
+for(const [key,n] of [['position',3],['col',3],['style',4],['velocity',3]]){
  pGeo.setAttribute(key,new THREE.BufferAttribute(new Float32Array(fxCapacity*n),n).setUsage(THREE.DynamicDrawUsage));
 }
 // Tileable value noise with five octaves, generated once. No external images.
@@ -27,7 +27,7 @@ const pMat=new THREE.ShaderMaterial({
  transparent:true,depthWrite:false,uniforms:{scale:{value:600},cloud:{value:smokeTexture()},detail:{value:1}},
  vertexShader:`
  attribute vec4 style;
- attribute vec3 col;
+ attribute vec3 col,velocity;
  varying vec4 ink;
  varying vec4 shape;
  uniform float scale;
@@ -35,7 +35,14 @@ const pMat=new THREE.ShaderMaterial({
   vec4 mv=modelViewMatrix*vec4(position,1.);
   gl_PointSize=clamp(style.x*scale/max(.5,-mv.z),style.w>3.5?4.:1.,320.);
   gl_Position=projectionMatrix*mv;
-  ink=vec4(col,style.y*smoothstep(.35,2.8,-mv.z));shape=vec4(style.zw,cos(style.z),sin(style.z));
+  float angle=style.z;
+  if(style.w==1.){
+   // Perspective derivative of each fragment's flight in this camera.
+   vec3 v=mat3(modelViewMatrix)*velocity;
+   vec2 projected=v.xy+mv.xy*v.z/max(.5,-mv.z);
+   angle=atan(projected.y,projected.x+.00001);
+  }
+  ink=vec4(col,style.y*smoothstep(.35,2.8,-mv.z));shape=vec4(angle,style.w,cos(angle),sin(angle));
  }`,
  fragmentShader:`
  varying vec4 ink;
@@ -55,7 +62,9 @@ const pMat=new THREE.ShaderMaterial({
    opacity*=1.-smoothstep(.17,.98,r+.46*(.54-n));
    color*=.85+.26*n-.16*p.y;
   }else if(shape.y<1.5){
-   opacity*=1.-smoothstep(.12,.96,length(q*vec2(1.,5.)));
+   float streak=length(q*vec2(1.,11.));
+   opacity*=(1.-smoothstep(.27,.99,streak))*(.7+.3*q.x)+.17*exp(-7.*r*r);
+   color+=vec3(.36,.33,.19)*(1.-min(1.,streak));
   }else if(shape.y<2.5){
    float n=texture2D(cloud,q*.53+shape.zw*.35).r;
    opacity*=1.-smoothstep(.09,.96,r+.6*(.5-n));
@@ -83,13 +92,13 @@ points.frustumCulled=false;points.renderOrder=10;scene.add(points);
 const parts=[],freeParts=Array.from({length:MAXP},()=>({}));
 const smokeBudget=[180,360,680,1050,1500],smokeRate=[13,22,32,43,55];
 function clearParts(){while(parts.length)freeParts.push(parts.pop());pGeo.setDrawRange(0,0)}
-function puff(x,y,z,vx,vy,vz,life,size,grow,rgb,alpha,type=0){
+function puff(x,y,z,vx,vy,vz,life,size,grow,rgb,alpha,type=0,fadeIn=type===0){
  if(!freeParts.length)return;
  const budget=smokeBudget[Graphics.level()];
  if((!type||type===5)&&parts.length>=budget||type>=6&&parts.length>=budget+96)return;
  const p=freeParts.pop();
  p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;p.l=p.m=life;p.s=size;p.g=grow;
- p.c=rgb;p.a=alpha;p.type=type;p.spin=Math.random()*6.28;p.twist=Math.random()*2.6-1.3;
+ p.c=rgb;p.a=alpha;p.type=type;p.fadeIn=fadeIn;p.spin=Math.random()*6.28;p.twist=Math.random()*2.6-1.3;
  parts.push(p);
 }
 function fxDistance(c){
@@ -98,40 +107,66 @@ function fxDistance(c){
  return Math.min(Math.hypot(c.x-focus.x,c.z-focus.z),pl2?Math.hypot(c.x-pl2.x,c.z-pl2.z):Infinity);
 }
 const smokeGrey=[.87,.9,.94],dustTan=[.72,.59,.41],ember=[1,.67,.14],chip=[.26,.24,.21];
-function impact(c,x,z,nx,nz,speed){
- if(speed<3||!c.m||fxDistance(c)>115)return;
- const q=Graphics.level(),y=carY(c)+.36,force=Math.min(1,speed/26);
- const count=Math.ceil((8+7*q)*force);
- for(let i=0;i<count;i++){
-  const lateral=(Math.random()-.5)*26,k=Math.random()*speed*.54;
-  puff(x,y,z,c.vx*.38+nx*k+nz*lateral,2+Math.random()*7,c.vz*.38+nz*k-nx*lateral,
-   .17+Math.random()*.39,.21+force*.45,0,i%4?ember:chip,1,1);
+function impact(c,x,z,nx,nz,speed,slide=0){
+ if(!c.m||fxDistance(c)>95)return;
+ const q=Graphics.level(),y=carY(c)+.32;
+ if(slide>6&&speed>.025&&clock>=(c.scrapeTime||0)){
+  c.scrapeTime=clock+.043;
+  const along=c.vx*nz-c.vz*nx;
+  for(let i=0;i<1+q;i++){
+   const k=along*(.12+Math.random()*.41),out=Math.random()*1.7;
+   puff(x,y,z,nz*k+nx*out,.3+Math.random()*2.3,-nx*k+nz*out,
+    .12+Math.random()*.22,.15+Math.min(.48,slide*.011),0,ember,.94,1);
+  }
  }
- puff(x,y,z,c.vx*.21,1.3,c.vz*.21,.55+.1*q,.58,3.3,c.onTrack?smokeGrey:dustTan,force*.62);
+ if(speed<3||clock<(c.contactTime||0)&&speed<(c.lastImpact||0)*1.65)return;
+ c.contactTime=clock+.16;c.lastImpact=speed;
+ const force=Math.min(1,speed/32),count=Math.ceil((8+9*q)*force);
+ for(let i=0;i<count;i++){
+  const lateral=(Math.random()-.5)*21,k=Math.random()*Math.min(13,speed*.42);
+  puff(x,y,z,c.vx*.22+nx*k+nz*lateral,1+Math.random()*6,c.vz*.22+nz*k-nx*lateral,
+   .15+Math.random()*.26,.17+force*(.29+.42*Math.random()),0,i%5?ember:chip,1,1);
+ }
+ if(speed>10)puff(x,y,z,c.vx*.17,1.3,c.vz*.17,.47+.06*q,.48,2.88,c.surf==='road'?smokeGrey:dustTan,force*.54);
+ if(speed>31)for(let i=0;i<5;i++)
+  puff(x,y,z,nx*1.45,1+i*.9,nz*1.45,.11+i*.019,.5,1.6,i<2?yellow:flame,.91,2);
 }
 function exhaustPulse(c,dt){
  const load=c.load||0,rev=clamp((c.rpm||0)/c.spec.limit,0,1);
- const shift=c.gear>c.lastGear&&c.gear>=3&&c.vf>20;
- const lift=c.gear>=3&&c.lastLoad>.65&&load<.35&&rev>.66;
+ const shift=c.gear>c.lastGear&&c.gear>=3&&c.vf>20&&Math.max(load,c.lastLoad)>.38;
+ // Keep the lift detector armed through a progressive trigger release.
+ if(load>.65&&rev>.63)c.liftArmed=.17;
+ else c.liftArmed=Math.max(0,(c.liftArmed||0)-dt);
+ const lift=c.gear>=3&&c.liftArmed>0&&load<.35&&rev>.58;
+ if(lift||shift)c.liftArmed=0;
  c.lastGear=c.gear;c.lastLoad=load;
  c.boost=Math.max(0,(c.boost||0)-dt);
  c.cool=Math.max(0,(c.cool||0)-dt);
  c.burst=Math.max(0,(c.burst||0)-dt);
  if(!c.done&&(shift||lift&&!c.cool)){
-  c.burst=shift?.105:.065;c.cool=.72;
+  c.fireId=(c.fireId||0)+1;
+  c.fireLift=!shift;
+  c.firePower=clamp(.48+rev*.52,.55,1);
+  c.burst=(shift?.099:.071)*(c.spec.turbo?1.13:1);
+  c.cool=c.spec.openWheel?.55:.42;
  }
  // Separate slow gas flow from the fast attack and cooling of unburnt fuel.
  const flow=.11+rev*(.24+.65*load);
  c.flow=lerp(c.flow||.11,flow,damp(7,dt));
- const scale=c.spec.openWheel?.72:c.spec.turbo?1:.82;
+ const scale=c.spec.openWheel?.88:c.spec.turbo?1:.94;
  // Smooth the plume separately so shifts change length without popping.
  const stage=clamp(c.gear-3,0,4);
  c.plume=lerp(c.plume||0,stage,damp(8,dt));
- const firing=c.gear<3?0:load*(clamp((rev-.67)*1.55,0,.52)+stage*.09*rev);
- const heat=c.done?0:scale*Math.max(clamp(c.boost*4,0,1),clamp(c.burst*9,0,1),
-   firing);
- c.heat=lerp(c.heat||0,heat,damp(heat>(c.heat||0)?32:9,dt));
- c.phase=((c.phase||0)+dt*(13+rev*18))%(Math.PI*2);
+ // The continuous jet follows the accelerator, including the RPM dip on
+ // upshifts. The transient only adds a small shoulder to an already lit jet.
+ const drive=c.vf>=0?Math.sqrt(clamp(load,0,1)):0;
+ const base=drive*(.34+.23*rev+.052*clamp(c.gear-1,0,6));
+ const pulse=Math.sin(clamp(c.burst*11,0,1)*Math.PI*.5)*(c.firePower||1);
+ const firing=base+pulse*(c.fireLift?.77:.075);
+ const heat=c.done?0:scale*Math.min(1,Math.max(clamp(c.boost*4,0,1),firing));
+ const response=c.boost>0?28:heat>(c.heat||0)?19:11;
+ c.heat=lerp(c.heat||0,heat,damp(response,dt));
+ c.phase=((c.phase||0)+dt*(4.2+rev*6.8))%(Math.PI*2);
 }
 let particleCount=0;
 function putPoint(x,y,z,size,color,alpha,angle,type){
@@ -175,25 +210,26 @@ function attachedEffects(c,q,dt){
   }
  }
  const strength=heat*clamp((80-distance)/25,0,1);
- const length=(.14+(1.27+stage*.19)*strength)*(1+.063*Math.sin(phase*2)+.035*Math.sin(phase*5));
- const spread=.2+stage*.043;
- const count=distance>30?6:10+q*3;
+ const length=(.16+(1.19+stage*.158)*strength)*(1+.028*Math.sin(phase)+.017*Math.sin(phase*2));
+ const spread=.18+stage*.03;
+ // Stable sample spacing keeps the tip from jumping between particle counts.
+ const count=c.isP?14+q*2:distance<18?10:distance<30?7:4;
  for(const [x,y,z,radius] of m.outlets){
   if(emit){
    pipeTip.set(x,y,z).applyMatrix4(root.matrixWorld);
    const jet=1+flow*3;
    puff(pipeTip.x,pipeTip.y,pipeTip.z,c.vx*.55-Math.cos(c.a)*jet,.42+flow*.6,c.vz*.55-Math.sin(c.a)*jet,
-    .43+flow*.23,radius*(2.4+smoke),.67+flow*(.64+smoke*.66),smokeGrey,.07+flow*(.08+smoke*.29));
+    .37+flow*.18,radius*(1.9+smoke),.54+flow*(.48+smoke*.43),smokeGrey,(.032+flow*(.057+smoke*.14))*(weather.wet?1.35:1),0,false);
   }
   if(strength<.012)continue;
   for(let k=0;k<count;k++){
-   const t=k/count,a=phase-t*7+z*7,wave=t*t*(.09+.042*stage)*strength;
+   const t=k/count,a=phase-t*6.4+z*17+y*3,wave=t*t*(.071+.025*stage)*strength;
    const rise=wave*(.75+.58*Math.sin(a)+.24*Math.sin(3*a));
    const side=wave*(.58*Math.cos(a*2)+.24*Math.sin(phase*3-t*10));
    pipeTip.set(x-t*length,y+rise,z+side).applyMatrix4(root.matrixWorld);
-   const size=(radius*2.4+spread*strength)*(.86+.28*Math.sin(t*4.9)-.24*t+.08*Math.sin(a*2));
-   const alpha=(1-t*t)*Math.min(1,strength*2.45);
-   const color=t<.23?blueCore:t<.45?yellow:t<.61?hot:t<.81?flame:tipRed;
+   const size=(radius*2.4+spread*strength)*(1.05+.14*Math.sin(t*5.9)-.48*t+.06*t*Math.sin(a*2));
+   const alpha=(1-t*t)*Math.min(1,strength*3.2)*(.98+.02*Math.sin(a*2));
+   const color=t<(c.spec.turbo?.26:.14)?blueCore:t<.39?yellow:t<.59?hot:t<.82?flame:tipRed;
    putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size,color,alpha,a,2);
    if(k===1||k===count>>1)putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size*2.35,color,strength*.36,0,3);
    if(stage>0&&distance<22&&k%2&&t>.32){
@@ -211,12 +247,16 @@ function updateParts(dt){
   if(p.l<=0){parts[i]=parts[parts.length-1];parts.pop();freeParts.push(p);continue}
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.s+=p.g*dt;
   if(p.type<6){p.vx*=drag;p.vz*=drag}
-  p.spin+=p.twist*dt;
+  if(p.type===1){
+   pGeo.attributes.velocity.setXYZ(particleCount,p.vx,p.vy,p.vz);
+  }else p.spin+=p.twist*dt;
   if(p.type===1||p.type>=5)p.vy-=15*dt;
   else if(q>0){p.x+=Math.sin(p.spin)*dt*.64;p.z+=Math.cos(p.spin)*dt*.64}
-  putPoint(p.x,p.y,p.z,p.s,p.c,p.a*Math.min(1,p.l/p.m*1.6),p.spin,p.type);
+  putPoint(p.x,p.y,p.z,p.s,p.c,p.a*Math.min(1,p.l/p.m*1.6)*(p.fadeIn?Math.min(1,(p.m-p.l)*18):1),p.spin,p.type);
  }
- for(const c of cars)attachedEffects(c,q,dt);
+ // Reserve both local cars' outlets before the rest of a full wet grid.
+ for(const c of cars)if(c.isP)attachedEffects(c,q,dt);
+ for(const c of cars)if(!c.isP)attachedEffects(c,q,dt);
  for(const c of onlineRemoteCars)attachedEffects(c,q,dt);
  pGeo.setDrawRange(0,particleCount);
  if(particleCount)for(const a of Object.values(pGeo.attributes)){a.updateRange.count=particleCount*a.itemSize;a.needsUpdate=true}

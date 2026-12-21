@@ -33,11 +33,6 @@ window.Garage=(()=>{
     group.children.forEach(o=>{o.visible=true});
     group.children[m.group.children.indexOf(m.midCar)].visible=false;
     group.children[m.group.children.indexOf(m.distant)].visible=false;
-    const shell=group.children[m.group.children.indexOf(m.body)];
-    if(!Dynamics.profiles[m.carId].openWheel){
-      shell.children[m.body.children.indexOf(m.helmet)].visible=false;
-      shell.children[m.body.children.indexOf(m.visor)].visible=false;
-    }
     return group;
   });
   const zone=$('spinZone'),picker=$('picker');
@@ -68,11 +63,11 @@ window.Garage=(()=>{
     }
     dirty=true;
     if(me&&inspectId===me)inspect(me);
-    ticks.forEach((tick,i)=>tick.classList.toggle('active',i===selected));
+    ticks.forEach((tick,i)=>tick.classList.toggle('active',garageOrder[i]===selected));
     $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
     const prefix=spec.make+' ';
     title.textContent=car.short||(car.name.startsWith(prefix)?car.name.slice(prefix.length):car.name);
-    $('garageIndex').textContent='Garage   /   '+String(selected+1).padStart(2,'0')+'   —   '+CARS.length;
+    $('garageIndex').textContent='Garage   /   '+String(garageOrder.indexOf(selected)+1).padStart(2,'0')+'   —   '+CARS.length;
     $('carLabel').textContent=splitMode?'Player 1 car':'Choose car';
     $('outline').src='assets/'+map.id+'.svg';
     $('circuit').textContent=map.name.split(',')[0];
@@ -197,7 +192,7 @@ window.Garage=(()=>{
   }
   for(const [id,show,title] of [['chooseMap','mapList','Select circuit'],['diffLabel','diffList','AI difficulty'],['carLabel','carList','Select car']]){
     $(id).onclick=()=>{
-      focus=$(id);picker.hidden=false;picker.classList.toggle('difficulty',show==='diffList');$('pickTitle').textContent=title;
+      focus=$(id);picker.dataset.list=show;picker.hidden=false;picker.classList.toggle('difficulty',show==='diffList');$('pickTitle').textContent=title;
       for(const child of $('start').children)child.inert=child!==picker;
       for(const el of picker.querySelectorAll('.lv'))el.style.display=el.id===show?'grid':'none';
       $('diffDesc').hidden=show!=='diffList';
@@ -207,23 +202,35 @@ window.Garage=(()=>{
   $('closePicker').onclick=close;
   picker.addEventListener('keydown',e=>{
     if(e.key!=='Tab')return;
-    const choices=[...picker.querySelectorAll('button')].filter(b=>b.offsetWidth);
+    const choices=[...picker.querySelectorAll('button,a[href]')].filter(b=>b.offsetWidth);
     const edge=e.shiftKey?choices[0]:choices.at(-1);
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?choices.at(-1):choices[0]).focus()}
   });
-  picker.addEventListener('click',e=>{if(e.target.closest('.lv button')&&!picker.classList.contains('difficulty'))close()});
-  // The backdrop belongs to #start. Close on an outside tap after dispatch,
-  // so it cannot also activate a menu control beneath the pointer.
-  document.addEventListener('click',e=>{
-    if(!picker.hidden&&picker.classList.contains('difficulty')&&!picker.contains(e.target)&&!focus.contains(e.target))close();
+  picker.addEventListener('click',e=>{
+    if(picker.dataset.list==='carList'&&e.target.closest('.lv button'))close();
   });
-  $('prevCar').onclick=()=>pick((selected+CARS.length-1)%CARS.length);
-  $('nextCar').onclick=()=>pick((selected+1)%CARS.length);
+  // Inert controls cannot receive the click behind the backdrop. Require
+  // both ends of the same pointer gesture outside before dismissing.
+  let outside=null;
+  document.addEventListener('pointerdown',e=>{
+    outside=!picker.hidden&&!picker.contains(e.target)&&e.button===0?e.pointerId:null;
+  },true);
+  document.addEventListener('pointercancel',()=>{outside=null},true);
+  document.addEventListener('pointerup',e=>{
+    if(picker.contains(e.target)||e.pointerId!==outside)outside=null;
+  },true);
+  document.addEventListener('click',e=>{
+    const dismiss=outside!==null&&!picker.hidden&&!picker.contains(e.target)&&picker.dataset.list!=='carList';
+    outside=null;
+    if(dismiss){e.preventDefault();e.stopPropagation();close()}
+  },true);
+  $('prevCar').onclick=()=>cycleGarage(-1);
+  $('nextCar').onclick=()=>cycleGarage(1);
   document.addEventListener('keydown',e=>{
     if(S!=='menu'||!$('settingsPanel').hidden||!$('online').hidden||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.tagName==='SELECT')return;
     e.preventDefault();
     const dir=e.key==='ArrowRight'?1:-1;
-    if(picker.hidden)pick((selected+CARS.length+dir)%CARS.length);
+    if(picker.hidden)cycleGarage(dir);
     else {
       const buttons=[...picker.querySelectorAll('.lv button')].filter(b=>b.offsetWidth);
       buttons[(buttons.indexOf(document.activeElement)+buttons.length+dir)%buttons.length]?.focus();
@@ -243,7 +250,7 @@ window.Garage=(()=>{
     $('perf').hidden=!prefs.fps;
   }
   for(const [name,ids,settings,help] of [
-    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and reduces detail on slower devices. Ultra gives the longest view, highest resolution and sharpest shadows.'],
+    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and simplifies distant cars. Ultra keeps every car and driver at full detail, with the longest view and sharpest shadows.'],
     ['Controls',['keyboardSection','gamepadSection','tiltSection'],{},'Use the throttle to accelerate. Hold the brake after stopping to reverse. Gears change automatically.'],
     ['Camera',['camToggle','mirrorSection'],{},'Switch views with C or the camera button. Mirrors use additional render passes.'],
     ['HUD',[],{mapView:'Circuit map view',fps:'Performance monitor'},'The performance monitor shows frame rate, quality and 95th percentile frame time.']

@@ -947,7 +947,7 @@ async function runTests() {
     console.log('  -> Real PeerJS WebRTC DataChannel open on both Host and Guest.');
 
     async function selectModel(client,id) {
-      await client.evalFn(`document.querySelectorAll('#lobbyCarHost button')[CARS.findIndex(c=>c.id==='${id}')].click()`);
+      await client.evalFn(`document.querySelector('#lobbyCarHost #b'+CARS.findIndex(c=>c.id==='${id}')).click()`);
       // The local picker changes before the coordinator broadcasts the choice.
       for(const page of [host,guest]){
         await waitFor(()=>page.evalFn(`document.getElementById('roomPlayers').textContent.includes(
@@ -1094,14 +1094,29 @@ async function runTests() {
     assert.strictEqual(telemetry[1].rejected, 0, 'guest had 0 rejected packets');
     console.log('  -> On-track speeds (m/s)', moving);
 
-    // Verify live car-to-car physical collision calculation with real remote snapshot
-    const collisionCheck = await host.evalFn(`(() => {
-      const r = onlineRemoteCars[0];
-      if (!r) return null;
-      const probe = { x: r.x + 1.0, z: r.z, a: r.a, vx: -15, vz: 0, spd: 15, done: false };
-      return APEX_NET_CODEC.resolveCarCollision(probe, r);
-    })()`);
-    assert(collisionCheck && collisionCheck.hit === true, 'online collision check triggers against live remote car');
+    // Each peer solves its own bumper contact against the live, read-only
+    // snapshot. A second step with the same sample must not replay the hit.
+    for(const peer of [host,guest]){
+      const probe=await peer.evalFn(`(()=>{
+        const r=onlineRemoteCars[0],saved={...pl},sound=contactSound;
+        if(!r?.hasSnapshot)return null;
+        const remote=()=>[r.x,r.z,r.vx,r.vz],before=remote(),f=Math.cos(r.a),g=Math.sin(r.a);
+        const gap=(pl.spec.length+r.spec.length)*.5-.08;
+        let hits=0;
+        try{
+          Object.assign(pl,{x:r.x-gap*f,z:r.z-gap*g,a:r.a,idx:r.idx,vx:r.vx+f*9,vz:r.vz+g*9});
+          contactSound=(c,kind,speed,...args)=>{
+            if(kind==='car'&&speed>.48)hits++;
+            sound(c,kind,speed,...args);
+          };
+          collideOnlineCars();collideOnlineCars();
+          return {hits,before,after:remote(),closing:(pl.vx-r.vx)*f+(pl.vz-r.vz)*g};
+        }finally{Object.assign(pl,saved);contactSound=sound}
+      })()`);
+      assert(probe&&probe.hits===1&&probe.closing>0&&probe.closing<5,'one closing event on each peer');
+      assert.deepStrictEqual(probe.after,probe.before,'remote remains under peer authority');
+      console.log('  -> Online collision feedback',probe.hits,'remaining relative speed',probe.closing);
+    }
 
     assert(await host.evalFn(`(() => {
       const r=onlineRemoteCars[0], saved={x:r.x,z:r.z,lastPacket:r.lastPacket};
@@ -1217,7 +1232,7 @@ async function runTests() {
     await solo.evalFn("document.getElementById('modeSplitBtn').click()");
     for (const [count,index,id,second,id2] of cases) {
       await solo.evalFn(`document.getElementById('b${index}').click()`);
-      await solo.evalFn(`document.querySelectorAll('#carListP2 button')[${second}].click()`);
+      await solo.evalFn(`document.getElementById('p2car${second}').click()`);
       await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");
       await waitFor(() => solo.evalFn("!Loading.active && splitRace === true && (S === 'count' || S === 'race') && Boolean(pl2)"), 30000, 'split-screen ' + count + '-lap race start');
       assert.deepStrictEqual(await solo.evalFn('[pl.m.carId,pl2.m.carId,pl.m.group!==pl2.m.group]'),

@@ -13,7 +13,7 @@ const noise=Float32Array.from({length:96000},()=>{
 const clip={getChannelData:()=>noise};
 function mixer(){
   const param=()=>({value:0,setTargetAtTime(n){this.value=n},cancelScheduledValues(){}});
-  const node=()=>({connect(){},disconnect(){}});
+  const node=()=>({connect(dest){this.to=dest},disconnect(){}});
   const voices=[];
   const ac={
     currentTime:0,
@@ -29,6 +29,16 @@ function mixer(){
   return {ac,voices,audio:ctx.createContactAudio(ac,{},clip)};
 }
 const car={gear:1,st:0,playerIdx:0,spd:12,spec:{gears:[80,150,210,260,310]}};
+
+test('Traffic contacts fall off with distance',()=>{
+  const sample=d=>{
+    const {audio,voices}=mixer();
+    audio.play(car,'wall',17,0,.2,false,false,d);
+    let v=voices[0];while(v&&!v.gain)v=v.to;
+    return v.gain.value;
+  };
+  assert(sample(0)>sample(4)&&sample(4)>3*sample(32));
+});
 
 test('Wall and car contacts have separate, bounded responses at all three strengths',()=>{
   const {voices,ac,audio}=mixer();

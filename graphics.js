@@ -171,10 +171,14 @@ const Graphics=(()=>{
       }
       chunks.push({l,r,b,t,start,end});
     }
+    ib.setUsage(THREE.DynamicDrawUsage);
+    for(let i=0;i<p.count;i++)ib.array[i]=i;
     g.setIndex(ib);surfaces.push({g,ib,chunks});lastCell='';
   }
   function cull(a,b){
-    const distance=viewDistance(),cell=c=>Math.floor(c.x/32)+','+Math.floor(c.z/32);
+    // Ground strips beyond the far fog plane are fully opaque fog.
+    // Skyline meshes keep their independent (longer) ranges.
+    const distance=Math.min(viewDistance(),scene.fog.far+40),cell=c=>Math.floor(c.x/32)+','+Math.floor(c.z/32);
     // Preload small props only in the forward corridor. Quantize heading
     // with a wide margin so a small steering correction cannot reveal a cell.
     const sector=c=>cell(c)+':'+Math.round(c.a*4);
@@ -194,13 +198,17 @@ const Graphics=(()=>{
       mesh.visible=near(a,fa)||!!(b&&near(b,fb));
     }
     const range=distance+Math.max(50,distance*.12);
-    const visible=(c,k)=>c.x+range>k.l&&c.x-range<k.r&&c.z+range>k.b&&c.z-range<k.t;
+    const visible=(c,k)=>{
+      const dx=Math.max(0,k.l-c.x,c.x-k.r),dz=Math.max(0,k.b-c.z,c.z-k.t);
+      return dx*dx+dz*dz<range*range;
+    };
     for(const {g,ib,chunks} of surfaces){
       let n=0;
       for(const k of chunks)if(visible(a,k)||(b&&visible(b,k))){
         for(let i=k.start;i<k.end;i++)ib.array[n++]=i;
       }
-      ib.needsUpdate=true;g.setDrawRange(0,n);
+      if(n){ib.updateRange.count=n;ib.needsUpdate=true}
+      g.setDrawRange(0,n);
     }
   }
   function dispose(root,owned){

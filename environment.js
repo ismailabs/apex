@@ -33,23 +33,33 @@ const RaceEnvironment=(()=>{
  // The room seed and race clock determine distant lightning, including after
  // reconnect. The storm never receives a car, a ranking or a network packet.
  function createStorm(reduced=false){
-  let rng,next,at,delay,sounded;
+  let rng,next,at,delay,sounded,raceSeed;
   const random=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296);
   function reset(seed){
-   rng=seed>>>0;next=8+random()*6;at=-Infinity;delay=0;sounded=true;
-   api.flash=api.wind=api.rumble=0;
+   raceSeed=rng=seed>>>0;next=8+random()*6;at=-Infinity;delay=0;sounded=true;
+   api.flash=api.wind=api.rumble=api.bolt=0;api.power=1;
   }
   function step(t){
+   // A corrected race clock must not run the exponential flash backwards.
+   if(t<at)reset(raceSeed);
    api.wind=10+3*Math.sin(t*1.7)+2*Math.sin(t*.63);
    while(t>=next){
     at=next;delay=.7+random()*1.6;next+=15+random()*21;sounded=false;
+    api.power=1.29-delay*.21;
+    api.bearing=(at*2.783)%6.283;
    }
    const age=t-at,echo=age-delay;
-   api.flash=age<.85?(reduced?.09:.82)*Math.exp(-age*5.6):0;
+   // A leader, a bright return stroke and diffuse light fading in the cloud.
+   // Keep the reduced-motion version a single low-contrast wash.
+   const stroke=age<.44?Math.exp(-age*14)+.74*Math.exp(-Math.abs(age-.156)*26):0;
+   api.bolt=reduced?0:stroke*api.power;
+   api.flash=age<1.6?(reduced?.085*Math.exp(-age*3.8):
+     api.power*(.66*stroke+.44*Math.exp(-age*3.8))):0;
    if(!sounded&&echo>=0){sounded=true;if(echo<.45)api.clap++}
-   api.rumble=echo>=0&&echo<5?Math.exp(-1.14*echo)*(.72+.25*Math.cos(echo*8)):0;
+   api.rumble=echo>=0&&echo<6?api.power*Math.exp(-.77*echo)*
+     (.73+.15*Math.cos(echo*8)+.12*Math.sin(echo*15)+.36*Math.exp(-Math.abs(echo-1.17)*4)):0;
   }
-  const api={step,reset,flash:0,clap:0,rumble:0,wind:0,get next(){return next},get at(){return at}};
+  const api={step,reset,power:1,bearing:0,bolt:0,flash:0,clap:0,rumble:0,wind:0,get next(){return next},get at(){return at}};
   reset(0);
   return api;
  }
@@ -68,12 +78,12 @@ const RaceEnvironment=(()=>{
   }
   geometry.setAttribute('seed',new THREE.InstancedBufferAttribute(seed,4));
   const uniforms={frame:{value:null},px:{value:new THREE.Vector2()},split:{value:0},
-   dryStart:{value:new THREE.Vector2()},dryEnd:{value:new THREE.Vector2()},flow:{value:new THREE.Vector2()},cockpit:{value:new THREE.Vector2()}};
+   dryStart:{value:new THREE.Vector2()},dryEnd:{value:new THREE.Vector2()},flow:{value:new THREE.Vector2()},speed:{value:new THREE.Vector2()},spark:{value:0},cockpit:{value:new THREE.Vector2()}};
   const beads=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
    uniforms,transparent:true,depthTest:false,depthWrite:false,
    vertexShader:`
     attribute vec4 seed;
-    uniform vec2 px,flow,cockpit,dryStart,dryEnd;
+    uniform vec2 px,speed,flow,cockpit,dryStart,dryEnd;
     uniform float split;
     varying vec2 p;
     varying vec4 lens;
@@ -91,23 +101,27 @@ const RaceEnvironment=(()=>{
      }
      float age=fract(t);
      vec2 center=fract(seed.xy+floor(t)*vec2(.573,.331));
-     vec2 wind=vec2((center.x-.47)*.28,.05+cab*.09);
-     wind.y-=.23*(1.-size);
+     float air=mix(speed.x,speed.y,second),visor=step(1.5,cab);
+     vec2 wind=vec2((center.x-.5)*(.09+air*(.48+.31*visor)),
+       mix(-.19,.035+.19*min(1.,cab),air)-.08*(1.-size));
      float travel=age*age*size;
-     center+=wind*travel+vec2(sin(seed.z*81.+age*8.)*.006*travel,0.);
-     float clearPath=smoothstep(.09,.35,length((center-.5)*vec2(1.,1.6)));
-     float radius=(1.3+pow(size,5.)*9.)*mix(.6,1.,clearPath)*clamp(.0014/px.y*pane,.75,1.7);
+     center+=wind*travel+vec2(sin(seed.z*81.+age*8.)*.01*travel,0.);
+     float clearPath=smoothstep(.10,.38,length((center-.5)*vec2(1.,1.6)));
+     float glass=cab>.5?smoothstep(.26,.47,center.y):1.;
+     float radius=(1.35+pow(size,4.)*9.4)*mix(.54,1.,clearPath)*clamp(.0014/px.y*pane,.75,1.65);
+     radius*=1.-.19*visor;
      vec2 uv=vec2(center.x,center.y*pane+split*.5*(1.-second));
      limits=vec2(split*.5*(1.-second),1.-split*.5*second);
      vec2 axis=normalize(wind+vec2(.0001));
-     float tail=smoothstep(.62,1.,size)*age*5.;
+     float tail=smoothstep(.55,1.,size)*age*(2.2+5.2*air);
      p=position.xy;p.y-=tail*(1.-position.y)*.5;
      vec2 off=vec2(axis.y,-axis.x)*p.x+axis*p.y*(1.+travel*.5);
      gl_Position=vec4((uv+px*radius*off)*2.-1.,0.,1.);
-     lens=vec4(axis,radius,smoothstep(.0,.09,age)*(1.-smoothstep(.68,1.,age))*(.38+.56*clearPath));
+     lens=vec4(axis,radius,glass*smoothstep(.0,.09,age)*(1.-smoothstep(.68,1.,age))*(.38+.56*clearPath));
     }`,
    fragmentShader:`
     uniform sampler2D frame;
+    uniform float spark;
     uniform vec2 px;
     varying vec2 p;
     varying vec4 lens;
@@ -117,19 +131,22 @@ const RaceEnvironment=(()=>{
      if(uv.y<limits.x||uv.y>limits.y)discard;
      vec2 q=p;
      float trail=1.-smoothstep(-1.12,-.62,q.y);
-     q.x+=sin(6.*q.y+lens.z)*.055;
-     q.x*=1.+trail*5.;
+     // A small bead joins the moving head. Its neck narrows to a wavy trail.
+     q.x+=sin(5.2*q.y+lens.z)*(.043+.065*trail);
+     float bead=length((q-vec2(.22,-1.04))*vec2(1.18,1.))/.38;
+     q.x*=1.+trail*(4.4+sin(6.5*q.y));
      q.y=max(q.y,-.74);
-     float r=length(q);
+     float r=min(length(q),bead);
      if(r>=1.)discard;
      vec2 n=lens.xy*q.y+vec2(lens.y,-lens.x)*q.x;
-     vec2 sampleUV=uv-px*lens.z*(n*3.6+vec2(0.,1.1));
+     vec2 sampleUV=uv-px*lens.z*(n*(2.65+1.7*r*r)+vec2(0.,.95));
      sampleUV.y=clamp(sampleUV.y,limits.x+px.y,limits.y-px.y);
      vec3 c=texture2D(frame,sampleUV).rgb;
      float rim=smoothstep(.48,.9,r);
      float glint=1.-smoothstep(.06,.28,length(n-vec2(-.24,.53)));
-     c*=.88-.52*rim;
-     c+=vec3(.76,.89,1.)*(glint*.82+max(0.,-n.y)*rim*.84+.055);
+     c*=.94-.52*rim;
+     float caustic=1.-smoothstep(.028,.19,abs(r-.74));
+     c+=vec3(.76,.89,1.)*(glint*.94+max(0.,-n.y)*rim*.83+.04+caustic*(.14+spark*.63));
      gl_FragColor=vec4(c,lens.w*(1.-smoothstep(.74,1.,r))*(1.-.69*trail));
     }`
   }));
@@ -153,9 +170,12 @@ const RaceEnvironment=(()=>{
     flow.setComponent(i,now+dt*rate);
     if(inside)uniforms.dryEnd.value.setComponent(i,now+dt*rate);
     if(elapsed[i]<4)visible=true;
-    uniforms.cockpit.value.setComponent(i,+(camStates[i].mode===CAM_COCKPIT));
+    const inCar=camStates[i].mode===CAM_COCKPIT&&camStates[i].look<.35;
+    uniforms.cockpit.value.setComponent(i,inCar?(driver.spec?.openWheel?2:1):0);
+    uniforms.speed.value.setComponent(i,Math.min(1,driver.spd/60));
    }
    if(!visible)return;
+   uniforms.spark.value=weather.storm.flash;
    const {width:w,height:h}=renderer.domElement;
    let frame=uniforms.frame.value;
    if(!frame||frame.image.width!==w||frame.image.height!==h){
@@ -183,13 +203,34 @@ const RaceEnvironment=(()=>{
   const field=new THREE.DataTexture(pixels,side,side);
   field.wrapS=field.wrapT=THREE.RepeatWrapping;
   field.magFilter=field.minFilter=THREE.LinearFilter;field.needsUpdate=true;
-  const uniforms={field:{value:field},time:{value:0},flash:{value:0},dir:{value:SUN_DIR},hor:{value:new THREE.Color()},band:{value:new THREE.Color()},
+  // Bake the branching discharge once. The shared strike bearing anchors
+  // the texture in world space, even when the drivers face different ways.
+  const cloudBolt=document.createElement('canvas');
+  cloudBolt.width=512;cloudBolt.height=512;
+  const pen=cloudBolt.getContext('2d');
+  let boltSeed=813;
+  const jitter=()=>((boltSeed=Math.imul(1664525,boltSeed)+1013904223>>>0)/4294967296-.5);
+  function branch(x,y,dx,steps,width){
+   const path=new Path2D();path.moveTo(x,y);
+   for(let i=0;i<steps;i++){
+    x+=dx+jitter()*width*7;y+=4+jitter()*5;path.lineTo(x,y);
+    if(width>1&&jitter()>.4)branch(x,y,jitter()*8,Math.floor(12+(jitter()+.5)*29),width*.46);
+   }
+   for(const [k,color] of [[16,'#627aff13'],[5,'#a1bbff55'],[1,'#f9ffff']]){
+    pen.lineWidth=k*width;pen.strokeStyle=color;pen.stroke(path);
+   }
+  }
+  branch(256,0,0,155,2.55);
+  const boltMap=new THREE.CanvasTexture(cloudBolt);
+  const uniforms={strike:{value:new THREE.Vector2()},boltMap:{value:boltMap},
+   field:{value:field},time:{value:0},flash:{value:0},dir:{value:SUN_DIR},hor:{value:new THREE.Color()},band:{value:new THREE.Color()},
    zenith:{value:new THREE.Color()},cloudTint:{value:new THREE.Color()},night:{value:0},wet:{value:0}};
   const sky=new THREE.Mesh(new THREE.SphereGeometry(1800,32,16),new THREE.ShaderMaterial({
    side:THREE.BackSide,depthWrite:false,fog:false,uniforms,
    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
    fragmentShader:`uniform vec3 dir,hor,band,zenith,cloudTint;
    uniform float night,wet,time,flash;uniform sampler2D field;
+   uniform vec2 strike;uniform sampler2D boltMap;
    varying vec3 d;
    float hash(vec2 p){
     vec3 v=fract(p.xyx*.1031);
@@ -253,7 +294,16 @@ const RaceEnvironment=(()=>{
      c=min(c,vec3(1.,.92,.82)+vec3(0.,.08,.18)*(1.-low));
      c=mix(c,vec3(1.,1.,.94),(1.-wet)*smoothstep(.99962,.99979,s));
      if(night>.5)c*=vec3(.18,.23,.36);
-     c+=vec3(.67,.77,1.)*flash*(.14+f*.93)*(.46+.54*noise(q*.46));
+     if(flash>.002){
+      float az=atan(n.z,n.x)-strike.x;
+      float lateral=fract(az*.477465+.5)-.5;
+      float distanceToFlash=length(vec2(lateral*3.4,(h-.17)*1.7));
+      c+=vec3(.59,.72,1.)*flash*(.23+f*.89)*(.52+.94*exp(-distanceToFlash*3.8));
+      if(strike.y>.01&&abs(lateral)<.119&&h<.51){
+       vec4 bolt=texture2D(boltMap,vec2(.5+lateral*4.2,h*1.96));
+       c+=bolt.rgb*bolt.a*strike.y*2.4*(1.-smoothstep(.32,.5,h))*smoothstep(.006,.04,h);
+      }
+     }
     }
     gl_FragColor=vec4(c,1.);
    }`
@@ -368,6 +418,8 @@ const RaceEnvironment=(()=>{
     }
    }
    let count=0;
+   // Mirrors already sample the lit wet road. Skip their second, tiny vehicle reflection pass.
+   if(cam===MIR.cam)return;
    const compact=splitRace&&Graphics.level()<3;
    const cap=compact?3:Graphics.level()<2?4:8;
    cam.updateMatrixWorld();
@@ -499,8 +551,10 @@ const RaceEnvironment=(()=>{
   function update(focus,second,dt){
    uniforms.time.value=api.wet&&raceT>0?raceT:clock;
    uniforms.flash.value=storm.flash;
+   uniforms.strike.value.set(storm.bearing,storm.bolt);
    if(api.wet){
-    ambLight.intensity=api.settings.ambient+storm.flash*.49;
+    ambLight.intensity=api.settings.ambient+storm.flash*.69;
+    hemiLight.intensity=api.settings.hemi+storm.flash*.68;
     geo.setDrawRange(0,2*Math.round((splitRace?.62:1)*[2100,3000,4100,5300,count][Graphics.level()]));
    }
    if(api.night||api.wet){
@@ -530,6 +584,7 @@ const RaceEnvironment=(()=>{
   function surface(c){
    const inside=covered(c);
    c.handling=inside?dry:api.handling;
+   if(!c.isP){c.wetRoof=roof;c.rainGrip=api.handling}
    c.water=!inside&&c.onTrack?waterAt(c.x,c.z)*wetness(c):0;
    c.crosswind=inside?0:storm.wind;
   }

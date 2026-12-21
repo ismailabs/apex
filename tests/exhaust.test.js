@@ -8,13 +8,14 @@ const pulse=new Function(`
  return exhaustPulse;
 `)();
 for(const spec of Object.values(profiles)){
- const c={spec,gear:2,vf:40,load:0,rpm:spec.idle};
+ const c={spec,gear:1,vf:0,load:0,rpm:spec.idle};
  const advance=(seconds,hz=120)=>{for(let i=0;i<Math.round(seconds*hz);i++)pulse(c,1/hz)};
  advance(1);
  assert(c.flow>0&&c.heat===0);
  c.load=1;c.rpm=spec.limit*.93;advance(1);
  assert(c.flow>.8);
- assert.equal(c.heat,0);
+ const launch=c.heat;assert(launch>.35);
+ c.gear=2;c.vf=40;advance(1);assert(c.heat>launch);
  c.gear=3;advance(1);
  const steady=c.heat;
  c.gear++;advance(.05);
@@ -28,11 +29,32 @@ for(const spec of Object.values(profiles)){
   const before=c.heat;c.gear=gear;advance(1);
   assert(c.heat>before&&Math.abs(c.plume-(gear-3))<.01);
  }
+ const pulses=c.fireId;
+ c.load=.52;advance(.05);
  c.load=0;advance(.025);assert(c.heat>steady);
+ assert(c.fireLift&&c.fireId===pulses+1,'one audible burst on a progressive lift');
  c.rpm=spec.idle;advance(.15);assert(c.heat>0&&c.heat<steady);
- advance(1);assert(c.heat<.001&&c.flow<.2);
+ advance(1);assert(c.heat<.001&&c.flow<.2);assert.equal(c.fireId,pulses+1);
  c.boost=.82;advance(.3);const peak=c.heat;
  advance(.25);assert(peak>.7&&Math.abs(c.heat-peak)<.001);
  advance(1);assert(c.heat<.002);
 }
-console.log('Idle, load, shift, lift and boost envelopes passed on all models');
+// Sweep every real automatic shift under sustained throttle. Each physics
+// tick must keep a visible core, even immediately after the RPM drop.
+const {reset,telemetry}=require('../dynamics');
+for(const spec of Object.values(profiles)){
+ const c={spec,thr:1,vf:0,vl:0,spd:0,st:0};reset(c);
+ let shifts=0;
+ for(let i=0;i<1800;i++){
+  const previous=c.vf,gear=c.gear,heat=c.heat;
+  c.vf=c.spd=i*.074;
+  telemetry(c,1/120,previous);pulse(c,1/120);
+  if(c.gear!==gear)shifts++;
+  if(i>30){
+   assert(c.heat>.35,spec.id+' flame dropout at '+i);
+   assert(Math.abs(c.heat-heat)<.025,spec.id+' abrupt flash at '+i);
+  }
+ }
+ assert.equal(shifts,spec.gears.length-1);
+}
+console.log('Continuous throttle through all gears, lift and cooling passed on all models');
