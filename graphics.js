@@ -20,7 +20,7 @@ const Graphics=(()=>{
     if(ext&&/Intel.*UHD|SwiftShader/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))auto=0;
   }
   let current=-1,frames=[],elapsed=0,good=0,bad=0,scale=1,initial=true;
-  const stats={calls:0,triangles:0,geometries:0,textures:0,fps:0,p95:0,load:0,target:60};
+  const stats={pressure:0,calls:0,triangles:0,geometries:0,textures:0,fps:0,p95:0,load:0,target:60};
   let fallbackMs=0;
   function fallback(duration=0){
     fallbackMs=duration;
@@ -44,7 +44,8 @@ const Graphics=(()=>{
   }
   function begin(){
     fallback();
-    initial=true;frames.length=elapsed=good=bad=0;W=0;
+    if(stats.pressure){current=-1;scale=1}
+    stats.pressure=0;initial=true;frames.length=elapsed=good=bad=0;W=0;
   }
   function apply(){
     const q=level();
@@ -55,7 +56,7 @@ const Graphics=(()=>{
     if(typeof Garage!=='undefined')Garage.invalidate();
     current=q;view();
     renderer.shadowMap.type=q<3?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
-    sun.shadow.mapSize.setScalar([512,512,1024,2048,4096][q]);
+    sun.shadow.mapSize.setScalar(q===4&&stats.pressure>=2?2048:[512,512,1024,2048,4096][q]);
     if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
     W=0;
   }
@@ -63,7 +64,7 @@ const Graphics=(()=>{
     try{localStorage.setItem('apexSettings2',JSON.stringify(prefs))}catch{}
     if(key&&key!=='quality')return;
     fallback();
-    scale=1;good=bad=0;current=-1;
+    stats.pressure=0;scale=1;good=bad=0;current=-1;
   }
   function pixelRatio(){
     // The showroom caps idle redraws separately. Preserve clean edges
@@ -81,15 +82,27 @@ const Graphics=(()=>{
       const monitor=document.getElementById('perf');
       if(monitor&&!monitor.hidden)monitor.hidden=true;
       initial=true;elapsed=good=bad=0;frames.length=0;return}
-    if(document.hidden||ms<=0||ms>500)return;
-    elapsed+=ms;frames.push(ms);
+    if(document.hidden||ms<=0||!Number.isFinite(ms))return;
+    // Limit how quickly a stall can trigger adaptation. The HUD still reports real frame times.
+    elapsed+=Math.min(ms,500);frames.push(ms);
     if(elapsed<(initial?1400:2400))return;
     frames.sort((a,b)=>a-b);
-    stats.fps=Math.round(1000*frames.length/elapsed);
+    stats.fps=Math.round(1000*frames.length/frames.reduce((total,time)=>total+time,0));
     stats.p95=+frames[Math.floor(.95*frames.length)].toFixed(1);
     frames=[];elapsed=0;
     const out=document.getElementById('perf');
     if(out){out.hidden=!prefs.fps;out.textContent=stats.fps+' fps · '+presets[level()]+' · '+stats.p95+' ms p95'}
+    if(prefs.quality==='Ultra'){
+      // Change one budget at a time. Avoid reacting to an isolated long frame.
+      bad=stats.fps<49&&stats.p95>21?bad+1:0;
+      good=stats.fps>=58&&stats.p95<19?good+1:0;
+      if(bad>=2||good>=4){
+        const was=stats.pressure;
+        stats.pressure=Math.max(0,Math.min(3,was+(bad>=2?1:-1)));
+        if(was!==stats.pressure){current=-1;scale=1-Math.max(0,stats.pressure-1)*.1}
+        good=bad=0;
+      }
+    }
     if(prefs.quality==='Auto'){
       // Recheck full refresh after a sustained, stable fallback. Rendering
       // can skip frames, but input, simulation and WebRTC must keep ticking.

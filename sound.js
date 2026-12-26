@@ -204,6 +204,8 @@ function createMix(ac,output){
  // Harmonic falloff, exhaust resonance, intake ratio, firing irregularity.
  const colours={
    '499p':[4.6,1460,.5,.19],
+   rb17:[6.9,2240,1,.09],solus:[5.9,1930,1,.145],m4gt3:[3.45,1020,.5,.27],
+   z06gt3:[4.2,1130,.5,.32],f80:[4.55,1530,.5,.175],
    w11:[5.9,2250,1,.21],rb20:[5.9,2250,1,.21],w16:[5.9,2250,1,.21],
    mp44:[5.9,2250,1,.21],laferrari:[4.2,1350,.5,.16],chiron:[1.8,430,.25,.25],
    jesko:[3.2,780,.5,.32],gt3rs:[4.8,980,.5,.30],svj:[5.4,1640,1,.15],

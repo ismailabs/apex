@@ -1188,6 +1188,12 @@ async function runTests() {
     for(const peer of [host,guest])assert.equal(await peer.evalFn("document.getElementById('roomCondition').value"),preset);
     await selectModel(host,'rb20');
     await selectModel(guest,'499p');
+    const openTop = process.env.APEX_ROOF_TEST === '1';
+    if (openTop) {
+      await selectModel(host,'jesko');
+      await host.evalFn("document.getElementById('roomRoof').click()");
+      await waitFor(() => guest.evalFn("Array.from(remoteRoofs.values()).includes(true)"), 8000, 'guest sees open Jesko');
+    }
 
     await host.evalFn(`document.getElementById('readyBtn').click()`);
     await guest.evalFn(`document.getElementById('readyBtn').click()`);
@@ -1195,7 +1201,12 @@ async function runTests() {
     await host.evalFn(`document.getElementById('startRaceBtn').click()`);
     await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 10000, 'Race #2 started');
     for (const peer of [host,guest]) assert(await peer.evalFn(`weather.id==='${preset}'&&weather.wet&&pl.handling.grip===.75`), 'rematch preserves host weather');
-    await verifyModels('rb20','499p');
+    await verifyModels(openTop?'jesko':'rb20','499p');
+    if (openTop) {
+      for (const [peer,model] of [[host,'pl.m'],[guest,'onlineRemoteCars[0].model']]) {
+        assert(await peer.evalFn(model+'.roofParts.every(o=>!o.visible)'), 'rematch kept the roof off');
+      }
+    }
     console.log('  -> Race #2 (rematch) started cleanly!');
 
     // Verify leader can return to lobby and kick Guest in lobby cleanly

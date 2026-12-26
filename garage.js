@@ -30,11 +30,27 @@ window.Garage=(()=>{
     const group=m.group.clone();
     group.position.set(0,0,0);group.rotation.set(0,0,0);
     group.visible=true;
+    // Remove the driver on this clone only. Keep the bare wheel in its column.
+    const driver=group.getObjectByName('raceSuit');
+    const wheel=driver.getObjectByName('exteriorWheel');
+    wheel.getObjectByName('gloves').visible=false;
+    for(const child of driver.children)if(child!==wheel)child.visible=false;
+    const cabin=group.children[m.group.children.indexOf(m.body)];
+    for(const part of [m.helmet,m.visor])cabin.children[m.body.children.indexOf(part)].visible=false;
     group.children.forEach(o=>{o.visible=true});
     group.children[m.group.children.indexOf(m.midCar)].visible=false;
     group.children[m.group.children.indexOf(m.distant)].visible=false;
     return group;
   });
+  const previews=cache.map((group,i)=>({group,carId:CARS[i].id}));
+  function preparePreview(i,open){
+    const model=previews[i],ultra=Graphics.level()>=3;
+    if(ultra!==!!model.ultra){
+      for(const detail of POOL_A[i].detail)exteriorResolution(model.group.children[POOL_A[i].group.children.indexOf(detail)],ultra);
+      model.ultra=ultra;
+    }
+    setHardtop(model,open);
+  }
   const zone=$('spinZone'),picker=$('picker');
   const ticks=CARS.map(()=>document.createElement('i'));
   $('garageMeter').append(...ticks);
@@ -62,7 +78,9 @@ window.Garage=(()=>{
       room.add(current);angle=0;idleAt=performance.now()+2000;
     }
     dirty=true;
-    if(me&&inspectId===me)inspect(me);
+    updateRoof(0);updateRoof(1);
+    preparePreview(selected,openRoofs[0]);
+    if(me&&inspectId===me){inspect(me);refreshRoof(me)}
     ticks.forEach((tick,i)=>tick.classList.toggle('active',garageOrder[i]===selected));
     $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
     const prefix=spec.make+' ';
@@ -125,7 +143,13 @@ window.Garage=(()=>{
     studioAngle=e.key==='Home'?0:studioAngle+(e.key==='ArrowLeft'?-.28:.28);
     previewDirty=true;
   };
-  function captureCar(target,i,yaw){
+  function refreshRoof(id){
+    thumbsDirty=true;
+    if(id===inspectId)previewDirty=true;
+  }
+  function openFor(id){return id===me?openRoofs[0]:remoteRoofs.get(id)===true}
+  function captureCar(target,i,yaw,id){
+    preparePreview(i,openFor(id));
     const model=cache[i],ratio=renderer.getPixelRatio(),glCanvas=renderer.domElement;
     const scale=Math.min(1/ratio,W/target.width,H/target.height);
     const w=Math.floor(target.width*scale),h=Math.floor(target.height*scale);
@@ -141,13 +165,14 @@ window.Garage=(()=>{
     const ph=Math.round(h*ratio);
     target.getContext('2d').drawImage(glCanvas,0,glCanvas.height-ph,Math.round(w*ratio),ph,0,0,target.width,target.height);
     model.rotation.y=prior;
+    if(current===model)setHardtop(previews[i],openRoofs[0]);
     if(current!==model){room.remove(model);room.add(current)}
     dirty=true;
   }
   function drawLobby(){
     if(previewIndex<0||$('online').hidden||$('roomLobby').hidden)return;
     if(previewDirty){
-      captureCar(studio,previewIndex,studioAngle);
+      captureCar(studio,previewIndex,studioAngle,inspectId);
       studio.dataset.carId=CARS[previewIndex].id;
       previewDirty=false;
     }
@@ -155,12 +180,13 @@ window.Garage=(()=>{
     for(const dest of $('roomPlayers').querySelectorAll('.previewCar canvas')){
       const i=CARS.findIndex(car=>car.id===dest.dataset.carId);
       if(i<0)continue;
-      if(!thumbnails.has(i)){
+      const id=dest.closest('li').dataset.userId,key=i+(CARS[i].id==='jesko'&&openFor(id)?'-open':'');
+      if(!thumbnails.has(key)){
         const thumb=document.createElement('canvas');thumb.width=160;thumb.height=72;
-        captureCar(thumb,i,.26);
-        thumbnails.set(i,thumb);
+        captureCar(thumb,i,.26,id);
+        thumbnails.set(key,thumb);
       }
-      dest.getContext('2d').drawImage(thumbnails.get(i),0,0);
+      dest.getContext('2d').drawImage(thumbnails.get(key),0,0);
     }
     thumbsDirty=false;
   }
@@ -181,6 +207,7 @@ window.Garage=(()=>{
     const portrait=aspect<1;
     cam.fov=2*Math.atan(Math.max(portrait?.166:splitMode?.628:.437,.26*aspect)/aspect)*180/Math.PI;
     cam.setViewOffset(W,H,W*(portrait?0:splitMode?.102:-.151),H*(portrait?-.06:.027),W,H);
+    preparePreview(selected,openRoofs[0]);
     current.rotation.y=angle;
     renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.render(room,cam);
   }
@@ -250,7 +277,7 @@ window.Garage=(()=>{
     $('perf').hidden=!prefs.fps;
   }
   for(const [name,ids,settings,help] of [
-    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and simplifies distant cars. Ultra keeps every car and driver at full detail, with the longest view and sharpest shadows.'],
+    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and simplifies distant cars. Ultra prioritises your car and cockpit, adjusting distant cars, mirrors and shadows under load.'],
     ['Controls',['keyboardSection','gamepadSection','tiltSection'],{},'Use the throttle to accelerate. Hold the brake after stopping to reverse. Gears change automatically.'],
     ['Camera',['camToggle','mirrorSection'],{},'Switch views with C or the camera button. Mirrors use additional render passes.'],
     ['HUD',[],{mapView:'Circuit map view',fps:'Performance monitor'},'The performance monitor shows frame rate, quality and 95th percentile frame time.']
@@ -281,6 +308,6 @@ window.Garage=(()=>{
     }
   }
   tab('Graphics');reflect();
-  return {refresh,render,tab,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
+  return {refresh,render,tab,refreshRoof,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
 })();
 Garage.refresh();

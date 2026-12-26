@@ -7,6 +7,7 @@ const path=require('node:path');
   const browser=await chromium.launch({executablePath:process.env.APEX_BROWSER});
   try{
     const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'});
+    if(process.env.APEX_LOCAL_THREE)await page.route('**/three.min.js',r=>r.fulfill({path:require.resolve('three'),contentType:'application/javascript'}));
     await page.goto(process.argv[2]||'http://localhost:8000/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active);
     await page.evaluate(()=>document.fonts.ready.then(()=>true));

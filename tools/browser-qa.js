@@ -49,7 +49,7 @@ fs.mkdirSync(folder,{recursive:true});
       return POOL_A.map(m=>{
         const sides=[false,false];
         m.body.traverse(o=>{
-          if(o.material!==HC.lamp)return;
+          if(!o.isMesh||(o.material!==HC.lamp&&!o.material.userData.amber))return;
           const a=o.geometry.attributes.position;
           for(let i=0;i<a.count;i++)if(a.getX(i)>1)sides[+(a.getZ(i)>0)]=true;
         });
@@ -57,7 +57,7 @@ fs.mkdirSync(folder,{recursive:true});
       });
     },mobile);
     console.log('Lenses',lamps);
-    assert(lamps.length===12&&lamps.every(([,l,r])=>l&&r));
+    assert(lamps.length===17&&lamps.every(([,l,r])=>l&&r));
     const states=await p.evaluate(()=>{
       if(!weather.night||!weather.wet)throw Error('Missing combined condition');
       window.moveDriver=d=>{
@@ -234,9 +234,9 @@ fs.mkdirSync(folder,{recursive:true});
       console.log(name,'dimension ratios',length,height,width,base);
       assert(Math.abs(base-1)<.01&&Math.abs(length-1)<.06&&Math.abs(height-1)<.06&&Math.abs(width-1)<.13);
     }
-    for(let i=0;i<12;i++){
+    for(let i=0;i<17;i++){
       await p.evaluate(i=>pick(i),i);
-      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Absolut','911 GT3 RS','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50'];
+      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Attack','911 GT3 R rennsport','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50','M4 GT3 EVO','RB17','Solus GT','F80','Corvette Z06 GT3.R'];
       assert.equal(await p.textContent('#model'),expected[i]);
       await snap('studio-'+i);
       for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
@@ -352,7 +352,7 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
  if(w===844){await p.evaluate(()=>toggleSettings(true));await snap('settings');await p.evaluate(()=>toggleSettings(false))}
 }
 await p.setViewportSize({width:900,height:510});
-for(let i=0;i<12;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
+for(let i=0;i<17;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
 
     }
     await p.evaluate(()=>{

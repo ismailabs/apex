@@ -102,7 +102,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex15';
+const SIM_VERSION = 'apex16';
 let conditionPending = false;
 const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
 const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
@@ -974,6 +974,7 @@ function returnToMenu() {
 }
 
 function restorePickers() {
+  resetRoofs();
   window.Garage.clearLobby();
   carHome.parent.insertBefore(carList, carHome.next);
   mapHome.parent.insertBefore(mapList, mapHome.next);
@@ -1090,9 +1091,54 @@ function updateLobbyActionButtons() {
   if (!readiness.canStart) hint.textContent = readiness.reason;
 }
 
+// Cosmetic only. The room roster is authoritative for eligibility. Never
+// accept a previous session's open top for another driver or car.
+let roofRoster = '';
+const roofOwners = new Set();
+function sendRoof(request = false) {
+  if (!activeRoomCode || !realtimeSubscribed || !currentUser) return;
+  const epoch = Math.max(0, latestRoomEpoch);
+  const me = roomPlayers.find(p => p.user_id === currentUser.id);
+  if (!me) return;
+  if (request) broadcastRoomControl({ t: 'roof_request', epoch, phase: currentRoomStatus });
+  if (me.car_id === 'jesko' && gameUI.getSelectedCarId() === 'jesko') {
+    broadcastRoomControl({ t: 'roof', epoch, phase: currentRoomStatus, car: 'jesko', open: gameUI.getOpenRoof() });
+  }
+}
+function resetRoofs() {
+  for (const id of roofOwners) gameUI.setRemoteRoof(id, null);
+  roofOwners.clear();
+  roofRoster = '';
+}
+function syncRoofs(players) {
+  const signature = JSON.stringify([activeRoomCode, currentRoomStatus, latestRoomEpoch,
+    ...players.map(p => [p.user_id, p.peer_id, p.car_id])]);
+  if (signature === roofRoster) return;
+  for (const id of roofOwners) {
+    if (!players.some(p => p.user_id === id && p.car_id === 'jesko')) {
+      gameUI.setRemoteRoof(id, null);
+      roofOwners.delete(id);
+    }
+  }
+  roofRoster = signature;
+  sendRoof(true);
+}
+window.addEventListener('apex-roof', () => {
+  if (currentRoomStatus === 'lobby') sendRoof();
+});
 function handleRoomBroadcast(payload) {
   if (!payload || !activeRoomCode) return;
   if (payload.userId && payload.userId === currentUser?.id) return;
+  if (payload.t === 'roof' || payload.t === 'roof_request') {
+    const player = roomPlayers.find(p => p.user_id === payload.userId);
+    if (!player || payload.epoch !== Math.max(0, latestRoomEpoch) || payload.phase !== currentRoomStatus) return;
+    if (payload.t === 'roof_request') sendRoof();
+    else if (payload.car === 'jesko' && player.car_id === 'jesko' && typeof payload.open === 'boolean') {
+      roofOwners.add(player.user_id);
+      gameUI.setRemoteRoof(player.user_id, payload.open);
+    }
+    return;
+  }
   if (payload.t === 'ready' && payload.userId) {
     const player = roomPlayers.find(item => item.user_id === payload.userId);
     if (player) {
@@ -1350,6 +1396,7 @@ function renderRoomState(code, state, error) {
     if (me && me.car_id !== gameUI.getSelectedCarId()) gameUI.selectCarId(me.car_id);
     firstRoomUpdate = false;
   }
+  syncRoofs(players);
   if (isLeader && room.status === 'lobby' && room.map_id !== gameUI.getSelectedMapId()) {
     gameUI.selectMapId(room.map_id);
   }
@@ -1412,6 +1459,7 @@ async function openRoom(code) {
     status => {
       realtimeSubscribed = status === 'SUBSCRIBED';
       if (realtimeSubscribed) {
+        roofRoster = '';
         stopLobbyPolling();
         if (pendingReconnectClaim && onlineRaceActive && activeRoomCode === roomCode) {
           pendingReconnectClaim = false;

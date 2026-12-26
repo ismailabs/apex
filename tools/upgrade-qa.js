@@ -111,7 +111,7 @@ const out=process.env.OUT, tag=process.argv[2]||'after', errors=[];
  }
  const stress=process.env.APEX_STRESS==='1';
  if(process.argv[3]!=='shots')for(const mode of [stress?'chase':'solo','grid','split']){
-  const result=await p.evaluate(async ([mode,condition,stress,carIndex])=>{
+  const result=await p.evaluate(async ([mode,condition,stress,carIndex,frames])=>{
    if(S!=='menu')quitToHome();paused=false;setMode(mode==='split');pick(carIndex);pickMap(stress?1:0);$('opponents').value=mode==='solo'?'solo':'ai';
    let seed=419;
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -137,9 +137,9 @@ const out=process.env.OUT, tag=process.argv[2]||'after', errors=[];
     c.vl=vl;c.hb=hb;c.spd=spd;
    };
    let n=0,nextHit=0;
-   while(ms.length<150){
+   while(ms.length<frames){
     await new Promise(r=>requestAnimationFrame(r));if(lastDraw===prev)continue;
-    if(n++>=30){ms.push(lastDraw-prev);draws+=Graphics.stats.calls;tris+=Graphics.stats.triangles}
+    if(n++>=Math.min(30,Math.ceil(frames/5))){ms.push(lastDraw-prev);draws+=Graphics.stats.calls;tris+=Graphics.stats.triangles}
     prev=lastDraw;
     if(mode!=='solo'){
      // Inject repeatable sliding wheel and contact loads next to the camera.
@@ -158,10 +158,10 @@ const out=process.env.OUT, tag=process.argv[2]||'after', errors=[];
    fx=originalFx;ms.sort((a,b)=>a-b);
    const pct=f=>+ms[Math.ceil(ms.length*f)-1].toFixed(1);
    return {mode,cars:cars.length,mirrors:MIR.on,shadows:renderer.shadowMap.enabled,peak,impacts,frames:ms.length,
-     track:activeMap.id,condition,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,
+     track:activeMap.id,condition,pressure:Graphics.stats.pressure,level:Graphics.level(),geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,
      fps:+(1000*ms.length/ms.reduce((a,b)=>a+b)).toFixed(1),p50:pct(.5),p95:pct(.95),p99:pct(.99),
      calls:Math.round(draws/ms.length),triangles:Math.round(tris/ms.length)};
-  },[mode,process.argv[4]||'sunny',stress,Number(process.env.APEX_CAR||0)]);
+  },[mode,process.argv[4]||'sunny',stress,Number(process.env.APEX_CAR||0),Number(process.env.APEX_FRAMES||150)]);
   console.log(JSON.stringify(result));
   if(process.argv[3]!=='bench')await shot(mode);
  }

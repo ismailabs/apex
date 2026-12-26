@@ -14,7 +14,7 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 ### What you can do
 
-- **Choose your car** — select from 12 cars with shared arcade handling, individual styling and distinct engine sounds.
+- **Choose your car** — select from 17 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
 - **Race on eight circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka or the 2024 Marina Bay night race in Singapore.
 - **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
@@ -108,7 +108,7 @@ For the browser-based PeerJS loopback check, serve the project locally and open 
 
 Append `?debug=1` to the game URL to display multiplayer diagnostics, including connection state, packet rates, remote snapshots and FPS. Browser-console messages are also available for network troubleshooting.
 
-See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 12-car registry and builders live in vehicles.js. The older hypercars.js is historical.
+See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 17-car registry and builders live in vehicles.js. The older hypercars.js is historical.
 
 ## Multiplayer and compatibility notes
 

@@ -266,7 +266,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=37" rel="stylesheet">
+<link href="garage.css?v=38" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
@@ -352,7 +352,7 @@ const Loading=(()=>{
  <div id="spinZone" title="Drag to rotate the car"></div>
  <section id="machine">
   <div id="garageMeter" aria-hidden="true"></div>
-  <span id="brand"></span>
+  <span id="brand"></span><button type="button" class="roof" id="roof1" aria-label="Remove Jesko roof" hidden></button>
   <h1 id="model"><span></span></h1>
   <div class="arrows"><button id="prevCar" aria-label="Previous car"></button><button id="carLabel">Garage</button><button id="nextCar" aria-label="Next car"></button></div>
  </section>
@@ -385,7 +385,7 @@ const Loading=(()=>{
    </div>
   </div>
   <div class="splitCol">
-   <label>Player 2 Car</label>
+   <label>Player 2 Car <button type="button" class="roof" id="roof2" aria-label="Remove Player 2 Jesko roof" hidden></button></label>
    <div class="splitCars" id="carListP2"></div>
   </div>
   <div class="splitCol" style="margin-top:8px">
@@ -421,7 +421,7 @@ const Loading=(()=>{
   <div class="roomShowcase">
    <figure>
     <canvas id="lobbyStudio" width="640" height="288" tabindex="0" aria-label="Inspect car. Drag or use arrow keys to rotate."></canvas>
-    <figcaption><strong id="lobbyModel" aria-live="polite"></strong><span>Drag to rotate</span></figcaption>
+    <figcaption><strong id="lobbyModel" aria-live="polite"></strong><button type="button" class="roof" id="roomRoof" aria-label="Remove my Jesko roof" hidden></button><span>Drag to rotate</span></figcaption>
    </figure>
    <ol id="roomPlayers" aria-label="Room players"></ol>
   </div>
@@ -575,8 +575,8 @@ const Loading=(()=>{
 <script src="assets/nurburgring24h.js?v=13"></script>
 <script src="assets/suzuka.js?v=13"></script>
 <script src="circuits.js?v=17"></script>
-<script src="dynamics.js?v=37"></script>
-<script src="graphics.js?v=32"></script>
+<script src="dynamics.js?v=38"></script>
+<script src="graphics.js?v=38"></script>
 <script src="singapore.js?v=32"></script>
 <script src="environment.js?v=36"></script>
 <script src="trackside.js?v=35"></script>
@@ -887,7 +887,7 @@ function loadMap(i,condition=$('condition').value){
 }
 
 </script>
-<script src="vehicles.js?v=37"></script>
+<script src="vehicles.js?v=38"></script>
 <script src="effects.js?v=36"></script>
 <script>
 // Presentation order is independent of the roster indices used for saved
@@ -914,7 +914,7 @@ function skidSeg(a,b,w,idx){let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,
 function clearSkids(){skPos.fill(0);skN=0;skDirty=true}
 
 </script>
-<script src="sound.js?v=36"></script>
+<script src="sound.js?v=38"></script>
 <script>
 
 /* ================= GAME STATE ================= */
@@ -1016,21 +1016,42 @@ function tuneAI(d){const D=DIFFS[selectedDiff];
   bm:clamp(D.brake*d.brk,.55,1.85),steer:D.steer,look:D.look,react:D.react*d.agg,gap:clamp(D.gap/d.agg,4.2,10),
   obsLook:D.obsLook,obsClear:D.obsClear,mistake:D.mistake*d.err}}
 const AI_CFG=Array.from({length:TOTAL_CARS},(_,s)=>s===PLAYER_SLOT?null:AI_SPEC[s<PLAYER_SLOT?s:s-1]);
-// CARS order: mp44, laferrari, chiron, jesko, gt3rs, svj, valkyrie, m720s, w11, rb20, w16, 499p
+// Keep the first twelve indices stable for saved selections.
 // Race entries keep the corresponding team paint. Road cars can repeat in
 // factory colours. Only the body paint changes, preserving carbon and badges.
 const roadPaints={
  laferrari:['#121216','#ece9de'],chiron:['#0c1017','#efe4d2'],
- jesko:['#757c81','#151616'],gt3rs:['#b10b12','#184679'],
+
  svj:['#578b16','#e2e6ea'],valkyrie:['#004338','#b8bfc5'],m720s:['#959a9d','#14233c']
 };
 const paintVariant=(car,n)=>({...car.liv,m:roadPaints[car.id]?.[n]||car.liv.m});
 const ALT_LIV=CARS.map(car=>paintVariant(car,0));
 const POOL_A=CARS.map(c=>c.build());
 const POOL_B=POOL_A.map((car,i)=>secondLivery(car,CARS[i].liv,ALT_LIV[i]));
-const thirdLivery=CARS.slice(0,TOTAL_CARS-2*CARS.length).map(car=>paintVariant(car,1));
+const thirdLivery=CARS.slice(0,Math.max(0,TOTAL_CARS-2*CARS.length)).map(car=>paintVariant(car,1));
 const POOL_C=thirdLivery.map((liv,i)=>secondLivery(POOL_A[i],CARS[i].liv,liv));
 const models=[],slotCar=[],slotLiv=[];
+const openRoofs=[0,1].map(i=>{
+ try{return localStorage.getItem('apexRoof'+i)==='open'}catch{return false}
+});
+const remoteRoofs=new Map();
+function updateRoof(i){
+ const open=openRoofs[i],carId=CARS[i?selectedP2:selected].id;
+ for(const id of i?['roof2']:['roof1','roomRoof']){
+  const button=$(id);
+  button.hidden=carId!=='jesko';
+  button.textContent=open?'Roof off':'Roof fitted';
+  button.setAttribute('aria-pressed',String(open));
+ }
+}
+function toggleRoof(i){
+ openRoofs[i]=!openRoofs[i];
+ try{localStorage.setItem('apexRoof'+i,openRoofs[i]?'open':'fitted')}catch{}
+ updateRoof(i);
+ Garage.refresh();
+ if(!i)window.dispatchEvent(new Event('apex-roof'));
+}
+for(const [i,id] of [[0,'roof1'],[0,'roomRoof'],[1,'roof2']])$(id).onclick=()=>toggleRoof(i);
 function assignGrid(useSplit=splitRace){
  for(const pool of [POOL_A,POOL_B,POOL_C])for(const m of pool)m.group.visible=false;
  const field=[];
@@ -1053,7 +1074,10 @@ function assignGrid(useSplit=splitRace){
    slotLiv[s]=p2PoolB?ALT_LIV[selectedP2]:CARS[selectedP2].liv;
   }
   else{const e=field[k++];slotCar[s]=e.i;models[s]=e.m;slotLiv[s]=e.liv}}
- for(const m of models)m.group.visible=true;
+ for(const [slot,m] of models.entries()){
+  m.group.visible=true;
+  setHardtop(m,slot===PLAYER_SLOT?openRoofs[0]:useSplit&&slot===PLAYER2_SLOT&&openRoofs[1]);
+ }
  console.assert(new Set(models.map(m=>m.group)).size===TOTAL_CARS,'Apex: duplicate car model in grid')}
 assignGrid(false);
 function mkCar(slot,useSplit=splitRace){
@@ -1125,6 +1149,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  for(let slot=0;slot<sorted.length;slot++)if(slot!==onlineLocalSlot){
   const entry=sorted[slot],rawIdx=CARS.findIndex(c=>c.id===entry.car_id),idx=rawIdx>=0?rawIdx:0;
   const model=secondLivery(POOL_A[idx]);model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
+  setHardtop(model,remoteRoofs.get(entry.user_id));
   const marker=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xff3b30}));marker.position.y=3.1;marker.visible=false;model.group.add(marker);
   const name=entry.display_name||'Racer';onlineNames[slot].idx=gridIdx(slot);
   onlineRemoteCars.push({slot,id:entry.user_id,name,color:CARS[idx].liv.m,spec:Dynamics.profiles[CARS[idx].id],model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),idx:ti,x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
@@ -1230,7 +1255,7 @@ function updateOnlineRemoteCars(now,dt=0){
   }
   r.idx=clamp(Math.round(r.renderData[8]),0,N-1);
   r.visY=groundModel(r.model,r.visX,r.visZ,r.visA,r.idx);
-  vehicleLOD(r.model,onlineSpectating?0:Math.hypot(r.x-pl.x,r.z-pl.z));
+
   if(dt>0&&!stale&&!r.paused&&!r.dnf){
    const flags=r.snapshots.latestEffects,before=r.vf||0;
    r.brake=!!(flags&1);r.hb=!!(flags&2);r.thr=flags&4?1:0;r.onTrack=!(flags&8);
@@ -1239,6 +1264,7 @@ function updateOnlineRemoteCars(now,dt=0){
   }else r.tyreSlip=r.heat=r.burst=0;
   if(dt>0&&r.model.wheels){for(const w of r.model.wheels)w.rotation.z-=r.spd/w.userData.r*dt}
   if(r.model.pivots){const stA=-r.st*(.42-Math.min(r.spd,70)*.0032);for(const p of r.model.pivots)p.rotation.y=stA}
+  animateAero(r.model,r.spd,r.brake,dt);
   HC.poseDriver(r.model,r.st*WHEEL_LOCK,r.st,r.brake?-1:0);
   if(multiplayerDebug){
    const dr=multiplayerDebug.remotes[r.id];
@@ -1875,12 +1901,7 @@ function syncModel(c,dt=0){
  // Keep close-fitting wheel arches clear as the cockpit responds to body roll.
  if(m.shell)m.shell.rotation.set(.86*c.roll,0,-.86*c.pitch);
  for(const p of m.pivots)p.rotation.y=-(c.steerAngle||0);
- if(m.flap)m.flap.rotation.z=m.flap.userData.rest-(c.brk&&c.spd>28?.48:0);
- if(m.detail){
-  const distance=c.isP?0:Math.min(Math.hypot(c.x-pl.x,c.z-pl.z),pl2?Math.hypot(c.x-pl2.x,c.z-pl2.z):Infinity);
-  // In a half-height viewport the same car occupies fewer pixels.
-  vehicleLOD(m,splitRace?distance*(weather.wet&&Graphics.level()<=2?2.65:1.8):distance)
- }
+ animateAero(m,c.spd,c.brk,dt);
  HC.poseDriver(m,(c.st||0)*WHEEL_LOCK,clamp((c.ay||0)*.04,-1,1),clamp((c.ax||0)*.05,-1,1));
  if(!dt){m.rain.color.setHex(weather.night?0xff0914:0x820818);m.distant.children[1].visible=false}}
 
@@ -2180,7 +2201,12 @@ const seats={
  svj:      [.059,.998,-.24,69,.418,.224],
  valkyrie: [.155,.956,-.168,68,.389,.205],
  m720s:    [.142,1.016,0,67,.432,.227],
- '499p':   [-.025,.963,-.105,69,.391,.206]
+ '499p':   [-.025,.963,-.105,69,.391,.206],
+ m4gt3:    [-.136,1.142,-.254,66,.463,.222],
+ z06gt3:   [.108,1.074,-.249,67,.443,.224],
+ rb17:     [.245,.958,-.168,70,.391,.205],
+ solus:    [.177,.974,0,69,.405,.207],
+ f80:      [.094,.985,-.219,68,.42,.213]
 };
 const COCKPIT_NEAR=.1,DEFAULT_NEAR=.5;
 const WHEEL_LOCK=2.0;
@@ -2235,14 +2261,25 @@ function cockpitWeave(){
 }
 function buildCockpitRig(m){
  const e=cockpitEye(m),formula=Dynamics.profiles[m.carId].openWheel;
- const sport=formula||['499p','valkyrie'].includes(m.carId);
+ const gt=['m4gt3','gt3rs','z06gt3'].includes(m.carId);
+ const sport=formula||gt||['499p','valkyrie','rb17','solus','f80'].includes(m.carId);
  const root=new THREE.Group();root.name='cockpitRig';root.visible=false;
  const id=m.carId;
  const [tone,brand,style]={
   mp44:['#ff5942','F1-75',0],w11:['#c8f10b','AMR22 18',1],w16:['#54edcc','W16',2],
   rb20:['#ffb815','RB20',1],laferrari:['#ffca21','APERTA',0],chiron:['#72caff','MISTRAL',0],
-  jesko:['#a3fc41','JESKO',2],gt3rs:['#ff4658','GT3 RS',0],svj:['#bbf032','SVJ',2],
-  valkyrie:['#77ffda','VALKYRIE',1],m720s:['#ff922c','SPEEDTAIL',2],'499p':['#ffbf2b','499P',1]
+  jesko:['#ff7814','JESKO',2],gt3rs:['#f25463','911 R',0],svj:['#bbf032','SVJ',2],
+  valkyrie:['#77ffda','VALKYRIE',1],m720s:['#ff922c','SPEEDTAIL',2],'499p':['#ffbf2b','499P',1],
+  m4gt3:['#57b4ff','M4 GT3 EVO',2],rb17:['#ffd024','RB17',0],solus:['#ff9417','SOLUS GT',1],
+  f80:['#ff433c','F80',2],z06gt3:['#ffce27','Z06 GT3.R',1]
+ }[id];
+ // Grip height, top flare, dashboard camber and A-pillar half span in metres.
+ const [rimScale,flare,arcHeight,pillar]={
+  mp44:[.93,.046,.013,.32],w11:[1,.073,.019,.34],rb20:[.94,.061,.017,.32],w16:[.96,.056,.021,.33],
+  laferrari:[.94,.051,.026,.482],chiron:[1,.06,.031,.512],jesko:[.92,.064,.018,.501],
+  gt3rs:[1,.071,.014,.456],svj:[.87,.061,.017,.506],valkyrie:[.89,.049,.027,.393],
+  m720s:[.92,.065,.025,.488],'499p':[1,.066,.013,.426],m4gt3:[1,.083,.016,.542],
+  z06gt3:[.96,.058,.015,.506],rb17:[.85,.044,.02,.394],solus:[.9,.054,.012,.415],f80:[.81,.069,.022,.459]
  }[id];
  const matte=new THREE.MeshPhongMaterial({color:0x262930,shininess:26,specular:0x13161a,map:cockpitWeave()});
  const metal=new THREE.MeshPhongMaterial({color:0x555960,shininess:63,specular:0x85878b});
@@ -2255,7 +2292,7 @@ function buildCockpitRig(m){
  // centre pillar over the vanishing point in a single-eye projection.
  if(formula){
    const arc=new THREE.CatmullRomCurve3([[-.1,.02,-.3],[.17,.125,-.27],[.28,.155,0],[.17,.125,.27],[-.1,.02,.3]].map(p=>new V3(...p).add(e)));
-   root.add(new THREE.Mesh(new THREE.TubeGeometry(arc,28,.017,7),matte));
+   root.add(new THREE.Mesh(new THREE.TubeGeometry(arc,52,.017,12),matte));
  }
  wheelPivot.rotation.z=.21;
  root.add(wheelPivot);wheelPivot.add(wheelSpin);
@@ -2265,12 +2302,12 @@ function buildCockpitRig(m){
  };
  const trim=(points,radius,mat=matte,parent=root)=>{
    const path=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>new V3(x,y,z)));
-   parent.add(new THREE.Mesh(new THREE.TubeGeometry(path,18,radius,6),mat));
+   parent.add(new THREE.Mesh(new THREE.TubeGeometry(path,radius<.003?16:32,radius,radius<.003?5:10),mat));
  };
  // Low coaming with a continuous stitched edge and inset air outlets.
  if(!formula){
    part(e.x+.67,e.y-.424,0,.48,.234,1.53,matte,root);
-   const contour=[-.77,-.5,-.28,0,.28,.5,.77].map(z=>[e.x+reach+.17-.19*z*z,e.y-.288+.021*Math.cos(z*6+style*.54),e.z+z]);
+   const contour=[-.77,-.5,-.28,0,.28,.5,.77].map(z=>[e.x+reach+.17-.19*z*z,e.y-.288+arcHeight*Math.cos(z*6+style*.54),e.z+z]);
    trim(contour,.054);
    trim(contour.map(([x,y,z])=>[x-.054,y+.011,z]),.0023,accent);
    for(const s of [-1,1]){
@@ -2278,20 +2315,30 @@ function buildCockpitRig(m){
     const z=e.z+s*.454;
     part(e.x+.423,e.y-.239,z,.05,.064,.126,matte,root);
     for(let j=0;j<5;j++)part(e.x+.395,e.y-.217-j*.011,z,.008,.0025,.106,metal,root);
-    trim([[e.x+.41,e.y-.25,z],[e.x+.49,e.y-.126,e.z+s*.566],[e.x+.31,e.y+.188,e.z+s*.45],[e.x+.18,e.y+.27,e.z+s*.39]],.035);
+    trim([[e.x+.41,e.y-.25,z],[e.x+.49,e.y-.126,e.z+s*(pillar+.108)],[e.x+.31,e.y+.188,e.z+s*pillar],[e.x+.18,e.y+.27,e.z+s*(pillar-.06)]],gt?.042:.031);
+    if(gt){
+      trim([[e.x+.05,e.y-.386,e.z+s*.661],[e.x+.375,e.y-.16,e.z+s*.574],
+        [e.x+.263,e.y+.157,e.z+s*pillar],[e.x-.141,e.y+.233,e.z+s*.421]],.023,metal);
+      for(let j=0;j<3;j++)part(e.x+.363,e.y-.288,z+s*(j-1)*.03,.019,.025,.012,j===1?accent:metal,root);
+    }else{
+      for(let j=0;j<16;j++){
+        const t=s*(j+.5)/22;
+        part(e.x+reach+.113-.19*t*t,e.y-.267+arcHeight*Math.cos(t*6+style*.54),e.z+t,.003,.002,.025,metal,root);
+      }
+    }
    }
  }else{
    for(const s of [-1,1])trim([[e.x+.05,e.y-.24,s*.24],[e.x+.34,e.y-.265,s*.32],[e.x+.59,e.y-.185,s*.17]],.019);
  }
  // Join the nav and timing pods to a curved binnacle behind the steering column.
- const arch=[-.96,-.69,-.38,0,.38,.69,.96].map(t=>[e.x+reach*(1.46-.32*t*t),e.y-drop-.012+Math.cos(t*5)*.014,e.z+t*reach]);
+ const arch=[-.96,-.69,-.38,0,.38,.69,.96].map(t=>[e.x+reach*(1.46-.32*t*t),e.y-drop-.012+Math.cos(t*5)*arcHeight,e.z+t*reach]);
  trim(arch,.069);
  trim(arch.map(([x,y,z])=>[x-.068,y-.016,z]),.0021,accent);
  const r=formula?.142:id==='chiron'?.158:id==='gt3rs'?.15:.153;
  if(sport){
    for(const s of [-1,1]){
-     const flare=id==='mp44'?.046:style===1?.073:.062;
-     trim([[0,-.07,s*.066],[0,-.077,s*.117],[-.006,-.042,s*.139],[-.009,.024,s*.134],
+     const lower=-.085*rimScale;
+     trim([[0,lower+.009,s*.066],[0,lower,s*.117],[-.006,-.042,s*.139],[-.009,.024,s*.134],
        [0,flare,s*.124],[.006,flare,s*.074]],.018,matte,wheelSpin);
      trim([[0,flare,s*.124],[.006,flare,s*.074],[.006,.069,0]],.009,matte,wheelSpin);
      part(.001,.018,s*r*.65,.031,.121,.057);
@@ -2301,7 +2348,7 @@ function buildCockpitRig(m){
      }
    }
  }else{
-   const rim=new THREE.Mesh(new THREE.TorusGeometry(r,.017,8,40),matte);
+   const rim=new THREE.Mesh(new THREE.TorusGeometry(r,.017,16,80).scale(1,rimScale,1),matte);
    rim.rotation.y=Math.PI/2;wheelSpin.add(rim);
    const seam=new THREE.Mesh(new THREE.TorusGeometry(r,.0179,10,4,.088),accent);
    seam.rotation.order='YXZ';seam.rotation.y=Math.PI/2;seam.rotation.z=Math.PI/2-.044;wheelSpin.add(seam);
@@ -2312,8 +2359,18 @@ function buildCockpitRig(m){
    part(0,-.091,0,.024,.085,.039);
    part(0,0,0,.022,.039,.27);
  }
- // A fixed centre hub keeps the display upright while the grips rotate.
- part(0,.014,0,.041,.122,.184,matte,wheelPivot);
+ // The Attack instrument unit moves with the column. Other centre displays
+ // stay level so the driver can read gear and speed under steering lock.
+ const smart=id==='jesko';
+ part(0,.014,0,.041,.122,.184,matte,smart?wheelSpin:wheelPivot);
+ for(const side of [-1,1]){
+   // Anodised paddles behind the grips and stitched thumb rests.
+   part(.037,.014,side*.114,.009,sport?.127:.106,.034,metal).rotation.x=side*.16;
+   for(let j=0;j<6;j++)part(-.025,-.049+.019*j,side*.131,.002,.009,.003,accent);
+   if(sport)for(let j=0;j<4;j++){
+     part(-.017,flare-.008,side*(.039+.017*j),.013,.008,.012,j===3?accent:metal);
+   }
+ }
  for(const side of [-1,1]){
    const z=side*(sport?.111:.122);
    for(let j=0;j<2;j++){
@@ -2327,8 +2384,10 @@ function buildCockpitRig(m){
    part(.026,.042,z,.012,.112,.024,metal);
  }
  // Two inward-facing binnacles. Share one texture with the main cluster.
- const podX=reach+.027,podY=-drop+(sport?.043:.031),podZ=reach*(sport?.709:.672);
- const podW=reach*.345,podH=reach*.30;
+ const compact=mobileUI&&!splitRace;
+ const podX=reach+.027,podY=-drop+(compact?.076:sport?.043:.031);
+ const podZ=reach*(compact?.51:sport?.709:.672);
+ const podW=reach*(compact?.25:gt?.35:.335),podH=reach*(compact?.215:gt?.283:.298);
  for(const side of [-1,1]){
    const cx=e.x+podX,cy=e.y+podY,cz=e.z+side*podZ;
    const shell=part(cx,cy,cz,.034,podH+.016,podW+.016,matte,root);
@@ -2380,7 +2439,15 @@ function buildCockpitRig(m){
    for(let j=0;j<uv.count;j++)uvs.push((u0+uv.getX(j)*(u1-u0))/640,uv.getY(j));
    geo.dispose();
  }
- screen(e.x+reach-.033,hubY+.009,e.z,.169,.102,0,.21,1,263);
+ const display=new THREE.MeshBasicMaterial({map});
+ if(smart){
+  const screenGeo=new THREE.PlaneGeometry(.169,.102).rotateY(-Math.PI/2);
+  const tex=screenGeo.attributes.uv;
+  for(let j=0;j<tex.count;j++)tex.setX(j,(1+tex.getX(j)*262)/640);
+  const cluster=new THREE.Mesh(screenGeo,display);
+  cluster.name='SmartCluster';cluster.position.set(-.033,.009,0);
+  wheelSpin.add(cluster);
+ }else screen(e.x+reach-.033,hubY+.009,e.z,.169,.102,0,.21,1,263);
  for(const side of [-1,1]){
    const u=side<0?264:452;
    screen(e.x+podX-.019,e.y+podY-.006,e.z+side*(podZ-.006),podW,podH,-side*.32,.29,u+1,u+187);
@@ -2388,7 +2455,7 @@ function buildCockpitRig(m){
  const glass=new THREE.BufferGeometry();
  glass.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  glass.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
- root.add(new THREE.Mesh(glass,new THREE.MeshBasicMaterial({map})));
+ root.add(new THREE.Mesh(glass,display));
  const ink=(v,x,y,size,color='#f7fcff',max=184)=>{
    g.fillStyle=color;g.font='800 '+size+'px "Barlow Condensed", Arial, sans-serif';
    g.fillText(v,x,y,max);
@@ -2406,6 +2473,7 @@ function buildCockpitRig(m){
    const speed=Math.round(c.spd*3.6),gear=c.vf<-.8?'R':speed<3?'N':c.gear||1;
    const rev=clamp((c.rpm||0)/c.spec.limit,0,1);
    g.fillStyle='#060c13';g.fillRect(0,0,452,160);
+   g.fillStyle=tone;g.fillRect(269,0,176,3);
    g.fillStyle='#14202b';g.fillRect(272,80,172,2);g.fillRect(272,124,172,2);
    const redline=rev>.955;
    for(let j=0;j<16;j++){
@@ -2449,6 +2517,7 @@ function buildCockpitRig(m){
    }
    map.needsUpdate=true;
  }
+ root.traverse(o=>{if(o.isMesh)o.userData.skipSubdivision=true});
  m.body.add(root);
  return {root,update};
 }
@@ -2484,7 +2553,9 @@ function updateCameraFor(dt,cam,c,cs){
   const ex=cs.look?-3.05:eye.x+hs.x,ey=cs.look?1.48:eye.y,ez=cs.look?0:eye.z+hs.z;
   cam.position.copy(m.body.localToWorld(tmp.set(ex,ey,ez)));
   cam.lookAt(m.body.localToWorld(tmp.set(ex+Math.cos(lookA)*20,ey-(cs.look?.68:.88),ez+Math.sin(lookA)*20)));
-  fov=(cs.look?64:seats[m.carId][3])+sp*sp*5}
+  // On phones leave space between the instrument pods and both thumb zones.
+  const phone=mobileUI&&!splitRace;
+  fov=(cs.look?64:seats[m.carId][3]+(phone?5:0))+sp*sp*5}
  else{
   // Chase cam: follow a blend of the nose direction and the travel direction, so drifts read clearly
   let want=c.a;if(c.spd>8&&c.vf>0)want=c.a+dA(Math.atan2(c.vz,c.vx),c.a)*.55;
@@ -2509,6 +2580,7 @@ function updateCameraFor(dt,cam,c,cs){
  const hideCockpit=inCar;
  if(c.m.glass)for(const o of c.m.glass)o.visible=!hideCockpit;
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=!hideCockpit;
+ if(c.m.openRoof)setHardtop(c.m,true);
  sky.position.copy(cam.position)}
 function restoreInterior(c){
  if(!c||!c.m)return;
@@ -2516,6 +2588,7 @@ function restoreInterior(c){
  if(c.m.cockpit)c.m.cockpit.root.visible=false;
  if(c.m.glass)for(const o of c.m.glass)o.visible=true;
  if(c.m.cockpitHide)for(const o of c.m.cockpitHide)o.visible=true;
+ if(c.m.openRoof)setHardtop(c.m,true);
 }
 
 // One wide rear render per driver. Reproject the three virtual mirrors from
@@ -2559,7 +2632,7 @@ function hideMirrors(){
 function drawMirrors(){
  const narrow=W<960||H<500,split=splitRace&&pl2;
  const key=narrow?'mobile':split?'split':'desktop';
- MIR.tier=MIR.pref==='auto'?(Graphics.level()<3?'low':'high'):MIR.pref;
+ MIR.tier=MIR.pref==='auto'?(Graphics.level()<3||Graphics.stats.pressure?'low':'high'):MIR.pref;
  const enabled=(i,pref)=>pref&&driving()&&!onlineSpectating&&MIR.tier!=='off'&&camStates[i].mode===CAM_COCKPIT&&camStates[i].look<.3;
  const active=[enabled(0,split?MIR.p1:MIR.single),split&&enabled(1,MIR.p2)];
  if(!active.some(Boolean)){if(MIR.on)hideMirrors();return}
@@ -2570,24 +2643,27 @@ function drawMirrors(){
  }
  MIR.on=true;$('mirrors').hidden=false;
  const now=performance.now(),rects=mirrorRects(W,H,narrow),pair=split&&splitMirrorRects(W,H);
- let due=-1,age=1000/(MIR.tier==='high'?30:18);
+ let due=-1,age=1000/(Graphics.stats.pressure>=2?15:MIR.tier==='high'?30:18);
  for(let i=0;i<2;i++){
   const id=i?'c1':'c',suffix=i?'2':'';
   if(active[i]&&!MIR.rt[id]){
    const h=narrow?144:split?128:192;
    const rt=MIR.rt[id]=new THREE.WebGLRenderTarget(narrow?475:h*4,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
    mirrorPane(id,rt,0);
-   if(!narrow){mirrorPane('l'+suffix,rt,1);mirrorPane('r'+suffix,rt,-1)}
+   mirrorPane('l'+suffix,rt,1);mirrorPane('r'+suffix,rt,-1);
   }
   if(!active[i])MIR.last[id]=0;
   else if(now-MIR.last[id]>=age){due=i;age=now-MIR.last[id]}
   for(const k of ['c','l','r']){
    const el=$('mir'+k.toUpperCase()+suffix),q=MIR.quads[k==='c'?id:k+suffix];
-   const show=!!active[i]&&(k==='c'||!narrow);
+   const digital=(i?pl2:pl)?.m.carId==='gt3rs'&&k!=='c';
+   el.classList.toggle('monitor',digital);
+   const show=!!active[i]&&(k==='c'||!narrow||digital);
    el.classList.toggle('on',show);
    if(q)q.visible=show;
    if(!show)continue;
    let r=rects[k];
+   if(digital&&!split&&!narrow)r={...r,y:Math.round(.55*H)};
    if(split){
     const w=Math.round(Math.min(154,W*.091)),h=Math.round(w*.53);
     r=k==='c'?(i?pair.p2:pair.p1):{x:k==='l'?10:W-w-10,y:Math.round(H*(i?.75:.25)-h*.5-10),w,h};
@@ -2867,6 +2943,16 @@ try{
 try{addEventListener('load',()=>{
  try{if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(_){}
 },{once:true})}catch(_){}
+function touchTarget(x,y,rects){
+ let best=null,dist=Infinity;
+ for(const [key,r] of rects){
+  if(!r.width||!r.height)continue;
+  const dx=Math.max(0,r.left-x,x-r.right),dy=Math.max(0,r.top-y,y-r.bottom);
+  const d=dx*dx+dy*dy;
+  if(d<=64&&d<dist){best=key;dist=d}
+ }
+ return best;
+}
 function syncTouches(e){
  if(e.cancelable)e.preventDefault();
  if(!mobileUI)enableMobileUI();
@@ -2874,10 +2960,13 @@ function syncTouches(e){
  const rects=TOUCH_BTNS.map(([id,key])=>[key,$(id).getBoundingClientRect()]);
  for(let i=0;i<e.touches.length;i++){
   const t=e.touches[i],x=t.clientX,y=t.clientY;
-  for(const[key,r]of rects)if(x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+8)next[key]=true}
+  const hit=touchTarget(x,y,rects);
+  if(hit)next[hit]=true;
+ }
  const wasCam=T_IN.camTap;
+ const tapped=e.type==='touchstart'&&Array.from(e.changedTouches).some(t=>touchTarget(t.clientX,t.clientY,rects)==='camTap');
  for(const[id,key]of TOUCH_BTNS){T_IN[key]=next[key];$(id).classList.toggle('active',next[key])}
- if(!wasCam&&T_IN.camTap&&driving()){setCam(nextCam(camMode));try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}}
+ if(tapped&&!wasCam&&T_IN.camTap&&driving()){setCam(nextCam(camMode));try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}}
 ['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>$('touchUI').addEventListener(ev,syncTouches,{passive:false}));
 addEventListener('touchstart',()=>{if(!mobileUI)enableMobileUI()},{once:true,passive:true});
 addEventListener('resize',checkOrientation);
@@ -3348,11 +3437,12 @@ function resize(){
 // original levels before another camera or the following frame uses them.
 const mirrorModels=[],mirrorPrevious=[];
 function mirrorDetail(m,cam){
- if(!m||!m.group.visible||m.distant.visible||Graphics.prefs.quality==='Ultra')return;
+ if(!m||!m.group.visible||m.distant.visible)return;
  const distance=m.group.position.distanceToSquared(cam.position);
- if(distance<25||(m.midCar.visible&&distance<625))return;
+ const limit=625/(1+Graphics.stats.pressure);
+ if(distance<9||(m.midCar.visible&&distance<limit))return;
  mirrorModels.push(m);mirrorPrevious.push(m.midCar.visible);
- setVehicleDetail(m,false,distance>=625);
+ setVehicleDetail(m,false,distance>=limit);
 }
 function renderExtraView(cam,driver){
  const reduced=cam===MIR.cam;
@@ -3379,12 +3469,25 @@ function renderExtraView(cam,driver){
   while(mirrorModels.length)setVehicleDetail(mirrorModels.pop(),!mirrorPrevious.pop(),false);
  }
 }
+function vehicleView(focus,view,cam){
+ // Full budget for this driver, scaled by projected height for every other car.
+ const height=H*(splitRace?.5:1);
+ const scale=clamp(720/height*Math.tan(cam.fov*Math.PI/360)/.6,.7,2.8);
+ function choose(car){
+  if(!car.m.group.visible)return;
+  const distance=car===focus?0:Math.max(1,Math.hypot(car.x-focus.x,car.z-focus.z)*scale);
+  vehicleLOD(car.m,distance,view);
+ }
+ for(const c of cars)choose(c);
+ for(const c of onlineRemoteCars)choose(c);
+}
 function render(dt){
  Graphics.apply();resize();
  if(S==='menu'){HC.headlights(false);hideMirrors();Garage.render(dt);return}
  Garage.invalidate();
  const focus=onlineSpectating?getSpectateTarget():pl;
  Graphics.cull(focus,splitRace?pl2:null);
+ vehicleView(focus,0,camera);
  HC.headlights(weather.night||weather.wet);updateParts(dt);weather.update(focus,splitRace?pl2:null,dt);
  for(const fn of mapTicks)fn(dt,clock);
  if(skDirty){skGeo.setDrawRange(0,Math.min(skN,MAXS)*6);skGeo.attributes.position.needsUpdate=true;skDirty=false}
@@ -3395,8 +3498,7 @@ function render(dt){
   if(Math.abs(camera2.aspect-aBot)>.001){camera2.aspect=aBot;camera2.updateProjectionMatrix()}
   renderer.autoClear=false;renderer.setScissorTest(true);
   renderer.setViewport(0,hBot,W,hTop);renderer.setScissor(0,hBot,W,hTop);renderer.clear();
-  const simplifyOther=Graphics.level()<=2;
-  if(simplifyOther)setVehicleDetail(pl2.m,false,false);
+
   const cs=camStates[0];
   if(cs.target!==focus){restoreInterior(cs.target);cs.target=focus;cs.snap=true}
   updateCameraFor(dt,camera,focus,cs);updateSun(focus);
@@ -3404,7 +3506,7 @@ function render(dt){
   if(weather.wet)weather.reflect(camera,focus);
   renderer.render(scene,camera);
   restoreInterior(pl);
-  if(simplifyOther){vehicleLOD(pl2.m,0);setVehicleDetail(pl.m,false,false)}
+  vehicleView(pl2,1,camera2);
   renderer.setViewport(0,0,W,hBot);renderer.setScissor(0,0,W,hBot);renderer.clear();
   updateCameraFor(dt,camera2,pl2,camStates[1]);
   // Both drivers see the same shadow map when they occupy its central area.
@@ -3415,7 +3517,7 @@ function render(dt){
   renderExtraView(camera2,pl2);
   restoreInterior(pl2);
   renderer.shadowMap.autoUpdate=autoShadow;
-  if(simplifyOther)vehicleLOD(pl.m,0);
+  vehicleView(focus,0,camera);
   renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.autoClear=true;
   if(weather.wet)weather.lens.draw(focus,pl2,dt);
   drawMirrors();
@@ -3552,7 +3654,7 @@ $('modeSingleBtn').onclick=()=>setMode(false);
 $('modeSplitBtn').onclick=()=>setMode(true);
 addEventListener('resize',syncViewportRestrictions);
 function pickP2(i){
- selectedP2=i;
+ selectedP2=i;updateRoof(1);
  document.querySelectorAll('#carListP2 button').forEach((b,k)=>{b.classList.toggle('on',garageOrder[k]===i);b.setAttribute('aria-pressed',garageOrder[k]===i)});
 }
 const listP2=$('carListP2');
@@ -3640,10 +3742,17 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=37"></script>
+<script src="garage.js?v=38"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
+ getOpenRoof:()=>openRoofs[0],
+ setRemoteRoof(id,open){
+   if(open==null)remoteRoofs.delete(id);else remoteRoofs.set(id,open);
+   const car=onlineRemoteCars.find(r=>r.id===id);
+   if(car)setHardtop(car.model,open);
+   Garage.refreshRoof(id);
+ },
  getSelectedMapId:()=>APEX_MAPS.LIST[selectedMap].id,
  getCarName:id=>CARS.find(car=>car.id===id)?.name||id,
  getMapName:id=>APEX_MAPS.LIST.find(map=>map.id===id)?.name||id,
@@ -3680,7 +3789,7 @@ if(location.protocol==='file:'){
   document.getElementById('start').hidden=false;
  };
 }else{
- await import('./lobby-ui.js?v=32');
+ await import('./lobby-ui.js?v=38');
 }
 </script>
 </body>

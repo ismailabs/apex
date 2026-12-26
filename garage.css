@@ -81,6 +81,11 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #roomPlayers li{padding:.5vh 2px;gap:.45vw;font-size:clamp(12px,2.3vh,20px)}
 #roomPlayers li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roomLobby .lv{margin:0 0 1vh}
+#lobbyCarHost #carList{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:900px){
+ #roomLobby #carList button{padding:1px;line-height:1.02;font-size:clamp(11px,1.55vw,13px)}
+ #lobbyCarHost #carList{gap:2px}
+}
 #lobbyMapHost #mapList{grid-template-columns:repeat(8,minmax(0,1fr))}
 #mapList button b{white-space:normal;overflow-wrap:anywhere}
 #mapList .circuitFlag{display:inline-block;vertical-align:.01em;width:1.32em;height:.88em;border-radius:2px;margin-right:.36em;color:white;box-shadow:0 0 0 1px #ffffff45}
@@ -433,15 +438,33 @@ body.split #tools button{padding:5px 9px}
 /* Camera mode belongs to a viewport. Keep messages, controls and mirrors live. */
 body.cam-cockpit :is(#hl,#hr,#map,#hudP1 .dial),
 body.cam-cockpit2 :is(#hl2,#hr2,#map2,#hudP2 .dial){display:none!important}
-/* Keep the side instruments clear of the two thumb zones. */
-body.cam-cockpit.mobile #camPad{bottom:auto;top:max(8px,env(safe-area-inset-top));gap:6px}
-body.cam-cockpit.mobile :is(#steerPad,#pedalPad){gap:5px;bottom:max(6px,env(safe-area-inset-bottom))}
-body.cam-cockpit.mobile #steerPad{left:max(6px,env(safe-area-inset-left))}
-body.cam-cockpit.mobile #pedalPad{right:max(6px,env(safe-area-inset-right))}
-body.cam-cockpit.mobile :is(#tLeft,#tRight,#tBrake,#tGas){width:clamp(46px,7.2vw,84px);height:clamp(52px,14vh,84px);font-size:16px}
-body.cam-cockpit.mobile #tHb{width:clamp(54px,8vw,88px);height:44px}
-body.cam-cockpit.mobile :is(#tLeft,#tRight){font-size:25px}
-body.cam-cockpit.mobile #tBrake{font-size:14px}
+/* The safe-area anchors never change with camera, HUD or held state. */
+body.mobile #touchUI{--pad:clamp(60px,min(10vw,18vh),90px);--gap:clamp(8px,1.45vw,14px);--base:max(12px,env(safe-area-inset-bottom))}
+body.mobile :is(#steerPad,#pedalPad){bottom:var(--base);gap:var(--gap)}
+body.mobile :is(#camPad,#steerPad){left:max(14px,env(safe-area-inset-left))}
+body.mobile #camPad{gap:var(--gap);bottom:calc(var(--base) + var(--pad) + var(--gap))}
+body.mobile #pedalPad{right:max(14px,env(safe-area-inset-right))}
+body.mobile #touchUI .tbtn{box-sizing:border-box;box-shadow:inset 0 1px 0 #ffffff21,0 3px 12px #0004;touch-action:none;user-select:none;transform:none;padding:0;border-radius:12px}
+body.mobile :is(#tLeft,#tRight,#tBrake,#tGas){width:var(--pad);height:var(--pad)}
+body.mobile :is(#tCam,#tLook){width:var(--pad);height:clamp(44px,10vh,56px);font-size:15px}
+body.mobile #tBrake{font-size:clamp(15px,2.3vw,18px)}
+body.mobile #tHb{height:clamp(44px,10vh,56px);width:calc(var(--pad) * 1.35)}
+body.mobile #touchUI .tbtn.active{background:#da1230;border-color:white;box-shadow:inset 0 0 0 3px #fff3,0 0 16px #ff253859}
+#mirrors .monitor{border-radius:3px;border:4px solid #131820;box-shadow:0 0 0 1px #62717f}
+#start button.roof,#roomLobby button.roof{font:700 clamp(13px,1.2vw,17px)/1.15 'Barlow Condensed',sans-serif;color:white;border:1px solid #ffffff55;background:#151c26;padding:.48em .82em;border-radius:5px;white-space:nowrap}
+#start button.roof[aria-pressed=true],#roomLobby button.roof[aria-pressed=true]{color:#ffbb7f;border-color:#ff7814}
+#start #roof1{pointer-events:auto;position:absolute;left:0;top:calc(100% + 9px)}
+#start #roof2{min-height:24px;margin-left:6px;padding:.25em .7em}
+#roomLobby #roomRoof{font-size:13px;padding:.3em .6em}
+#roomRoof:not([hidden])+span{display:none}
+#picker{max-height:92vh;overflow-y:auto}
+#start #splitSetup{max-height:71vh;overflow-y:auto}
+#start #carListP2 button{white-space:normal;overflow-wrap:anywhere;line-height:1.04;padding:.24em .1em}
+@media(max-height:630px){
+ #start #carListP2 button{font-size:12px;min-height:29px}
+ #start #picker #carList button{padding:3px;min-height:9vh}
+ #start #roof1{top:calc(100% + 5px);padding:.35em .7em}
+}
 body.split .dial{font-size:clamp(11px,1.5vh,17px);bottom:4px}
 body.mobile .dial{font-size:12px}
 @media(max-height:440px){body:not(.split) .dial{font-size:10.5px;bottom:3px}}

@@ -1,3 +1,83 @@
+## Local vehicle review • v38
+
+### Scope and source material
+
+17 cars occupy the original 12 slots and five new ones. The `jesko` and `gt3rs` slots now resolve to the Jesko Attack and 911 GT3 R rennsport. The two roof settings give 18 configurations. The BMW has one asymmetric No. 1 livery. The first four uploads guide the paint, and the fifth guides the three-quarter stance. The network compatibility version changed for the new dimensions. The simulation still runs at 120 Hz and each driving packet still uses nine Float32 values.
+
+The 32 supplied images and the following manufacturer and team pages were used for visual study. The meshes, lettering, signs and texture artwork are generated in code. No external photos, models, logo files or CAD data were bundled. No new third-party asset licence is included or implied. Brand names and marks remain their owners’ property.
+
+- [BMW M Motorsport](https://www.press.bmwgroup.com/usa/article/attachment/T0442653EN_US/616900#page=2) and images 1–5
+- [Red Bull RB17](https://www.redbullracing.com/int-en/red-bull-rb17) and images 6–9, prioritising the blue track car
+- [McLaren Solus GT](https://www.mclaren.com/cars/us_en/ultimate-models/mclaren-solus-gt) and images 10–14
+- [Ferrari F80](https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/CS_F80_gbr_v2.pdf#page=8) and images 15–19
+- [Porsche 911 GT3 R rennsport](https://newsroom.porsche.com/en/2023/motorsports/porsche-911-gt3-r-rennsport-rr7-collectors-edition-33928.html) and images 20–22
+- [TF Sport No. 33](https://www.tfsport.co.uk/news-details.php?id=319) and images 23–27
+- [Koenigsegg Jesko Attack](https://www.koenigsegg.com/technical-specifications-jesko-attack) and images 28–32
+
+The models are approximations. Unknown surfaces, dimensions, paint values and instrument placement were estimated. Cabin displays share gameplay instrumentation. Camera monitors use side crops of a wide rear render. The F80 wing follows speed and braking visually. Small sponsor marks, ducts, lights and wing mechanisms are simplified, especially in the distance meshes. Full lock was exercised on the rigs. Clearances and livery alignment were checked visually, without a CAD intersection analysis.
+
+### Geometry and visual review
+
+Run `node tools/car-review.js final --rig --race` with `REVIEW` outside the checkout and the server on port 8000. The studio records the front, rear, both sides, overhead and three-quarter angles in fixed lighting. Chase and cockpit shots use Medium on Classic. Counts below are studio triangles submitted with the garage driver hidden. The v37 column includes the driver and shows the prior occupants of the two replaced slots. All 17 stepped through four decreasing levels and restored their initial counts. The seven new models were recaptured after refining distant paint and the medium BMW lamp strips.
+
+| Car | v37 closest | Ultra closest | Close | Middle | Far | Ultra draws |
+|---|---:|---:|---:|---:|---:|---:|
+| BMW M4 GT3 EVO | — | 191,956 | 47,992 | 18,002 | 1,380 | 36 |
+| Red Bull RB17 | — | 193,852 | 48,466 | 7,010 | 1,372 | 24 |
+| McLaren Solus GT | — | 187,324 | 46,834 | 5,990 | 1,340 | 22 |
+| Ferrari F80 | — | 181,620 | 45,426 | 6,054 | 1,280 | 25 |
+| Porsche 911 GT3 R rennsport | 47,934 | 191,484 | 47,874 | 17,022 | 1,328 | 32 |
+| Corvette Z06 GT3.R | — | 177,548 | 44,390 | 17,914 | 1,384 | 32 |
+| Koenigsegg Jesko Attack | 42,722 | 189,636 | 47,412 | 8,942 | 1,324 | 30 |
+| Aston Martin AMR22 #18 | 25,712 | 100,188 | 25,068 | 9,280 | 496 | 30 |
+| Red Bull Racing RB20 | 25,368 | 99,340 | 24,856 | 8,412 | 496 | 30 |
+| Mercedes-AMG F1 W16 | 25,096 | 100,620 | 25,176 | 9,308 | 496 | 30 |
+| Ferrari F1-75 | 24,872 | 96,212 | 24,092 | 8,096 | 472 | 30 |
+| Ferrari 499P #50 | 27,876 | 94,958 | 23,786 | 5,118 | 428 | 31 |
+| LaFerrari Aperta | 45,118 | 186,268 | 46,570 | 8,338 | 620 | 24 |
+| Bugatti W16 Mistral | 45,290 | 192,956 | 48,242 | 8,710 | 644 | 25 |
+| Lamborghini Aventador SVJ | 45,666 | 189,964 | 47,494 | 7,206 | 656 | 25 |
+| Aston Martin Valkyrie | 40,578 | 165,420 | 41,358 | 5,842 | 656 | 25 |
+| McLaren Speedtail | 43,922 | 184,716 | 46,182 | 5,878 | 656 | 23 |
+
+### Browser and simulation checks
+
+Local HTTP and direct file runs used Chromium with Three.js r128. Browser fixtures used local libraries and a local multiplayer coordinator. No live database writes or deployment were performed.
+
+- Across the separate runs, 36 Node checks passed and the two-browser rate check failed. A final Playwright pass decoded 352 images in the local review gallery, including the previous build comparisons, and checked the layout at 1280 and 390 pixels wide.
+- `node --test tests/*.test.js` initially reported 34 passes and two failures. Updated the obsolete fixed-Ultra assertion to check overload, recovery and restart. The 34 checks outside the grid and two-browser suites passed on rerun. The full 32-car grid suite passed on the initial run. These runs include camera, controller, tilt, contacts, collisions, maps, timing, split screen, engine telemetry and packet tests.
+- `node tools/file-qa.js` passed twice, including the last geometry revision. Checked direct file startup, settings migration, Marina Bay, Classic, driving and restart.
+- `node tools/cache-qa.js` passed with `APEX_SOURCE` set to a v37 backup directory. Fresh and upgraded v38 origins each cached 39 entries and loaded 17 cars offline. The harness serves r128 locally for the library request.
+- `tools/garage-fit.js` and `tools/browser-qa.js` passed the garage and lobby layouts from 640 × 360 to 2560 × 1080, including 1024 × 560 split setup. The first lobby check found clipped buttons at 640 × 360. A six-column car picker fixed it. The mobile run covered fullscreen transitions, a denied request, recovery, performance HUD and restart.
+- Browser views passed the model extent and wheelbase tolerances for all 17 cars. Both headlamp sides, rain, night rain, tunnel coverage, thunder and engine renders passed. Over nine track loads the final repeated route returned to 171 geometries, 39 textures and 48 programs, matching its previous visit.
+- `tools/vehicle-controls-qa.js` used Chromium touch emulation at 640 × 360, 844 × 390 and 932 × 430. A third touch changed the camera while steering and gas stayed engaged. Button rectangles stayed identical. Checked sliding, cancellation, saved roof, opposite roof choices at 1024 × 560, 32 independent race models, split-view restoration and the F80 wing. Portrait rotation cleared the held pedal and paused the local race. Denial and recovery used simulated permission responses. A synthetic orientation event retained its steering value through CAM. The final mobile capture includes a five-degree wider forward view to keep the bottom of the instrument display visible.
+- The new `tests/roof.test.js` passed. It drops an initial message and checks resend, changed peer ID, both roof choices, stale epoch and phase, non-Jesko senders, switching cars and room cleanup.
+- **The two-browser suite failed the rate check.** The five-second loopback delivered all 600 packets at 120 Hz. With two Chromium processes, the final Monaco host sent 23 Hz and received 72 Hz. The guest sent 69 Hz and received 22 Hz. The required minimum is 45 Hz in both directions. The software test already skips rasterisation for this timing window. Results stayed below threshold on Classic and when experimenting with a longer settle period. The original timing check and threshold are intact. An Edge retry timed out waiting for the host’s ready state. The cause of the slowdown has not been isolated.
+- The Chromium sessions established a real PeerJS data channel, exercised collision feedback and weather, recovered a dropped connection, reached results and started a rematch. With `APEX_ROOF_TEST=1`, the guest saw the host’s Jesko with its roof removed and both clients retained the setting in the second race.
+
+### Full-frame benchmark
+
+`tools/upgrade-qa.js after bench <condition>` used seed 419, `APEX_STRESS=1`, `APEX_CAR=8`, `APEX_FRAMES=12`, 1280 × 720, Sepang, 32 cars, sustained slip and injected contacts. GPU identification was **ANGLE Vulkan 1.3.0, SwiftShader Device (Subzero), 0x0000C0DE**, a software renderer. Recorded elapsed render-to-render times include enabled shadows, wet reflections, cockpit mirrors and both views in split. Auto settled at Low. Ultra reached the first pressure level in these short samples. Auto used shadows in daylight and dropped them in wet conditions. Chase does not use mirrors.
+
+| Quality | Weather | View | p50 ms | p95 ms | p99 ms | Mean draws | Mean triangles |
+|---|---|---|---:|---:|---:|---:|---:|
+| Ultra | Rain | Chase | 1416.7 | 1616.7 | 1616.7 | 392 | 720,696 |
+| Ultra | Rain | Cockpit | 2233.3 | 2383.1 | 2383.1 | 520 | 781,008 |
+| Ultra | Rain | Split | 2316.6 | 2566.5 | 2566.5 | 623 | 937,724 |
+| Auto | Rain | Chase | 416.7 | 566.6 | 566.6 | 204 | 158,139 |
+| Auto | Rain | Cockpit | 633.3 | 766.6 | 766.6 | 341 | 259,988 |
+| Auto | Rain | Split | 516.7 | 1300.0 | 1300.0 | 508 | 394,886 |
+| Auto | Day | Chase | 483.3 | 583.3 | 583.3 | 240 | 233,355 |
+| Auto | Day | Cockpit | 799.9 | 999.9 | 999.9 | 389 | 337,801 |
+| Auto | Day | Split | 600.1 | 683.3 | 683.3 | 562 | 449,686 |
+| Auto | Night rain | Chase | 399.9 | 516.6 | 516.6 | 206 | 158,203 |
+| Auto | Night rain | Cockpit | 600.0 | 1183.2 | 1183.2 | 345 | 260,116 |
+| Auto | Night rain | Split | 516.6 | 583.4 | 583.4 | 511 | 395,042 |
+
+**Both frame budgets were missed** on this host. The targets were 16.7 ms and 33.3 ms. With 12 measured frames per case, p95 and p99 both pick the worst stall. These diagnostic samples predate the last distant-livery and amber lamp pass. The earlier v37 rainy Ultra chase run measured 1650.0 / 2983.2 / 3266.5 ms over 150 frames, 449 draws and 705,947 triangles on average. Workload duration and other host activity differed, so these measurements cannot establish a speedup. The sustained Ultra response and recovery were tested separately with simulated frame streams.
+
+Physical phone controls, sensor permissions, sustained hardware GPU frame rates and authenticated cross-network races remain unverified.
+
 ## Local vehicle review • v37
 
 The 2022 Aston Martin AMR22 #18 occupies slot nine. The internal ID `w11` stays in saved games and online packets. The 2025 Mercedes-AMG W16 remains in the lineup. Vehicle dynamics, collision dimensions, the 120 Hz simulation and packet layout are unchanged.
