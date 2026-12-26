@@ -1,8 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v38';
+const CACHE_NAME = 'apex-v37';
 const PRECACHE = [
-  '/release.js?v=38','/updates.js?v=38','/updates.css?v=38','/downloads.js?v=38','/downloads.css?v=38','/og-image.png',
   '/assets/barlow-condensed-500.woff2', '/assets/barlow-condensed-700.woff2', '/assets/barlow-condensed-800.woff2',
   '/assets/nurburgring24h.js?v=13', '/assets/suzuka.js?v=13', '/circuits.js?v=17', '/singapore.js?v=32', '/trackside.js?v=35', '/maps.js?v=35', '/environment.js?v=36', '/dynamics.js?v=37', '/graphics.js?v=32', '/sound.js?v=36',
   '/vehicles.js?v=37', '/effects.js?v=36', '/garage.js?v=37', '/garage.css?v=37', '/net-codec.js?v=32', '/lobby-ui.js?v=32', '/net.js',
@@ -17,14 +16,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     let cache=null;
     try{cache=await caches.open(CACHE_NAME)}catch(_){}
-    // Keep unchanged assets if an optional CDN or icon request fails during migration.
-    if(cache)await Promise.all([...PRECACHE, THREE_URL].map(url => cache.add(url).catch(async () => {
-      if(url==='/' || url==='/index.html')return;
-      try{
-        const old=await caches.match(url);
-        if(old?.ok && !old.redirected) await cache.put(url,old);
-      }catch(_){}
-    })));
+    if(cache)await Promise.all([...PRECACHE, THREE_URL].map(url => cache.add(url).catch(() => null)));
     await self.skipWaiting();
   })());
 });
@@ -55,7 +47,6 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/version.json' || url.pathname.startsWith('/download/') || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       let cache=null;
@@ -63,7 +54,7 @@ self.addEventListener('fetch', event => {
       try {
         const response = await fetch(request);
         if (!response.redirected && response.type !== 'opaqueredirect') {
-          if (response.ok && cache && !url.search) try{await cache.put(request, response.clone())}catch(_){}
+          if (response.ok && cache) try{await cache.put(request, response.clone())}catch(_){}
           return response;
         }
       } catch (_) {}
@@ -80,8 +71,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  const isAppScript = /^\/(?:release|downloads|updates|lobby-ui|net|net-codec|maps|circuits|dynamics|graphics|environment|sound|effects|vehicles|garage)\.js$/.test(url.pathname);
-  if (isAppScript || ['/garage.css','/downloads.css','/updates.css'].includes(url.pathname)) {
+  const isAppScript = /^\/(?:lobby-ui|net|net-codec|maps|circuits|dynamics|graphics|environment|sound|effects|vehicles|garage)\.js$/.test(url.pathname);
+  if (isAppScript || url.pathname === '/garage.css') {
     event.respondWith((async () => {
       let cache = null;
       try { cache = await caches.open(CACHE_NAME); } catch (_) {}

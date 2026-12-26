@@ -1,9 +1,5 @@
 {
-  "rewrites": [
-    {"source": "/download/:platform(windows|android|macos-arm64|macos-x64)", "destination": "/api/download?platform=:platform"}
-  ],
   "headers": [
-    {"source": "/version.json", "headers": [{"key": "Cache-Control", "value": "no-store"}]},
     {
       "source": "/sw.js",
       "headers": [{"key": "Cache-Control", "value": "no-cache"}]
