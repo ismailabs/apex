@@ -29,7 +29,7 @@ fs.mkdirSync(folder,{recursive:true});
     const loaded=page.goto(file,{waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForSelector('#loading');
     await page.screenshot({path:path.join(folder,'opening.jpg')});
-    assert(await page.evaluate(()=>document.querySelector('#loading').getAnimations({subtree:true}).length>0));
+    assert(await page.evaluate(()=>document.querySelector('#loading').getAnimations({subtree:true}).length===0&&document.querySelector('#loadProgress').value===0));
     release();
     await loaded;
     await page.waitForSelector('#loading',{state:'hidden'});
@@ -40,7 +40,7 @@ fs.mkdirSync(folder,{recursive:true});
       return i.src;
     });
     assert.equal(icon,new URL('./favicon.svg',file).href);
-    for(const selector of ['.signature img','.wordmark img']){
+    for(const selector of ['.wordmark img']){
       const src=await page.locator(selector).evaluate(async img=>{await img.decode();return img.src});
       assert.equal(src,icon);
     }
@@ -81,6 +81,6 @@ fs.mkdirSync(folder,{recursive:true});
     await page.waitForFunction(()=>pl.spd>7);
     await page.keyboard.up('w');
     assert.deepEqual(errors,[]);
-    console.log('Marina Bay solo, Direct file launch, animated loader, original icon, settings migration, Classic driving and restart passed');
+    console.log('Marina Bay solo, Direct file launch, static loader, original icon, settings migration, Classic driving and restart passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

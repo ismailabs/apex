@@ -14,7 +14,8 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 ### What you can do
 
-- **Choose your car** — select from 17 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
+- **Choose your car** — select from 20 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
+- **Customise your paint** — choose from ten colours or restore Original on 14 cars, including the Lamborghini Terzo Millennio, Bugatti Bolide and Pagani Huayra R Evo. Each split-screen player can save a different finish for the same car.
 - **Race on eight circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka or the 2024 Marina Bay night race in Singapore.
 - **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
@@ -39,7 +40,13 @@ Gears change automatically. Use WASD or the arrow keys to drive, Space for the h
 
 In the garage, drag the vehicle to rotate it. Pick a car and circuit with the arrow keys or gallery buttons. During a race use Escape for settings, R to recover, C to change camera and M to mute. Online races keep running while settings are open.
 
-In an online room, select a driver’s thumbnail to inspect their car. Drag the model or focus the preview and press the left or right arrow. Home resets its angle. Use the car picker to change your own entry. Inspecting another driver leaves your car and ready status unchanged.
+In **Split Screen**, each player can drag their own car, select its name to browse models or use **Customise** to change the paint. Select **Controls** on either side to remap that player's keys. Use the shared bar below the cars to choose a circuit, race one-on-one or add AI, set difficulty, choose weather and set the lap count.
+
+In **Online**, create a room or enter a room code. Use the same car picker and **Customise** controls to change your entry before you ready up. Select another driver's thumbnail to inspect their car. Drag the model or focus the preview and press the left or right arrow. Home resets its angle. Inspecting another driver leaves your car and ready status unchanged. The leader sets the circuit, weather and laps.
+
+On **Profile**, sign in and select the pencil to change your public name, icon and icon colour. Press F to toggle fullscreen on Profile and Leaderboard. Typing in a text field keeps keyboard input in that field.
+
+Loading percentages count completed setup tasks, including preparation of the first frame. The game builds the circuit and additional cars when a race needs them.
 
 ## Technology
 
@@ -108,7 +115,7 @@ For the browser-based PeerJS loopback check, serve the project locally and open 
 
 Append `?debug=1` to the game URL to display multiplayer diagnostics, including connection state, packet rates, remote snapshots and FPS. Browser-console messages are also available for network troubleshooting.
 
-See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 17-car registry and builders live in vehicles.js. The older hypercars.js is historical.
+See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 20-car registry and builders live in vehicles.js. The older hypercars.js is historical.
 
 ## Multiplayer and compatibility notes
 

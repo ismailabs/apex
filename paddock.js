@@ -121,14 +121,16 @@ window.Paddock=(()=>{
   }
   function route(){return location.hash==='#leaderboard'?'board':location.hash==='#profile'?'profile':null}
   function navigate(){
-    if(S!=='menu'||$('start').hidden||!$('paintShop').hidden||!$('picker').hidden)return;
+    if(S!=='menu'||!$('online').hidden||$('start').hidden||!$('paintShop').hidden||!$('picker').hidden)return;
     const view=route();
     if(!view)close();else if(view!==tab)open(view);
   }
   window.addEventListener('hashchange',navigate);
   document.addEventListener('keydown',e=>{
     if(page.hidden||!$('settingsPanel').hidden||e.key!=='Escape')return;
-    e.preventDefault();e.stopPropagation();close();
+    e.preventDefault();e.stopPropagation();
+    if($('editProfile')&&!$('editDriver').hidden)$('cancelDriver').click();
+    else close();
   });
   for(const id of ['modeSingleBtn','modeSplitBtn','onlineBtn'])$(id).addEventListener('click',close,true);
   $('profileBtn').onclick=()=>{if(tab!=='profile')open('profile')};
@@ -168,8 +170,25 @@ window.Paddock=(()=>{
       }
       add(editor,'button','View leaderboard').onclick=()=>open('board');
     }else{
-      editor.innerHTML='<label for="driverName">Public driver name</label><input id="driverName" maxlength="24" autocomplete="off" spellcheck="false" required><label>Icon</label><div id="badgeIcons" role="group" aria-label="Icon"></div><label>Colour</label><div id="badgeColours" role="group" aria-label="Colour"></div><div class="saveRow"><button class="saveDriver" id="saveDriver">Save profile</button><button id="driverOut">Sign out</button><span role="status" id="saveNote"></span></div>';
-      $('driverName').value=draft.name;
+      const edit=add($('licence'),'button','');
+      edit.id='editProfile';edit.title='Edit profile';edit.setAttribute('aria-label',edit.title);
+      edit.setAttribute('aria-controls','editDriver');
+      edit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>';
+      const actions=add($('driverDetails'),'div','','profileActions');
+      const out=add(actions,'button','Sign out');out.id='driverOut';
+      const message=add(actions,'span','');message.setAttribute('role','status');
+      function editing(active,focus=true){
+        editor.hidden=!active;actions.hidden=active;
+        edit.setAttribute('aria-expanded',active);
+        draft={...Driver.profile};dirty=false;
+        $('driverName').value=draft.name;$('saveNote').textContent=message.textContent='';
+        preview();
+        if(focus)(active?$('driverName'):edit).focus();
+      }
+      edit.onclick=()=>editing(editor.hidden);
+      editor.innerHTML='<label for="driverName">Public driver name</label><input id="driverName" maxlength="24" autocomplete="off" spellcheck="false" required><label>Icon</label><div id="badgeIcons" role="group" aria-label="Icon"></div><label>Colour</label><div id="badgeColours" role="group" aria-label="Colour"></div><div class="saveRow"><button class="saveDriver" id="saveDriver">Save profile</button><button id="cancelDriver">Cancel</button><span role="status" id="saveNote"></span></div>';
+      $('cancelDriver').onclick=()=>editing(false);
+      editing(false,false);
       function change(){dirty=true;$('saveNote').textContent='';preview()}
       $('driverName').oninput=e=>{draft.name=e.target.value;change()};
       for(const [key,labels,group] of [['icon',symbols.map(x=>x[0]),'badgeIcons'],['colour',names,'badgeColours']]){
@@ -184,11 +203,11 @@ window.Paddock=(()=>{
         if(!Driver.setProfile(draft.name,draft.icon,draft.colour)){
           $('saveNote').textContent='Enter a driver name.';$('driverName').focus();return;
         }
-        dirty=false;$('saveNote').textContent='Saved';$('driverName').value=Driver.profile.name;
+        editing(false);
       };
       $('driverName').onkeydown=e=>{if(e.key==='Enter')$('saveDriver').click()};
       $('driverOut').onclick=async()=>{
-        try{await api.signOut()}catch{$('saveNote').textContent='Sign-out failed. Try again.'}
+        try{await api.signOut()}catch{message.textContent='Sign-out failed. Try again.'}
       };
     }
     preview();

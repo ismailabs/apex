@@ -2,7 +2,8 @@
 'use strict';
 const {PGlite}=require('@electric-sql/pglite');
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const sql=fs.readFileSync('supabase/migrations/20261227072242_driver_records.sql','utf8');
+const sql=['20261227072242_driver_records.sql','20261227144241_hypercar_roster.sql']
+ .map(file=>fs.readFileSync('supabase/migrations/'+file,'utf8')).join('\n');
 const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 async function database(){
  const db=new PGlite();
@@ -50,6 +51,12 @@ if(require.main===module)(async()=>{
   assert.equal((await call(id(1),'apex_leaderboard'))[1].mine,true);
   assert.deepEqual((await save(2,{})).paints,{});
   await assert.rejects(db.transaction(async tx=>tx.exec('set local role authenticated;select * from apex_drivers.paints')),/permission denied/);
+  for(const [i,car] of ['terzo','bolide','huayra'].entries()){
+    const paints={['0:'+car]:7,['1:'+car]:3};
+    const result=await save(4,{paints,laps:{spa:{car,ms:90000-i}}});
+    assert.equal(result.laps.spa.car,car);
+    for(const key in paints)assert.equal(result.paints[key],paints[key]);
+  }
   console.log('Ephemeral PostgreSQL passed: grants, account isolation, validation, both paint slots, minimum times, rankings and public fields');
  }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

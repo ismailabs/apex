@@ -10,6 +10,11 @@ const pulse=new Function(`
 for(const spec of Object.values(profiles)){
  const c={spec,gear:1,vf:0,load:0,rpm:spec.idle};
  const advance=(seconds,hz=120)=>{for(let i=0;i<Math.round(seconds*hz);i++)pulse(c,1/hz)};
+ if(spec.electric){
+  c.load=1;c.rpm=spec.limit;c.boost=1;advance(1);
+  assert.equal(c.heat,0);assert.equal(c.flow,0);assert(!c.fireId);
+  continue;
+ }
  advance(1);
  assert(c.flow>0&&c.heat===0);
  c.load=1;c.rpm=spec.limit*.93;advance(1);
@@ -50,7 +55,10 @@ for(const spec of Object.values(profiles)){
   c.vf=c.spd=i*.074;
   telemetry(c,1/120,previous);pulse(c,1/120);
   if(c.gear!==gear)shifts++;
-  if(i>30){
+  if(spec.electric){
+   assert.equal(c.gear,1);assert.equal(c.heat,0);assert.equal(c.shiftTime,0);
+   if(!c.vf)assert.equal(c.rpm,0);
+  }else if(i>30){
    assert(c.heat>.35,spec.id+' flame dropout at '+i);
    assert(Math.abs(c.heat-heat)<.025,spec.id+' abrupt flash at '+i);
   }

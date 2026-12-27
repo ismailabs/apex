@@ -203,6 +203,7 @@ function createMix(ac,output){
  const ground=texture(buses.environment,'lowpass',180,.7);
  // Harmonic falloff, exhaust resonance, intake ratio, firing irregularity.
  const colours={
+   bolide:[2.65,690,.25,.205],huayra:[7.8,2640,1,.065],
    '499p':[4.6,1460,.5,.19],
    rb17:[6.9,2240,1,.09],solus:[5.9,1930,1,.145],m4gt3:[3.45,1020,.5,.27],
    z06gt3:[4.2,1130,.5,.32],f80:[4.55,1530,.5,.175],
@@ -221,8 +222,11 @@ function createMix(ac,output){
      const order=n/spec.cyl,fire=n%spec.cyl===0,bank=n%(spec.cyl/2)===0;
      const [falloff,,,rough]=colours[spec.id];
      const amp=(fire?1:bank?.56:rough*(.6+.4*Math.cos(n*1.37)))*Math.exp(-order/falloff);
+     // V12-R's six pulses per crank turn ring through equal-length headers.
+     // Reinforce their second and third harmonics over the softer bank orders.
+     const resonance=spec.id==='huayra'?(fire?(order===2?1.54:order===3?1.32:1):.56):1;
      const phase=n*(spec.base+spec.rear)+Math.sin(n*.87)*.34;
-     re[n]=amp*Math.cos(phase);im[n]=amp*Math.sin(phase);
+     re[n]=amp*resonance*Math.cos(phase);im[n]=amp*resonance*Math.sin(phase);
    }
    const w=ac.createPeriodicWave(re,im);waves.set(spec.id,w);return w;
  }
@@ -238,10 +242,12 @@ function createMix(ac,output){
    const peak=ac.createBiquadFilter();peak.type='peaking';peak.Q.value=1.15;peak.gain.value=6;
    filter.disconnect();filter.connect(peak);peak.connect(level);
    // Continuous, band-limited combustion instability on the driver's voice.
+   let crankNoise,bankNoise;
    if(bank){
      const wobble=ac.createBufferSource(),low=ac.createBiquadFilter();
      low.frequency.value=48;wobble.buffer=noiseBuffer;wobble.loop=true;
-     wobble.connect(low);low.connect(gain(body.osc.detune,265));low.connect(gain(bank.osc.detune,-415));wobble.start();
+     wobble.connect(low);crankNoise=gain(body.osc.detune,265);bankNoise=gain(bank.osc.detune,-415);
+     low.connect(crankNoise);low.connect(bankNoise);wobble.start();
    }
    // Reuse a low thump and a filtered spray of combustion noise per voice.
    const snap=texture(stereo,'bandpass',extra?1560:940,.66);
@@ -251,9 +257,36 @@ function createMix(ac,output){
      if(!c){set(level.gain,0);set(snap,0);set(thump,0);owner=null;return}
      if(owner!==c){owner=c;heardFire=c.fireId||0;last=c.gear||1}
      const m=c.spec;
-     if(m.id!==id){id=m.id;body.osc.setPeriodicWave(exhaust(m));bank?.osc.setPeriodicWave(exhaust(m));peak.frequency.value=colours[id][1];last=c.gear||1}
+     if(m.id!==id){
+       id=m.id;last=c.gear||1;
+       if(bank){
+         crankNoise.gain.value=m.electric?0:265;
+         bankNoise.gain.value=m.electric?0:-415;
+       }
+       if(m.electric){
+         body.osc.type='sine';if(bank)bank.osc.type='sine';
+         peak.frequency.value=1460;
+       }else{
+         body.osc.setPeriodicWave(exhaust(m));bank?.osc.setPeriodicWave(exhaust(m));
+         peak.frequency.value=colours[id][1];
+       }
+     }
      // During countdown the gearbox is stationary even if the driver blips.
      const speed=c.spd,load=count?(c.thr??0):c.load??.65;
+     // Four wheel motors. Reuse the driver's oscillators for rotor orders,
+     // inverter and reduction whine. Pitch follows wheel speed even on lift.
+     if(m.electric){
+       const drive=count?0:clamp(speed*3.6/m.gears[0],0,1),hz=53+drive*613;
+       set(stereo.pan,clamp(pan,-1,1));set(filter.frequency,820+drive*3300+load*950);
+       set(body.osc.frequency,hz,.025);
+       set(intake.osc.frequency,hz*2.007);set(intake.volume.gain,.11+.16*load);
+       if(bank){
+         set(bank.osc.frequency,hz*.5);set(bank.volume.gain,.33);
+         set(whine.osc.frequency,630+hz*3.5);set(whine.volume.gain,.026+.033*load);
+       }
+       set(level.gain,strength*(.008+.056*load+.041*drive),.034);
+       return;
+     }
      const predicted=m.gears.find(n=>speed*3.6<n)||m.gears.at(-1);
      const rpm=count?m.idle+(m.limit*.74-m.idle)*load:c.rpm||Math.max(m.idle,m.limit*speed*3.6/predicted);
      const rev=rpm/m.limit,cut=c.shiftTime>0;
@@ -261,8 +294,8 @@ function createMix(ac,output){
      set(body.osc.frequency,f,.014);
      set(intake.osc.frequency,f*m.cyl*colours[id][2],.018);
      if(bank){
-       set(bank.osc.frequency,f*(.498+.004*Math.sin(19*ac.currentTime)),.021);
-       set(bank.volume.gain,.47+.28*load);
+       set(bank.osc.frequency,f*(id==='huayra'?1.003:.498+.004*Math.sin(19*ac.currentTime)),.021);
+       set(bank.volume.gain,id==='huayra'?.28+.18*load:.47+.28*load);
      }
      set(intake.volume.gain,.075+.12*load);
      if(whine){
@@ -358,5 +391,5 @@ function setMute(m){
 }
 function updateAudio(){
  if(!AC||!mix)return;
- mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',weather.covered(pl),Graphics.level(),splitRace?pl2:null);
+ mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',!!pl&&weather.covered(pl),Graphics.level(),splitRace?pl2:null);
 }

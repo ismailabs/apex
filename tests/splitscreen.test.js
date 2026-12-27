@@ -9,8 +9,8 @@ const {
  SPLIT_MIN_H,
  isSplitViewportOk,
  resolveSplitDeviceChange,
- splitKeyboardInput
-} = new Function(m[1] + ';return{SPLIT_MIN_W,SPLIT_MIN_H,isSplitViewportOk,resolveSplitDeviceChange,splitKeyboardInput}')();
+ splitKeyboardInput,splitDefaults,validSplitKeys
+} = new Function(m[1] + ';return{SPLIT_MIN_W,SPLIT_MIN_H,isSplitViewportOk,resolveSplitDeviceChange,splitKeyboardInput,splitDefaults,validSplitKeys}')();
 
 // 1. Viewport minimum 1024 x 560 CSS pixels (desktop & scaled laptop friendly)
 assert.strictEqual(SPLIT_MIN_W, 1024);
@@ -45,8 +45,17 @@ assert.deepStrictEqual(resolveSplitDeviceChange(['gp:0', 'kbd'], 1, 'kbd'), ['gp
  assert.deepStrictEqual(p2, { th: 1, br: 0, st: 1, rate: 0, hb: false }, 'P2 keys move P2');
 }
 
+{
+ const changed=[{...splitDefaults[0],gas:'KeyI'},splitDefaults[1]];
+ assert(validSplitKeys(changed));
+ assert.equal(splitKeyboardInput({KeyI:1},0,changed).th,1);
+ assert.equal(splitKeyboardInput({KeyW:1},0,changed).th,0);
+ for(const gas of ['KeyF','KeyM','Escape','ArrowUp','Space','',null])assert(!validSplitKeys([{...splitDefaults[0],gas},splitDefaults[1]]));
+ assert(validSplitKeys(splitDefaults));
+}
+
 // 4. Required DOM hooks present (independent player maps, keyboard settings section)
-for (const id of ['modeSingleBtn', 'modeSplitBtn', 'splitSetup', 'p1InputSel', 'p2InputSel', 'carListP2', 'splitAiOnBtn', 'splitAiOffBtn', 'hudP2', 'map', 'map2', 'splitDivider', 'splitResizeWarn', 'splitEnd', 'keyboardSection', 'mirSingleChk', 'mirP1Chk', 'mirP2Chk']) {
+for (const id of ['modeSingleBtn', 'modeSplitBtn', 'splitSetup', 'p1InputSel', 'p2InputSel', 'carListP2', 'splitRivals', 'model2', 'prevP2', 'nextP2', 'hudP2', 'map', 'map2', 'splitDivider', 'splitResizeWarn', 'splitEnd', 'keyboardSection', 'mirSingleChk', 'mirP1Chk', 'mirP2Chk']) {
  assert(html.includes(`id="${id}"`), `Missing DOM element #${id}`);
 }
 assert(html.includes('drawMapFor(map2C,map2X,map2Base,map2T,pl2)'), 'P2 follow view must use the second car');

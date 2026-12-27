@@ -33,7 +33,7 @@ const assert=require('node:assert/strict');
    await page.goto(origin+'/register');
    await page.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready});
    if(upgrade){
-    assert((await page.evaluate(()=>caches.keys())).includes('apex-v38'));
+    assert((await page.evaluate(()=>caches.keys())).includes(fs.readFileSync(path.join(prior,'sw.js'),'utf8').match(/const CACHE_NAME = '([^']+)'/)[1]));
     prior=null;
     await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
    }
@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
     }
     throw Error('Worker activation timed out, caches '+JSON.stringify(await caches.keys()));
    },version);
-   for(const file of ['index.html','garage.js?v=39','vehicles.js?v=39','lobby-ui.js?v=39','graphics.js?v=38','garage.css?v=39','driver.js?v=39','paddock.js?v=39']){
+   for(const file of ['index.html','garage.js?v=41','vehicles.js?v=41','lobby-ui.js?v=41','graphics.js?v=38','effects.js?v=40','sound.js?v=41','dynamics.js?v=40','garage.css?v=41','driver.js?v=40','paddock.js?v=41']){
     assert(files.includes(origin+'/'+file),'uncached '+file);
    }
    assert(files.some(u=>u.endsWith('/three.min.js')),'missing cached Three.js');
@@ -58,7 +58,7 @@ const assert=require('node:assert/strict');
     console.error(await page.evaluate(()=>({three:!!window.THREE,garage:!!window.Garage,loading:document.getElementById('loading')?.innerText})));
     throw error;
    });
-   assert.equal(await page.evaluate(()=>CARS.length),17);
+   assert.equal(await page.evaluate(()=>CARS.length),20);
    await page.click('#onlineBtn');
    await page.waitForSelector('#onlineError');
    await page.click('#onlineBack');

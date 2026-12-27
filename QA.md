@@ -1,3 +1,84 @@
+## Loading, split garage, online rooms and driver pages | v41 | 27 December 2026
+
+### Local checks
+
+- [x] With `APEX_GPU=1`, `APEX_TRIO_TEST=1` and `APEX_E2E_TRACK=singapore`, `node --test --test-concurrency=1 tests/*.test.js` passed **42/42** with zero skips in 242.2 s. The preceding Monaco night rain run also passed 42/42. The 120 Hz simulation and nine Float32 snapshot fields remain unchanged.
+- [x] Playwright CLI and browser checks covered the HTTP garage, navigation, independent car and paint selection, controls, cameras, settings, weather, leader and guest layouts, and eight-driver room list. Checked 640 × 360 through 2560 × 1080, portrait and the 1024 × 560 split minimum, including scrolling and click targets. Repeated checks with `tools/browser-qa.js`, `--lobby`, `--weather` and `tools/garage-fit.js`. Touch and tilt inputs were simulated.
+- [x] `node tools/driver-qa.js` covered the signed-in profile pencil, cancel and save, fullscreen on both driver pages, keyboard binding changes, account saves, 140 paint choices, six fixed liveries and both player slots. Local account fixtures use a simulated session. `node tools/driver-db-qa.js` exercised grants, isolation, validation, both paint slots, minimum times and public ranking fields on disposable PostgreSQL.
+- [x] `node tools/file-qa.js` verified local file launch, driving, restart and Marina Bay. `node tools/cache-qa.js` checked upgrades from the v39 and v40 workers as well as clean installation. All 41 entries cached and the offline garage opened.
+- [x] Applied [hypercar_roster](supabase/migrations/20261227144241_hypercar_roster.sql) for release after local testing. Confirmed the hosted migration version and both validated checks for 14 paintable models in either slot and 20 record IDs. No production test accounts, room rows or timing records were inserted.
+
+### Loading
+
+`node tools/loading-qa.js` used three fresh Chrome contexts per revision at 1280 × 720, locally served r128, network services isolated, and the same machine. The comparison used the pre-redesign v40 working tree with all 20 cars. Percentages count actual completed tasks through first render. There is no synthetic clock. The script checks monotonic progress through 100%, absence of loader animations, and 1- and 32-car grids.
+
+| Median | v40 | v41 |
+|---|---:|---:|
+| Navigation to garage | 5,449 ms | 3,205 ms |
+| Main thread task time to garage | 4,759 ms | 2,990 ms |
+| JS heap after garbage collection | 14 MB | 6 MB |
+| Backing storage after collection | 41 MB | 5 MB |
+| Scene groups on opening | 41 | 2 |
+| Uploaded geometries / textures on opening | 24 / 6 | 24 / 6 |
+| First Classic solo load | 3,978 ms | 2,842 ms |
+| First 32-car grid on the same circuit after solo | 816 ms | 2,017 ms |
+
+The garage no longer builds an unused track and car fleet. The first AI grid now pays for those additional cars. Timing varied across these small samples. Memory columns cover JavaScript and backing buffers only. GPU allocation counts do not measure GPU time or total VRAM.
+
+### Full frames and networking
+
+Chrome with ANGLE D3D11 on Intel UHD Graphics (0x00008A56). `APEX_CAR=18`, `APEX_FRAMES=120`, `APEX_QUALITY=Medium`, `node tools/upgrade-qa.js after bench sunny`. Classic at 1280 × 720, 120 warm frames with cockpit mirrors, shadows and both views in split.
+
+| Bolide | FPS | p50 ms | p95 ms | p99 ms | Calls | Triangles |
+|---|---:|---:|---:|---:|---:|---:|
+| Solo | 60.1 | 16.7 | 16.8 | 16.8 | 207 | 166,681 |
+| 32 cars | 57.7 | 16.6 | 16.9 | 33.3 | 275 | 272,500 |
+| Split, 32 cars | 44.5 | 16.8 | 33.5 | 33.8 | 548 | 401,204 |
+
+- [x] Real PeerJS signalling and WebRTC data channels between separate Chrome processes with a local Supabase coordinator. The Singapore night rain and Monaco rain runs each delivered 600/600 loopback packets at 120 Hz with no rejects, p95 latency 2.0 and 1.6 ms respectively. In-race host/guest sends were 108/109 Hz and 104/103 Hz respectively, RTT 1–3 ms, zero rejects. This is local network timing.
+- [x] Changed circuit, weather, lap count, rapidly cycled cars, changed paint, readied and drove. Verified collision feedback, lightning, simulated channel failure and PeerJS recovery, results, return to lobby, rematch with remote paint, open Jesko roof and leader removal. Cars were placed near the finish to test results. The adaptive buffer tests include a full history wrap and bursty timing.
+- [ ] The 16.7 ms and 33.3 ms frame budgets are not guaranteed. Split p95 missed the fallback by 0.2 ms. Two concurrent browsers on this GPU recorded host/guest p95 of 50.7/49.4 ms in Singapore and 50.1/49.8 ms in Monaco rain. Physical mobile and controller testing, cross-network signed-in racing, NAT traversal via TURN and sustained eight-device play remain unverified.
+
+## Terzo Millennio, Bolide and Huayra R Evo • v40 • 27 December 2026
+
+### Models and source material
+
+All 14 supplied images and the manufacturer references below were used for visual and technical study. The geometry, details and engine sounds are procedural. No photographs, external model files or recordings are redistributed. Dimensions and telemetry for the concepts include estimates. The game retains the same 120 Hz arcade handling for all 20 cars.
+
+- [x] [Lamborghini Terzo Millennio](https://www.lamborghini.com/en-en/models/concept/terzo-millennio) — images 1–5. Graphite wedge with Y lamps, deep channels, carbon surfaces, copper wheel details and a single electric drive ratio. The motor sound follows wheel speed. There are no tailpipes, exhaust flames or vapour.
+- [x] [Bugatti Bolide](https://newsroom.bugatti.com/press-releases/bugatti-photo-release-the-bugatti-bolide-is-real) — images 6–11. The blue and carbon concept guided the body, covered wheels, X lights and W16.4 fin. The rear reference guided the wing and diffuser. Four outlets sit between the rear lamps.
+- [x] [Pagani Huayra R Evo Roadster](https://www.pagani.com/huayra-r-evo-roadster/) — images 12–14. White and gold No. 1, open roof panels around the central intake, exposed carbon, stalk mirrors, long tail, wing, diffuser and central quad exhaust. Six speeds and a [9,200 rpm limit](https://www.pagani.com/app/uploads/2024/02/Press-Release-Pagani-Huayra-R-Evo-ENG.pdf#page=5) drive the naturally aspirated V12 sound.
+
+### Checks
+
+- [x] With `APEX_GPU=1` and `APEX_TRIO_TEST=1`, `node --test --test-concurrency=1 tests/*.test.js` passed **42/42** in 224.6 s with zero skips. Original handling matched for 1,520 ticks per car. A previous concurrent software-rendered run timed out during guest loading.
+- [x] The local multiplayer coordinator and two Chrome processes used real WebRTC. Loopback delivered 600/600 snapshots at 120 Hz, p95 latency 1.6 ms. In race one the host and guest sent 71 and 63 Hz with zero rejects and frame p95 of 49.8 ms on both. Reconnect, results and return to lobby passed. After selecting the Terzo in the lobby, a Bolide raced a purple Huayra in the rematch. Both clients verified the remote model and paint. The fixture positions cars near the finish for results. The compatibility tag is `apex17`. The original roster indices and nine-float packets are unchanged.
+- [x] Playwright CLI in Chrome cycled all three models, applied purple, red and blue respectively, then restored Original with no console errors or warnings. A separate keyboard run drove each custom finish on Classic, Marina Bay in night rain and Spa respectively. It checked acceleration, cockpit, rear view, reset, audio and exhaust activity. After reload each retained its paint and ran against a differently painted copy at 1024 × 560 with independent rain effects.
+- [x] `node tools/driver-qa.js` covered 140 paint combinations, 14 factory finishes, six locked cars, both player slots and saved times. `node tools/driver-db-qa.js` checked both paint slots and records for all three new IDs on disposable PostgreSQL. The [constraint migration](supabase/migrations/20261227144241_hypercar_roster.sql) was tested locally at this stage. See v41 for its release.
+- [x] `node tools/file-qa.js` passed direct file startup, local driving, restart and Marina Bay. With `APEX_SOURCE` pointing to the previous worker, `node tools/cache-qa.js` checked v39 to v40 and a fresh v40 install. Both cached 41 files and loaded all 20 cars offline.
+- [x] `node tools/browser-qa.js --weather` found both headlight lenses on all 20 models. Combined night and rain, tunnel transitions, thunder, ambient sound, mute and navigation fit passed.
+- [x] `node tools/garage-fit.js http://127.0.0.1:8000/` checked garage sizing and hit targets at 640 × 360 through 2560 × 1080, portrait and minimum split. `node tools/vehicle-controls-qa.js` covered touch combinations, camera anchors, simulated gyro, portrait recovery and a 32-car field. Physical phone controls, sustained thermal performance and authenticated cross-network play remain unverified.
+- [x] With `ONLY=terzo,bolide,huayra`, `node tools/car-review.js v3 --rig --race` checked dimensions against game profiles, wheelbase, steering pivots, hands, lamps, exhaust positions, finite geometry, paint materials and both levels of vertex colours. Inspected showroom, track and cockpit views.
+- [x] Five-second Web Audio renders at 32 kHz with a shared acceleration and lift trace produced absolute peaks of 0.086, 0.385 and 0.392 in roster order. At a fixed 6,000 rpm the Bolide's firing peak was 800 Hz. The Pagani's peaks at 600, 1,200 and 1,800 Hz reflect its six firings per revolution and tuned upper harmonics. The stationary Terzo's base tone was 53 Hz.
+
+### Rendering measurements
+
+Chrome on Intel UHD Graphics (0x00008A56), ANGLE Direct3D 11, 1280 × 720, Medium, sunny Classic. Each run sampled 120 warmed cockpit frames including shadows, mirrors and both views in split-screen. Set `APEX_CAR` to 17, 18 or 19, `APEX_FRAMES=120` and `APEX_QUALITY=Medium` for `node tools/upgrade-qa.js trio bench sunny`. Calls and triangles are frame averages.
+
+| Car | Field | FPS | p50 ms | p95 ms | p99 ms | Calls | Triangles |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Terzo | Solo | 60.1 | 16.7 | 16.8 | 17.0 | 203 | 152,478 |
+| Terzo | 32 | 60.1 | 16.7 | 16.8 | 16.9 | 270 | 257,204 |
+| Terzo | 32 split | 59.6 | 16.7 | 16.8 | 16.9 | 522 | 374,035 |
+| Bolide | Solo | 58.6 | 16.7 | 16.8 | 33.4 | 204 | 165,398 |
+| Bolide | 32 | 59.6 | 16.7 | 16.9 | 17.0 | 275 | 272,063 |
+| Bolide | 32 split | 56.3 | 16.6 | 16.9 | 33.4 | 528 | 390,739 |
+| Huayra | Solo | 60.1 | 16.6 | 16.8 | 16.8 | 206 | 168,886 |
+| Huayra | 32 | 60.1 | 16.7 | 17.0 | 17.5 | 275 | 276,583 |
+| Huayra | 32 split | 48.7 | 16.7 | 33.4 | 33.9 | 542 | 400,956 |
+
+Median frame times met 16.7 ms. The Huayra split-screen p95 exceeded the 33.3 ms fallback target by 0.1 ms in this short sample. The isolated close models drew 45,892 / 54,446 / 57,932 triangles in 23 / 25 / 26 calls respectively. Medium distance used six calls per car. Distant cars used three calls and 1,284–1,340 triangles each.
+
 ## Driver pages and garage update • v39 • 27 December 2026
 
 ### Driver pages and racing

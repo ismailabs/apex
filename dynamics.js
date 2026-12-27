@@ -21,6 +21,11 @@ const Dynamics=(()=>{
   define('svj','Lamborghini','6.5 L V12',12,false,4.943,2.098,1.136,2.7,1725,.57,566,8700,350,[92,142,191,239,281,324,380]);
   define('valkyrie','Aston Martin','6.5 L V12 Hybrid',12,false,4.5,1.965,1.07,2.77,1345,.57,865,11100,355,[106,150,197,247,292,332,371]);
   define('m720s','McLaren','4.0 L V8 Twin Turbo Hybrid',8,true,4.543,1.93,1.196,2.67,1495,.58,530,8500,341,[93,142,192,240,284,322,368]);
+  // The electric concept uses estimated dimensions and a single reduction.
+  define('terzo','Lamborghini','Four electric wheel motors',0,false,4.86,2.12,1.08,3.02,1450,.52,900,18000,360,[360]);
+  Object.assign(profiles.terzo,{electric:true,idle:0});
+  define('bolide','Bugatti','8.0 L W16 Quad Turbo',16,true,4.76,2,1.01,2.75,1240,.58,1361,7100,390,[86,136,186,232,282,327,390]);
+  define('huayra','Pagani','6.0 L V12-R Evo',12,false,5.18,2.077,1.164,2.792,1060,.56,662,9200,350,[98,145,196,249,302,350]);
   profiles.mp44.openWheel=true;
   for(const id of ['w11','rb20','w16']){
     define(id,id==='rb20'?'Red Bull Racing':id==='w11'?'Aston Martin':'Mercedes-AMG','1.6 L V6 Turbo Hybrid',6,true,
@@ -42,7 +47,7 @@ const Dynamics=(()=>{
     else if(gear>1&&speed<m.gears[gear-2]*.84)gear--;
     if(gear!==c.gear){c.gear=gear;c.shiftTime=.075}
     c.load=c.thr;
-    const target=Math.max(speed/m.gears[gear-1],m.idle/m.limit+.35*c.load*Math.max(0,1-speed/65));
+    const target=m.electric?speed/m.gears[0]:Math.max(speed/m.gears[gear-1],m.idle/m.limit+.35*c.load*Math.max(0,1-speed/65));
     c.rpm+=(Math.min(target,1)*m.limit-c.rpm)*Math.min(1,dt*32);
     c.ax+=((c.vf-before)/dt-c.ax)*Math.min(1,dt*12);
     c.ay=-c.vl*(c.grip||0);

@@ -132,6 +132,26 @@ burstRing.push(sample(1, 102.5, 0), 1000.1);
 assert.strictEqual(burstRing.sample(1150, rendered), true);
 assert(rendered[1] >= 102.5 && rendered[1] <= 115, `burst extrapolation must stay bounded (got ${rendered[1]})`);
 
+// Healthy Wi-Fi saves a frame of delay only after sustained delivery.
+// Exercise the entire ring across wrap, then a burst and a cadence drop.
+{
+ const dt=1000/120, fast=codec.createSnapshotBuffer(48,{tickMs:dt,minDelayMs:24});
+ for(let seq=1;seq<=250;seq++){
+   fast.push(sample(seq,seq,0),2000+seq*dt);
+   if(seq===16)assert(fast.recommendedDelayMs>=36);
+ }
+ assert(Math.abs(fast.recommendedDelayMs-24.5)<.01);
+ for(let seq=203;seq<250;seq+=.25){
+   assert(fast.sample(2000+seq*dt,rendered));
+   assert(Math.abs(rendered[1]-seq)<.001,'wrapped interpolation at '+seq);
+ }
+ fast.push(sample(251,251,0),2000+251*dt+80);
+ assert(fast.recommendedDelayMs>48);
+ for(let seq=263;seq<500;seq+=4)fast.push(sample(seq,seq,0),2000+seq*dt);
+ assert(fast.recommendedDelayMs>70);
+ fast.reset();assert(fast.recommendedDelayMs>=36);
+}
+
 // 4b. 120 Hz 48-slot jitter-smoothed buffer & adaptive rate transitions (120 -> 60 -> 30 Hz)
 const defaultRing = codec.createSnapshotBuffer();
 assert.strictEqual(defaultRing.capacity, 48, 'default snapshot buffer holds 48 samples (400ms at 120 Hz)');

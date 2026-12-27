@@ -57,7 +57,7 @@ fs.mkdirSync(folder,{recursive:true});
       });
     },mobile);
     console.log('Lenses',lamps);
-    assert(lamps.length===17&&lamps.every(([,l,r])=>l&&r));
+    assert(lamps.length===20&&lamps.every(([,l,r])=>l&&r));
     const states=await p.evaluate(()=>{
       if(!weather.night||!weather.wet)throw Error('Missing combined condition');
       window.moveDriver=d=>{
@@ -234,9 +234,9 @@ fs.mkdirSync(folder,{recursive:true});
       console.log(name,'dimension ratios',length,height,width,base);
       assert(Math.abs(base-1)<.01&&Math.abs(length-1)<.06&&Math.abs(height-1)<.06&&Math.abs(width-1)<.13);
     }
-    for(let i=0;i<17;i++){
+    for(let i=0;i<20;i++){
       await p.evaluate(i=>pick(i),i);
-      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Attack','911 GT3 R rennsport','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50','M4 GT3 EVO','RB17','Solus GT','F80','Corvette Z06 GT3.R'];
+      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Attack','911 GT3 R rennsport','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50','M4 GT3 EVO','RB17','Solus GT','F80','Corvette Z06 GT3.R','Terzo Millennio','Bolide','Huayra R Evo'];
       assert.equal(await p.textContent('#model'),expected[i]);
       await snap('studio-'+i);
       for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
@@ -353,15 +353,15 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
  if(w===844){await p.evaluate(()=>toggleSettings(true));await snap('settings');await p.evaluate(()=>toggleSettings(false))}
 }
 await p.setViewportSize({width:900,height:510});
-for(let i=0;i<17;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
+for(let i=0;i<20;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
 
     }
     await p.evaluate(()=>{
  $('roomCondition').value='nightRain';
- $('start').hidden=true;$('online').hidden=false;$('onlineSignIn').hidden=true;
- for(const id of ['roomLobby','roomMapLine','startRaceBtn','lobbyMapPicker','retryPeersBtn'])$(id).hidden=false;
+ Garage.online(true);$('onlineSignIn').hidden=true;
+ for(const id of ['roomLobby','startRaceBtn','retryPeersBtn'])$(id).hidden=false;
  $('roomCode').textContent='2034';$('roomLobbySignedIn').textContent='Signed in as Long user name';$('roomMapName').textContent='Spa, Belgium';$('roomMessage').textContent='A player is reconnecting.';
- $('lobbyCarHost').append($('carList'));$('lobbyMapHost').append($('mapList'));
+ $('roomOutline').src='assets/spa.svg';
  const drivers=CARS.slice(0,8).map((c,i)=>({car_id:c.id,user_id:String(i),display_name:'Racer '+(i+1)}));
  $('roomPlayers').innerHTML=drivers.map(({car_id,user_id,display_name},i)=>'<li data-user-id="'+user_id+'"><i class="conn-dot connected"></i><button class="previewCar"><canvas width="160" height="72" data-car-id="'+car_id+'"></canvas></button><span class="driverInfo">'+display_name+'<small>'+CARS[i].name+'</small></span><span class="ready-pill">Not Ready</span><button class="kick-btn">Remove</button></li>').join('');
  pick(0);Garage.updateLobby(drivers,'0');
@@ -374,6 +374,18 @@ for(const [width,height] of [[640,360],[844,390],[1024,560],[1024,768],[768,1024
   const el=$(id),rect=el.getBoundingClientRect();
   return [id,rect.top.toFixed(),rect.bottom.toFixed(),$('online').scrollHeight-innerHeight,...[...el.querySelectorAll('button,select,input')].filter(b=>{
     const {top,bottom,right,left,width}=b.getBoundingClientRect();
+    const row=b.closest('#roomPlayers li');
+    if(row){
+      const rail=$('roomPlayers'),r=rail.getBoundingClientRect();
+      if(rail.scrollWidth>rail.clientWidth+1)return true;
+      if(bottom>r.bottom||top<r.top){
+        rail.scrollTop=row.offsetTop-rail.offsetTop;
+        const pos=b.getBoundingClientRect();
+        const hit=b.contains(document.elementFromPoint(pos.x+pos.width/2,pos.y+pos.height/2));
+        rail.scrollTop=0;
+        return !hit;
+      }
+    }
     return width&&(top<0||bottom>innerHeight||left<0||right>innerWidth||!b.contains(document.elementFromPoint((left+right)*.5,(top+bottom)*.5)));
   }).map(b=>b.id)];
  }));
@@ -386,12 +398,12 @@ for(const [width,height] of [[640,360],[844,390],[1024,560],[1024,768],[768,1024
    await p.waitForFunction(()=>$('lobbyStudio').dataset.carId==='mp44');
    await snap("lobby"+width);
    const canvas=p.locator('#lobbyStudio'),rect=await canvas.boundingBox();
-   const image=()=>canvas.evaluate(el=>el.toDataURL());
+   const image=()=>p.screenshot({clip:rect});
    const initial=await image();
    await p.mouse.move(rect.x+20,rect.y+30);await p.mouse.down();
    await p.mouse.move(rect.x+rect.width*.45,rect.y+30,{steps:4});await p.mouse.up();
    await p.waitForTimeout(220);
-   assert.notEqual(await image(),initial);
+   assert(!(await image()).equals(initial));
    await p.evaluate(()=>Garage.inspect('2'));
    await p.waitForFunction(()=>$('lobbyStudio').dataset.carId==='chiron');
    await p.evaluate(()=>Garage.updateLobby(window.fixtureDrivers.slice(0,2),'0'));

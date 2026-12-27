@@ -37,9 +37,6 @@ const roomLobby = $('roomLobby');
 const carList = $('carList');
 const mapList = $('mapList');
 const gameUI = window.APEX_MULTIPLAYER;
-const carHome = { parent: carList.parentNode, next: carList.nextSibling };
-const mapHome = { parent: mapList.parentNode, next: mapList.nextSibling };
-
 let currentUser = null;
 let activeRoomCode = '';
 let currentRoomStatus = 'lobby';
@@ -103,8 +100,10 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex16';
-let conditionPending = false;
+const SIM_VERSION = 'apex17';
+let conditionPending = false, mapPending = false, lapsPending = false;
+let carSync = null;
+const settingsPending = () => Boolean(carSync || mapPending || conditionPending || lapsPending);
 const VERSION_WARNING = 'Game versions differ. Everyone must reload Apex GP before racing.';
 const compatiblePeer = id => String(id).startsWith(SIM_VERSION + '-');
 const incompatible = players => players.some(p => p.user_id !== currentUser?.id && p.peer_id && !compatiblePeer(p.peer_id));
@@ -777,21 +776,39 @@ function ensureFastDataChannelDefaults() {
   proto.__apexFastPatched = true;
 }
 
+// Local races and profiles never need PeerJS, TURN credentials or ICE.
+function loadPeerLibrary() {
+  if (typeof window.Peer === 'function') return Promise.resolve(true);
+  return new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = $('peerLibrary').dataset.src;
+    script.onload = script.onerror = () => {
+      script.remove();
+      resolve(typeof window.Peer === 'function');
+    };
+    document.head.append(script);
+  });
+}
+
 async function ensurePeer() {
   ensureFastDataChannelDefaults();
   if (peer && !peer.destroyed) return peer;
   if (peerInitPromise) return peerInitPromise;
   if (!currentUser) return null;
-  if (typeof window.Peer !== 'function') {
-    setLobbyMessage('PeerJS could not load. Check your connection and reload.');
-    return null;
-  }
   peerInitPromise = (async () => {
-    const iceInfo = await fetchTurnIceServers().catch(() => ({
-      iceServers: DEFAULT_ICE_SERVERS,
-      hasTurn: false,
-      provider: 'stun-fallback',
-    }));
+    const [loaded, iceInfo] = await Promise.all([
+      loadPeerLibrary(),
+      fetchTurnIceServers().catch(() => ({
+        iceServers: DEFAULT_ICE_SERVERS,
+        hasTurn: false,
+        provider: 'stun-fallback',
+      })),
+    ]);
+    if (!loaded) {
+      const report = activeRoomCode ? setRoomMessage : setLobbyMessage;
+      report('PeerJS could not load. Check your connection and retry.');
+      return null;
+    }
     if ((peer && !peer.destroyed) || !currentUser) return peer;
     iceHasTurn = Boolean(iceInfo?.hasTurn);
     iceProvider = String(iceInfo?.provider || 'stun-only');
@@ -946,16 +963,15 @@ async function signOutFromOnline() {
 }
 
 function showSignIn() {
-  $('start').hidden = true;
-  onlineScreen.hidden = false;
+  window.Garage.online(true);
   signInPanel.hidden = false;
   lobbyHome.hidden = true;
   roomLobby.hidden = true;
 }
 
 function showLobbyHome(user, message = '') {
-  $('start').hidden = true;
-  onlineScreen.hidden = false;
+  void ensurePeer();
+  window.Garage.online(true);
   signInPanel.hidden = true;
   lobbyHome.hidden = false;
   roomLobby.hidden = true;
@@ -964,26 +980,22 @@ function showLobbyHome(user, message = '') {
 }
 
 function showRoomLobby() {
-  $('start').hidden = true;
-  onlineScreen.hidden = false;
+  window.Garage.online(true);
   signInPanel.hidden = true;
   lobbyHome.hidden = true;
   roomLobby.hidden = false;
   if (currentUser) updateSignedInBars(currentUser);
-  if (carList.parentNode !== $('lobbyCarHost')) $('lobbyCarHost').append(carList);
-  if (mapList.parentNode !== $('lobbyMapHost')) $('lobbyMapHost').append(mapList);
+
 }
 
 function returnToMenu() {
-  onlineScreen.hidden = true;
-  $('start').hidden = false;
+  window.Garage.online(false);
 }
 
 function restorePickers() {
   resetRoofs();
   window.Garage.clearLobby();
-  carHome.parent.insertBefore(carList, carHome.next);
-  mapHome.parent.insertBefore(mapList, mapHome.next);
+
 }
 
 function closeRoomView(clearStorage = true) {
@@ -998,7 +1010,8 @@ function closeRoomView(clearStorage = true) {
   pendingLeaderRaceClock = null;
   pendingReconnectClaim = false;
   startRacePending = false;
-  readyPending = false;
+  readyPending = mapPending = conditionPending = lapsPending = false;
+  carSync = null;
   realtimeSubscribed = false;
   currentRoomStatus = 'lobby';
   if (unsubscribeRoom) unsubscribeRoom();
@@ -1073,7 +1086,7 @@ function updateLobbyActionButtons() {
   readyBtn.textContent = readyPending ? 'Syncing…' : myReady ? 'Not Ready' : 'Ready';
   readyBtn.classList.toggle('go', myReady && !readyPending);
   readyBtn.classList.toggle('sec', !myReady || readyPending);
-  readyBtn.disabled = incompatible(roomPlayers) || !activeRoomCode || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby';
+  readyBtn.disabled = settingsPending() || incompatible(roomPlayers) || !activeRoomCode || readyPending || onlineRaceActive || onlineRaceStartPending || currentRoomStatus !== 'lobby';
 
   const localOpen = Boolean(peer?.open && !peer.destroyed);
   const anyUnconnected = !localOpen || roomPlayers.some(player => player.user_id !== currentUser?.id && !peerLinkOpen(player.user_id));
@@ -1092,7 +1105,7 @@ function updateLobbyActionButtons() {
     { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
   startBtn.hidden = false;
-  startBtn.disabled = conditionPending || incompatible(roomPlayers) || !readiness.canStart;
+  startBtn.disabled = settingsPending() || incompatible(roomPlayers) || !readiness.canStart;
   hint.hidden = readiness.canStart;
   if (!readiness.canStart) hint.textContent = readiness.reason;
 }
@@ -1374,7 +1387,7 @@ function renderPlayers(room, players) {
     list.append(row);
     if (previous && previous === row.dataset.userId) row.querySelector('.previewCar').focus({preventScroll:true});
   }
-  window.Garage.updateLobby(players, currentUser?.id);
+  if (currentRoomStatus === 'lobby') window.Garage.updateLobby(players, currentUser?.id);
   refreshConnectionDots();
 }
 
@@ -1411,11 +1424,12 @@ function renderRoomState(code, state, error) {
   const lapCount = Number.isInteger(room.lap_count) && room.lap_count >= 1 && room.lap_count <= 20 ? room.lap_count : 3;
   if (!conditionPending) $('roomCondition').value = room.condition || 'sunny';
   $('roomCondition').disabled = conditionPending || !isLeader || room.status !== 'lobby';
-  $('roomLapCount').value = String(lapCount);
-  $('roomLapCount').disabled = !isLeader || room.status !== 'lobby';
-  $('roomMapName').textContent = gameUI.getMapName(room.map_id);
-  $('roomMapLine').hidden = false;
-  $('lobbyMapPicker').hidden = !isLeader || room.status !== 'lobby';
+  if (!lapsPending) $('roomLapCount').value = String(lapCount);
+  $('roomLapCount').disabled = lapsPending || !isLeader || room.status !== 'lobby';
+  $('roomMapName').textContent = gameUI.getMapName(room.map_id).split(',')[0];
+  $('roomOutline').src = 'assets/' + room.map_id + '.svg';
+  $('roomCircuit').disabled = !isLeader || room.status !== 'lobby' || mapPending;
+  $('roomCircuit').title = isLeader ? 'Choose circuit' : 'The host chooses the circuit';
   renderPlayers(room, players);
 
   if (firstRoomUpdate) {
@@ -1424,10 +1438,12 @@ function renderRoomState(code, state, error) {
     firstRoomUpdate = false;
   }
   syncRoofs(players);
-  if (isLeader && room.status === 'lobby' && room.map_id !== gameUI.getSelectedMapId()) {
+  if (!mapPending && isLeader && room.status === 'lobby' && room.map_id !== gameUI.getSelectedMapId()) {
     gameUI.selectMapId(room.map_id);
   }
   if (room.status === 'racing') {
+    if (!$('paintShop').hidden) window.Garage.closePanel();
+    if (!$('picker').hidden) $('closePicker').click();
     if (incompatible(players)) { setRoomMessage(VERSION_WARNING); return; }
     if (claimOnlineRaceStart(room.status)) {
       const generation = onlineRaceStartGeneration;
@@ -1451,7 +1467,7 @@ function renderRoomState(code, state, error) {
     if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
     if (roomLobby.hidden || onlineScreen.hidden) showRoomLobby();
   }
-  lastMapSent = room.map_id;
+  if (!mapPending) lastMapSent = room.map_id;
   if (room.status !== 'racing' && !startRacePending) setRoomMessage('');
   else if (onlineRaceActive) setRoomMessage('The race has started.');
   else if (onlineRaceStartPending) setRoomMessage('Waiting for the shared start time…');
@@ -1613,7 +1629,7 @@ onAuth((user, event, session) => {
     }
     return;
   }
-  void ensurePeer();
+  if (activeRoomCode) void ensurePeer();
   let continueToLobby = false;
   try {
     continueToLobby = sessionStorage.getItem('apexOnlineSignIn') === '1';
@@ -1673,6 +1689,7 @@ $('roomCodeInput').addEventListener('input', event => {
   $('joinRoomBtn').disabled = !isValidRoomCode(event.target.value) || operationPending;
 });
 
+$('joinForm').addEventListener('submit', event => event.preventDefault());
 $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
   gameUI.prepareOnlineControls();
   const code = $('roomCodeInput').value;
@@ -1686,26 +1703,64 @@ $('joinRoomBtn').addEventListener('click', () => runRoomAction(async () => {
   await openRoom(code);
 }));
 
+$('copyRoom').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('roomCode').textContent);
+    setRoomMessage('Room code copied.');
+  } catch {
+    setRoomMessage('Room code ' + $('roomCode').textContent);
+  }
+});
+
+// Serialize changes. If the driver scrolls while a write is in flight, send
+// only the latest selection next. A late response cannot revert a newer car.
 carList.addEventListener('click', async event => {
   if (!activeRoomCode || currentRoomStatus !== 'lobby' || !event.target.closest('button')) return;
+  window.Garage.inspect(currentUser.id);
+  if (carSync) return;
+  const request = carSync = { code: activeRoomCode };
+  updateLobbyActionButtons();
   try {
-    window.Garage.inspect(currentUser?.id);
-    await updateMe(gameUI.getSelectedCarId());
+    let sent;
+    do {
+      sent = gameUI.getSelectedCarId();
+      await updateMe(sent);
+      if (carSync !== request || currentRoomStatus !== 'lobby') return;
+    } while (sent !== gameUI.getSelectedCarId());
+    await pollRoomState(request.code);
   } catch (error) {
+    if (carSync !== request) return;
+    const me = roomPlayers.find(p => p.user_id === currentUser.id);
+    if (me) gameUI.selectCarId(me.car_id);
     setRoomMessage(friendlyError(error));
+  } finally {
+    if (carSync === request) {
+      carSync = null;
+      updateLobbyActionButtons();
+    }
   }
 });
 
 mapList.addEventListener('click', async event => {
-  if (!activeRoomCode || !isLeader || currentRoomStatus !== 'lobby' || !event.target.closest('button')) return;
+  if (!activeRoomCode || !isLeader || mapPending || currentRoomStatus !== 'lobby' || !event.target.closest('button')) return;
   const mapId = gameUI.getSelectedMapId();
   if (mapId === lastMapSent) return;
-  lastMapSent = mapId;
+  const code = activeRoomCode;
+  mapPending = $('roomCircuit').disabled = true;
+  updateLobbyActionButtons();
   try {
     await setMap(mapId);
+    if (activeRoomCode === code) lastMapSent = mapId;
   } catch (error) {
-    lastMapSent = '';
+    gameUI.selectMapId(lastMapSent);
     setRoomMessage(friendlyError(error));
+  } finally {
+    if (activeRoomCode === code) {
+      mapPending = false;
+      $('roomCircuit').disabled = !isLeader || currentRoomStatus !== 'lobby';
+      updateLobbyActionButtons();
+      void pollRoomState(code);
+    }
   }
 });
 
@@ -1721,8 +1776,13 @@ $('readyBtn').addEventListener('click', async () => {
     // the shared countdown even if one device takes several seconds to load.
     if (nextReady && lastMapSent) {
       const code = activeRoomCode;
-      await gameUI.prepareOnlineMap(lastMapSent);
+      const map = lastMapSent, condition = $('roomCondition').value;
+      await gameUI.prepareOnlineMap(map);
       if (code !== activeRoomCode || currentRoomStatus !== 'lobby') return;
+      if (map !== lastMapSent || condition !== $('roomCondition').value) {
+        setRoomMessage('Race settings changed. Check the new settings and ready up again.');
+        return;
+      }
     }
     const confirmed = await setReady(nextReady);
     const confirmedReady = confirmed ? Boolean(confirmed.ready) : nextReady;
@@ -1768,7 +1828,7 @@ $('startRaceBtn').addEventListener('click', async () => {
     Boolean(peer?.open && !peer.destroyed),
     { readyPending, startPending: startRacePending, roomStatus: currentRoomStatus },
   );
-  if (conditionPending || !activeRoomCode || !isLeader || incompatible(roomPlayers) || !readiness.canStart) return;
+  if (settingsPending() || !activeRoomCode || !isLeader || incompatible(roomPlayers) || !readiness.canStart) return;
   gameUI.prepareOnlineControls();
   startRacePending = true;
   updateLobbyActionButtons();
@@ -1814,13 +1874,14 @@ $('roomCondition').addEventListener('change', async event => {
   const select = event.currentTarget;
   if (!isLeader || currentRoomStatus !== 'lobby' || conditionPending) return;
   conditionPending = select.disabled = true;
-  $('startRaceBtn').disabled = true;
+  updateLobbyActionButtons();
   try {
     await setRaceCondition(select.value);
   } catch (error) {
     setRoomMessage(friendlyError(error));
   } finally {
     conditionPending = false;
+    updateLobbyActionButtons();
     if (activeRoomCode) void pollRoomState(activeRoomCode);
   }
 });
@@ -1828,7 +1889,8 @@ $('roomCondition').addEventListener('change', async event => {
 $('roomLapCount').addEventListener('change', async event => {
   const select = event.currentTarget;
   const lapCount = Number(select.value);
-  select.disabled = true;
+  lapsPending = select.disabled = true;
+  updateLobbyActionButtons();
   setRoomMessage('Updating race laps…');
   try {
     await setRaceLaps(lapCount);
@@ -1837,6 +1899,8 @@ $('roomLapCount').addEventListener('change', async event => {
     setRoomMessage(friendlyError(error));
     void pollRoomState(activeRoomCode);
   } finally {
+    lapsPending = false;
+    updateLobbyActionButtons();
     select.disabled = !isLeader || currentRoomStatus !== 'lobby';
   }
 });

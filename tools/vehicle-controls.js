@@ -11,7 +11,7 @@ async page=>{
   await click('#prevCar');
   expect(await page.evaluate(start=>selected===start,start),'garage previous');
   await click('#carLabel');await click('#swatches [aria-label="Blue"]');await click('#paintBack');
-  for(let i=0;i<17&&await page.evaluate(()=>selected!==7);i++)await click('#nextCar');
+  for(let i=0;i<20&&await page.evaluate(()=>selected!==7);i++)await click('#nextCar');
   await page.selectOption('#opponents','solo');
   await click('#goBtn');
   await page.waitForFunction(()=>S==='race');

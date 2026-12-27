@@ -107,3 +107,10 @@ assert(html.includes('mapList'), 'index.html must contain mapList');
 assert(html.includes('pickMap'), 'index.html must contain pickMap');
 
 console.log('maps tests passed');
+
+// The garage skips building racing lines just to display track lengths.
+{
+ const source=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const metres=Function('return '+source.match(/const pathMetres=(\{[^;]+\})/)[1])();
+ for(const track of MAPS.LIST)assert.strictEqual(metres[track.id],Math.round(MAPS.buildTrackData(track).LEN));
+}

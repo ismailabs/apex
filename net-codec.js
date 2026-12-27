@@ -97,7 +97,12 @@
       get jitterMs() { return jitterMs; },
       get lastArrivalTime() { return lastArrivalTime; },
       get recommendedDelayMs() {
-        const raw = 24 + jitterMs * 2.5 + tickIntervalEstimateMs * 1.5;
+        // After a stable high-rate window, spend less time buffering. Taper
+        // the saving to zero on jittery links or at 60 Hz and below.
+        const steady = tickMs && count >= 24
+          ? Math.max(0, Math.min(1, (1000 / 60 - tickIntervalEstimateMs) / 6, (6 - jitterMs) / 4))
+          : 0;
+        const raw = 24 - 12 * steady + jitterMs * 2.5 + tickIntervalEstimateMs * 1.5;
         return Math.max(minDelayMs, Math.min(maxDelayMs, raw));
       },
       get effectiveHz() {
@@ -239,16 +244,19 @@
           copySample(oldest, out);
           return true;
         }
-        let previous = oldest;
-        for (let n = 1; n < count; n++) {
-          const next = (oldest + n) % capacity;
-          if (targetTime <= times[next]) {
-            const span = times[next] - times[previous];
-            const fraction = span > 0 ? Math.max(0, Math.min(1, (targetTime - times[previous]) / span)) : 0;
-            writeBetween(previous, next, fraction, out);
-            return true;
+        // Render and collision queries normally target the last few samples.
+        // Search backwards so 120 Hz collision sampling skips older history.
+        if (targetTime <= times[head]) {
+          let next = head;
+          for (let n = 1; n < count; n++) {
+            const previous = (next - 1 + capacity) % capacity;
+            if (targetTime > times[previous]) {
+              const span = times[next] - times[previous];
+              writeBetween(previous, next, span > 0 ? (targetTime - times[previous]) / span : 0, out);
+              return true;
+            }
+            next = previous;
           }
-          previous = next;
         }
         const latest = head;
         if (count < 2) { copySample(latest, out); return true; }

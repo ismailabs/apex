@@ -9,7 +9,7 @@ ${part('const TOTAL_CARS=', '\n')}
 const STEP=1/120,impact=(c,x,z,nx,nz,speed)=>{if(speed>3)contacts++},splitRace=false,S='race',order=[],obstacles=[],LAPS=laps;
 const damp=(k,dt)=>1-Math.exp(-k*dt),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 ${part('const dA=','let seed=')}
-${part('let P,N,LEN','applyTrack(APEX_MAPS')}
+${part('let P,N,LEN','function setTrack(')}
 applyTrack(td);
 ${part('const gridIdx=','\n')}
 ${part('const AI_SPEC=','const ALT_LIV=')}

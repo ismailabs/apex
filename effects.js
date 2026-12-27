@@ -132,6 +132,7 @@ function impact(c,x,z,nx,nz,speed,slide=0){
   puff(x,y,z,nx*1.45,1+i*.9,nz*1.45,.11+i*.019,.5,1.6,i<2?yellow:flame,.91,2);
 }
 function exhaustPulse(c,dt){
+ if(c.spec.electric){c.flow=c.heat=c.plume=c.burst=c.boost=0;return}
  const load=c.load||0,rev=clamp((c.rpm||0)/c.spec.limit,0,1);
  const shift=c.gear>c.lastGear&&c.gear>=3&&c.vf>20&&Math.max(load,c.lastLoad)>.38;
  // Keep the lift detector armed through a progressive trigger release.
@@ -192,7 +193,7 @@ function attachedEffects(c,q,dt){
  }
  const root=m.shell||m.body,heat=c.heat||0,flow=c.flow||.11,phase=c.phase||0;
  const stage=c.plume||0,smoke=c.gear===2?1:c.gear===1?.38:.22;
- const vapor=distance<35||heat>.14;
+ const vapor=m.outlets.length>0&&(distance<35||heat>.14);
  if(vapor)c.vapour=(c.vapour||0)+dt*(5+flow*(10+smoke*22))*(distance>12?.32:1);
  const emit=vapor&&c.vapour>=1;
  if(emit)c.vapour%=1;

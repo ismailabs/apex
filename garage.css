@@ -30,7 +30,7 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #start #model{font-size:min(7.4vw,13vh);font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:.85vh 0 3.5vh;font-style:normal;color:white;text-transform:uppercase;overflow-wrap:normal}
 .arrows{gap:5px;pointer-events:auto;width:max-content}
 #start .arrows button{height:clamp(38px,6vh,62px);padding-inline:1.3vw;background:#212a35de}
-#start .arrows button:not(#carLabel){font:400 28px/1 Arial;min-width:40px}
+#start .arrows button:not(:is(#carLabel,#paintP2)){font:400 28px/1 Arial;min-width:40px}
 #gridSetup{position:absolute;left:var(--edge);right:var(--edge);bottom:max(8vh,env(safe-area-inset-bottom));height:clamp(61px,12.5vh,144px);background:#111820f5;border:1px solid #ffffff24;box-shadow:0 18px 50px #0006}
 #start #gridSetup>*{background:none;flex:1;text-align:left;height:100%;padding:0 1.65vw;border:none;border-right:1px solid #ffffff25;border-radius:0;margin:0}
 #start #chooseMap{flex:1.75;display:flex;align-items:center;gap:1vw}
@@ -45,22 +45,17 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 
 #start #startGyroBtn{background:none;padding:0;border:0;font-size:inherit}
 #splitWarn,#ctrlHint{display:none}
-#picker,#splitSetup,.gbox,#online .box,#end .box{background:linear-gradient(115deg,#1a202a,#0e131b 75%);border:1px solid #ffffff30;border-top:3px solid var(--acc);box-shadow:0 22px 80px #0009}
+#picker,.gbox,#online .box,#end .box{background:linear-gradient(115deg,#1a202a,#0e131b 75%);border:1px solid #ffffff30;border-top:3px solid var(--acc);box-shadow:0 22px 80px #0009}
 #picker{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(86vw,1040px);padding:2vw;z-index:4;box-shadow:0 0 0 100vmax #040710ba}
 .pickerTitle{justify-content:space-between;font-size:clamp(22px,2.6vw,48px);text-transform:uppercase;font-style:normal;margin-bottom:2vh}
 #closePicker{padding:.6em 1em}
 #picker .lv{grid-template-columns:repeat(5,minmax(0,1fr))}
-#picker #carList{grid-template-columns:repeat(4,minmax(0,1fr))}
+#picker :is(#carList,#carListP2){grid-template-columns:repeat(4,minmax(0,1fr))}
 #start #picker .lv button{min-height:10vh}
-#start .lv button.on,#start .splitCars button.on{background:#2b3441;border-color:var(--c,var(--acc))}
+#start .lv button.on{background:#2b3441;border-color:var(--c,var(--acc))}
 #mapList button{aspect-ratio:auto;display:flex;align-items:center;flex-direction:column;justify-content:center}
 #mapList img{height:min(13vh,9vw);width:90%;object-fit:contain}
 #mapList b{position:static;background:none;font-size:clamp(13px,1.4vw,22px);padding:5px 0}
-#splitSetup{position:absolute;right:var(--edge);width:34vw;top:45%;transform:translateY(-50%);padding:1.3vw;box-sizing:border-box}
-#start .splitCol{min-width:0}
-#start .splitCol button{font-size:clamp(13px,1.13vw,19px);padding:.5em .15em;min-height:36px}
-#start.splitMenu #model{font-size:min(4.6vw,9vh)}
-.splitMenu #spinZone{left:24%;right:39%}
 #settingsPanel .gbox{max-width:820px;display:grid;grid-template-columns:27% 1fr;gap:10px 20px;grid-template-rows:auto minmax(0,1fr) auto;height:min(87vh,620px);overflow:hidden}
 .ghead,#raceActions{grid-column:1/-1}
 .gbox>nav,.gbox>section{overflow:auto;min-height:0}
@@ -74,19 +69,6 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #online{align-items:center;padding:var(--header) var(--edge) 2vh}
 #online .box,#end .box{box-sizing:border-box;padding:min(3vh,2vw);width:min(600px,80vw);margin:auto 0}
 #online h1{font-size:clamp(28px,7vh,68px);margin:0;font-style:normal}
-#online #roomLobby{width:100%;max-width:1240px;margin:auto;padding:1.6vh 2vw}
-#roomLobby h1,#roomLobby #roomCode,#roomLobby .accountBar,#roomLobby .lapSetting{display:inline-flex;vertical-align:middle;margin:0 2vw 0 0;align-items:center}
-#roomLobby h1,#roomLobby #roomCode{font-size:clamp(22px,5vh,48px)}
-#roomPlayers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2vw;max-width:none;margin:1vh 0}
-#roomPlayers li{padding:.5vh 2px;gap:.45vw;font-size:clamp(12px,2.3vh,20px)}
-#roomPlayers li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#roomLobby .lv{margin:0 0 1vh}
-#lobbyCarHost #carList{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media(max-width:900px){
- #roomLobby #carList button{padding:1px;line-height:1.02;font-size:clamp(11px,1.55vw,13px)}
- #lobbyCarHost #carList{gap:2px}
-}
-#lobbyMapHost #mapList{grid-template-columns:repeat(8,minmax(0,1fr))}
 #mapList button b{white-space:normal;overflow-wrap:anywhere}
 #mapList .circuitFlag,#chooseMap .circuitFlag,.driverPage svg.circuitFlag{stroke:none;fill:none;display:inline-block;vertical-align:.01em;width:1.32em;height:.88em;border-radius:2px;margin-right:.36em;color:white;box-shadow:0 0 0 1px #ffffff45}
 #mapList .routeCredit{grid-column:1/-1;color:#afbed1;text-align:right;font-size:12px;line-height:1.15}
@@ -96,15 +78,10 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #start #picker #mapList{grid-template-columns:repeat(4,minmax(0,1fr));max-height:72dvh;overflow-y:auto}
 #start #picker #mapList .routeCredit{grid-column:1/-1;align-self:center;text-align:center}
 @media(max-width:850px){
- #lobbyMapHost #mapList{grid-template-columns:repeat(4,minmax(0,1fr))}
- #lobbyMapHost #mapList .routeCredit{grid-column:1/-1;align-self:center;text-align:center;font-size:10px}
  #start #gridSetup #circuit{font-size:clamp(11px,1.8vw,15px);white-space:normal;line-height:1.05}
 }
-#lobbyMapHost img{height:8vh}
-#roomLobby .lv button{font-size:clamp(13px,2vh,20px);min-height:5vh}
 #online p,#online .btnRow,#online .accountBar{margin-block:1vh;min-height:0}
 #online p:empty{display:none}
-#roomLobby .btnRow button{padding:1vh 1vw;font-size:clamp(15px,2.4vh,24px)}
 #perf{position:absolute;left:50%;top:11%;transform:translateX(-50%);color:white;background:transparent;text-shadow:0 1px 3px #000;padding:4px 10px;pointer-events:none;z-index:6}
 .hud,#map,#spectateBar{background:linear-gradient(115deg,#080d15f5,#0b1321c9);border-left-width:3px;border-radius:2px}
 .hud b,#lights,#pos,.splitRank{font-style:normal}
@@ -121,16 +98,8 @@ body.mobile #lights{top:30%}
  #gridSetup small,#gridSetup label{letter-spacing:.04em}
 }
 @media(max-height:610px),(max-width:780px){
- #online #roomLobby{padding:1vh 1.25vw}
- #roomLobby .lv{gap:4px}
- #roomLobby .lv button,#roomLobby .lvLabel,#roomLobby p,#roomLobby .accountBar,#roomLobby #mapList b,#roomPlayers li,#roomPlayers .ready-pill,#roomPlayers .kick-btn{font-size:12px;padding:2px;margin:0}
- #roomLobby .lvLabel,#lobbyMapHost img,#roomLobby h1{display:none}
- #roomLobby .lv button{min-height:7vh}
- #roomLobby #mapList small{font-size:11px;line-height:1}
  #roomLobby select,#roomCodeInput,#online .sec,#online .go{padding:5px 10px;font-size:15px}
  #online p{font-size:15px}
- #roomLobby .accountBar{max-width:36%;white-space:nowrap;overflow:hidden}
- #roomLobby .accountBar span{overflow:hidden;text-overflow:ellipsis}
  .gbox>nav button{font-size:14px;padding:7px}
  .ghead,#raceActions,#raceActions .gactions{margin:0;padding:0}
  #raceActions h3{display:none}
@@ -148,38 +117,12 @@ body.mobile #lights{top:30%}
  #gridSetup{display:grid;grid-template-columns:1.3fr 1fr;height:17vh}
  #start #gridSetup>*{padding-inline:3vw}
  #outline{display:none}
- #picker .lv,#picker #carList{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #picker .lv,#picker :is(#carList,#carListP2){grid-template-columns:repeat(2,minmax(0,1fr))}
  #online .box{width:100%}
- #roomPlayers{grid-template-columns:1fr}
- #roomLobby .lv button{min-height:4.8vh}
- #roomLobby .accountBar{max-width:95%}
 }
 
-.splitCol select{font-size:14px}
-.splitRow label{font-size:12px}
 .gbox>nav{grid-column:1;grid-row:2}
 .gbox>section{grid-column:2;grid-row:2}
-@media (max-height:460px){
- #online:has(#roomLobby:not([hidden])){padding-top:4px;padding-bottom:4px;padding-right:max(58px,env(safe-area-inset-right));padding-left:max(10px,env(safe-area-inset-left))}
- #roomLobby #roomPlayers{margin:2px 0}
- #roomLobby .accountBar{margin:0}
- #roomLobby #roomMapLine{margin:0 0 2px}
- #roomLobby .btnRow{margin:3px 0}
- #roomLobby #roomMessage{line-height:1.1}
-}
-#roomLobby #roomMessage{max-height:2.25em;overflow:auto}
-@media(max-height:450px) and (max-width:850px){
- #online #roomLobby{padding-block:2px}
- #roomLobby #mapList{gap:2px;margin:1px 0}
- #roomLobby #mapList .routeCredit{line-height:1}
- #roomLobby #carList button{min-height:22px}
- #roomLobby #roomPlayers li{line-height:1.1}
- #roomLobby #mapList button{flex-direction:row;gap:4px;padding:0;min-height:24px}
- #roomLobby #mapList b,#roomLobby #mapList small{margin:0;padding:0;line-height:1;letter-spacing:0}
- #roomLobby #mapList small{white-space:nowrap}
- #roomLobby #roomPlayers li{padding-block:0}
- #roomLobby #carList{margin:2px 0}
-}
 #end .box{display:flex;flex-direction:column;max-height:calc(100dvh - 42px);width:min(720px,92vw)}
 #end #singleEnd,#end #splitEnd,#end .endActions{flex-shrink:0}
 #end #table{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#69788a #121923;margin:1vh 0}
@@ -216,9 +159,9 @@ body.mobile #lights{top:30%}
 #settingsBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M14 17H5%22 /%3E %3Cpath d=%22M19 7h-9%22 /%3E %3Ccircle cx=%2217%22 cy=%2217%22 r=%223%22 /%3E %3Ccircle cx=%227%22 cy=%227%22 r=%223%22 /%3E%3C/svg%3E")}
 #fsBtn,#fsSettingsBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M8 3H5a2 2 0 0 0-2 2v3%22 /%3E %3Cpath d=%22M21 8V5a2 2 0 0 0-2-2h-3%22 /%3E %3Cpath d=%22M3 16v3a2 2 0 0 0 2 2h3%22 /%3E %3Cpath d=%22M16 21h3a2 2 0 0 0 2-2v-3%22 /%3E%3C/svg%3E")}
 #fsBtn[aria-pressed=true],#fsSettingsBtn[aria-pressed=true]{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M8 3v3a2 2 0 0 1-2 2H3%22 /%3E %3Cpath d=%22M21 8h-3a2 2 0 0 1-2-2V3%22 /%3E %3Cpath d=%22M3 16h3a2 2 0 0 1 2 2v3%22 /%3E %3Cpath d=%22M16 21v-3a2 2 0 0 1 2-2h3%22 /%3E%3C/svg%3E")}
-#prevCar,#tLeft{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m15 18-6-6 6-6%22 /%3E%3C/svg%3E")}
-#nextCar,#tRight,#spectateNextBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m9 18 6-6-6-6%22 /%3E%3C/svg%3E")}
-#carLabel{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8%22 /%3E %3Cpath d=%22M7 14h.01%22 /%3E %3Cpath d=%22M17 14h.01%22 /%3E %3Crect width=%2218%22 height=%228%22 x=%223%22 y=%2210%22 rx=%222%22 /%3E %3Cpath d=%22M5 18v2%22 /%3E %3Cpath d=%22M19 18v2%22 /%3E%3C/svg%3E")}
+#prevCar,#prevP2,#tLeft{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m15 18-6-6 6-6%22 /%3E%3C/svg%3E")}
+#nextCar,#nextP2,#tRight,#spectateNextBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m9 18 6-6-6-6%22 /%3E%3C/svg%3E")}
+:is(#carLabel,#paintP2){--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8%22 /%3E %3Cpath d=%22M7 14h.01%22 /%3E %3Cpath d=%22M17 14h.01%22 /%3E %3Crect width=%2218%22 height=%228%22 x=%223%22 y=%2210%22 rx=%222%22 /%3E %3Cpath d=%22M5 18v2%22 /%3E %3Cpath d=%22M19 18v2%22 /%3E%3C/svg%3E")}
 #goBtn,#startRaceBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528%22 /%3E%3C/svg%3E")}
 #spinHint{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22m18 8 4 4-4 4%22 /%3E %3Cpath d=%22M2 12h20%22 /%3E %3Cpath d=%22m6 8-4 4 4 4%22 /%3E%3C/svg%3E")}
 #closePicker,#settingsClose{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M18 6 6 18%22 /%3E %3Cpath d=%22m6 6 12 12%22 /%3E%3C/svg%3E")}
@@ -241,14 +184,14 @@ body.mobile #lights{top:30%}
 #startGyroBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%226%22 y=%222%22 width=%2212%22 height=%2220%22 rx=%222%22 ry=%222%22 /%3E %3Cpath d=%22M12 18h.01%22 /%3E%3C/svg%3E")}
 #gyroCalBtn{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2210%22 /%3E %3Cline x1=%2222%22 x2=%2218%22 y1=%2212%22 y2=%2212%22 /%3E %3Cline x1=%226%22 x2=%222%22 y1=%2212%22 y2=%2212%22 /%3E %3Cline x1=%2212%22 x2=%2212%22 y1=%226%22 y2=%222%22 /%3E %3Cline x1=%2212%22 x2=%2212%22 y1=%2222%22 y2=%2218%22 /%3E%3C/svg%3E")}
 #tLook{--icon:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0%22 /%3E %3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22 /%3E%3C/svg%3E")}
-:is(#modeSingleBtn,#modeSplitBtn,#onlineBtn,#settingsBtn,#fsBtn,#fsSettingsBtn,#fsBtn[aria-pressed=true],#fsSettingsBtn[aria-pressed=true],#prevCar,#tLeft,#nextCar,#tRight,#spectateNextBtn,#carLabel,#goBtn,#startRaceBtn,#spinHint,#closePicker,#settingsClose,#soundToggle,#soundToggle[aria-pressed=false],#settingsClose.resume,[data-tab=Graphics],[data-tab=Controls],[data-tab=Camera],#camToggle,#tCam,[data-tab=HUD],#spectateStandingsBtn,.restore,#restartRaceBtn,#retryPeersBtn,#resetCarBtn,#quitRaceBtn,#splitQuitBtn,#homeBtn,#onlineBack,#lobbyBack,#backToLobbyBtn,#roomLobbySignOut,#lobbyHomeSignOut,#endLeaveBtn,#leaveRoomBtn,#createRoomBtn,#joinRoomBtn,#readyBtn,#installAction,#startGyroBtn,#gyroCalBtn,#tLook)::before{content:"";display:inline-block;width:1.07em;height:1.07em;vertical-align:-.16em;margin-right:.43em;background:currentColor;mask:var(--icon) center/contain no-repeat;flex:none}
-#prevCar::before,#nextCar::before,#tLeft::before,#tRight::before,#settingsBtn::before,#spinHint::before{margin:0}
+:is(#modeSingleBtn,#modeSplitBtn,#onlineBtn,#settingsBtn,#fsBtn,#fsSettingsBtn,#fsBtn[aria-pressed=true],#fsSettingsBtn[aria-pressed=true],#prevCar,#prevP2,#tLeft,#nextCar,#nextP2,#tRight,#spectateNextBtn,:is(#carLabel,#paintP2),#goBtn,#startRaceBtn,#spinHint,#closePicker,#settingsClose,#soundToggle,#soundToggle[aria-pressed=false],#settingsClose.resume,[data-tab=Graphics],[data-tab=Controls],[data-tab=Camera],#camToggle,#tCam,[data-tab=HUD],#spectateStandingsBtn,.restore,#restartRaceBtn,#retryPeersBtn,#resetCarBtn,#quitRaceBtn,#splitQuitBtn,#homeBtn,#onlineBack,#lobbyBack,#backToLobbyBtn,#roomLobbySignOut,#lobbyHomeSignOut,#endLeaveBtn,#leaveRoomBtn,#createRoomBtn,#joinRoomBtn,#readyBtn,#installAction,#startGyroBtn,#gyroCalBtn,#tLook)::before{content:"";display:inline-block;width:1.07em;height:1.07em;vertical-align:-.16em;margin-right:.43em;background:currentColor;mask:var(--icon) center/contain no-repeat;flex:none}
+#prevP2::before,#nextP2::before,#prevCar::before,#nextCar::before,#tLeft::before,#tRight::before,#settingsBtn::before,#spinHint::before{margin:0}
 
 /* Garage and timing controls */
 em,i{font-style:normal}
 #start .arrows button{border-radius:2px;min-width:42px}
-#start .arrows #carLabel{background:#edf2f6;color:#0c1119;font-size:clamp(15px,1.35vw,22px)}
-#start .arrows button:not(#carLabel){font-size:21px;display:grid;place-items:center;padding:0;aspect-ratio:1}
+#start .arrows :is(#carLabel,#paintP2){background:#edf2f6;color:#0c1119;font-size:clamp(15px,1.35vw,22px)}
+#start .arrows button:not(:is(#carLabel,#paintP2)){font-size:21px;display:grid;place-items:center;padding:0;aspect-ratio:1}
 #start #gridSetup select{min-height:1.3em;cursor:pointer;max-width:100%;padding-inline:0 .4em}
 #gridSetup select:focus-visible{outline-offset:1px}
 #start #gridSetup .go{flex:1.1;letter-spacing:.05em;font-weight:800}
@@ -259,16 +202,15 @@ em,i{font-style:normal}
 #start #gridSetup .opponentSetting{flex:.85}
 #start #gridSetup .lapSetting{flex:.54}
 #start #gridSetup [for=condition]{flex:.84}
-#roomLobby .lapSetting select{min-width:0;padding:3px;font-size:inherit}
 #start #gridSetup small,#gridSetup label{font-size:clamp(11px,1.04vw,18px);color:#bdc6d5}
-#gridSetup,#picker,#splitSetup,.gbox,#online .box,#end .box{border-radius:4px}
+#gridSetup,#picker,.gbox,#online .box,#end .box{border-radius:4px}
 #spinHint{display:flex;gap:.6em;align-items:center}
 #mapList small{display:block;line-height:1.25;margin-bottom:.25em}
 #start #picker .lv button{border-top:2px solid #344254;transition:background .16s ease}
 #start #picker .lv button.on{border-color:var(--c,var(--acc));background:#26303e}
 #start #picker .lv button:hover{background:#2d3a4b}
-#start #picker #carList button,#start #carListP2 button{box-shadow:inset 0 -3px var(--c)}
-#start #picker #carList button{font-size:clamp(15px,1.65vw,26px)}
+#start #picker :is(#carList,#carListP2) button,#start #carListP2 button{box-shadow:inset 0 -3px var(--c)}
+#start #picker :is(#carList,#carListP2) button{font-size:clamp(15px,1.65vw,26px)}
 #picker #mapList{gap:.9vw}
 #picker #mapList button{padding:1.25vh 0}
 #picker #mapList b{line-height:1.1}
@@ -285,8 +227,6 @@ em,i{font-style:normal}
 #settingsPanel .ghead h2,#online h1{letter-spacing:.015em;text-transform:uppercase}
 #settingsPanel #raceActions button,#settingsPanel #raceActions{margin-bottom:0}
 #settingsPanel #raceActions .gactions{margin:0}
-#roomLobby #roomCode{color:white;letter-spacing:.1em;font-variant-numeric:tabular-nums}
-#roomLobby .ready-pill.ready{color:#8dffca}
 #online .go,#end .go{font-weight:800}
 #end #pos{font-size:clamp(34px,min(12vh,9vw),92px);line-height:1;text-transform:uppercase;white-space:nowrap}
 #end #singleEnd .st{display:flex;justify-content:center;gap:4vw}
@@ -329,12 +269,9 @@ em,i{font-style:normal}
  #start #gridSetup .go{padding-inline:.6vw}
 
  #start #picker .lv button{padding-inline:2px}
- #start #picker #carList button{font-size:14px}
+ #start #picker :is(#carList,#carListP2) button{font-size:14px}
  #picker #mapList small{font-size:12px}
  #tools #settingsBtn{min-height:34px;min-width:36px;justify-content:center}
- #roomLobby .btnRow button:before,.accountBar button:before{display:none}
- #roomLobby #mapList small{margin:0}
- #roomLobby #mapList button{padding:2px 0}
  .hud small{font-size:11px}
  body.mobile #hl,body.mobile #hr{top:6px}
  body.mobile #hl b,body.mobile #hr b{font-size:23px}
@@ -366,62 +303,12 @@ body.split #tools button{padding:5px 9px}
 #gridSetup #chooseMap small{text-transform:none}
 #start #machine #model{padding-bottom:.08em;overflow:hidden}
 #model span{display:inline-block;white-space:nowrap;transform-origin:left center}
-#start.splitMenu #machine{width:25%}
 @media(max-height:460px){
  #settingsPanel .gbox>section>button.restore{margin-top:0}
  #settingsPanel .gbox>section>p{font-size:14px;line-height:1.2}
  #settingsPanel .gbox>section>button{margin-bottom:2px}
 }
 
-@media(min-height:561px) and (orientation:landscape){
- #online:has(#roomLobby:not([hidden])){padding-top:1.4vh;padding-bottom:1.4vh}
- #online #roomLobby{padding-block:1vh}
- #online #roomLobby .btnRow{margin-bottom:0}
- #roomLobby #roomMapLine:not([hidden]){display:inline-flex;gap:.4em;margin-block:0}
-}
-.roomShowcase{display:grid;grid-template-columns:minmax(0,29%) minmax(0,1fr);gap:1.3vw;align-items:center;margin:.9vh 0}
-.roomShowcase figure{position:relative;margin:0;min-width:0;background:#0c1017;border:1px solid #ffffff30;border-radius:6px;overflow:hidden}
-#lobbyStudio{display:block;width:100%;height:clamp(74px,18.5vh,180px);object-fit:contain;cursor:grab;touch-action:none}
-#lobbyStudio:active{cursor:grabbing}
-#lobbyStudio:focus-visible{outline:2px solid white;outline-offset:-2px}
-.roomShowcase figcaption{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;gap:5px;font-size:clamp(12px,1.65vh,16px)}
-.roomShowcase figcaption strong,.roomShowcase figcaption span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.roomShowcase figcaption span{color:#acbbcb;flex:none}
-.roomShowcase #roomPlayers{margin:0;gap:0 1vw}
-.roomShowcase #roomPlayers li{min-width:0;padding:.35vh 0;gap:.32vw;font-size:clamp(12px,2vh,18px)}
-#roomPlayers .previewCar{flex:none;background:#121921;padding:0;overflow:hidden;border:1px solid #ffffff38;cursor:pointer;border-radius:4px}
-#roomPlayers .previewCar:hover,#roomPlayers .previewCar:focus-visible{border-color:white}
-#roomPlayers .previewCar[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.previewCar canvas{display:block;width:clamp(44px,8.4vh,94px);height:auto}
-#roomPlayers .driverInfo{flex:1;line-height:1.05}
-.driverInfo small{display:block;text-overflow:ellipsis;overflow:hidden;color:#b3becd;font-size:.79em}
-#roomPlayers .ready-pill,#roomPlayers .kick-btn{flex:none}
-@media(max-width:980px),(max-height:560px){
- .roomShowcase{gap:1vw;margin:2px 0;grid-template-columns:minmax(0,27%) minmax(0,1fr)}
- .roomShowcase figcaption{padding:1px 4px}
- .roomShowcase figcaption span{display:none}
- .roomShowcase #roomPlayers li{padding:1px 0}
- .previewCar canvas{width:clamp(37px,8.2vh,60px)}
- #roomPlayers .driverInfo small{display:none}
- #roomPlayers .ready-pill,#roomPlayers .kick-btn{font-size:11px;padding:2px 3px;letter-spacing:0}
- #roomPlayers .conn-dot{width:6px;height:6px}
-}
-@media(max-height:440px){
- #lobbyStudio{height:18vh}
- .roomShowcase #roomPlayers .previewCar{border-radius:2px}
- #roomPlayers .ready-pill,#roomPlayers .kick-btn{font-size:10px;padding:2px}
-}
-@media(orientation:portrait){
- .roomShowcase{grid-template-columns:1fr}
- #lobbyStudio{height:16vh}
- .roomShowcase figcaption{justify-content:center}
- .roomShowcase #roomPlayers{grid-template-columns:repeat(2,minmax(0,1fr))}
- .previewCar canvas{width:38px}
-}
-@media(orientation:portrait) and (max-width:560px){
- .roomShowcase #roomPlayers{grid-template-columns:1fr}
- #roomPlayers .driverInfo small{display:inline;margin-left:6px}
-}
 
 /* Instruments are anchored to the active driver's viewport. */
 .dial{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:10.6em;height:5.75em;color:white;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;background:linear-gradient(112deg,#070f19f7,#101b28df);border:1px solid #b2d8f942;border-radius:.45em;box-shadow:0 .25em .8em #0004}
@@ -452,18 +339,13 @@ body.mobile #tiltHud{bottom:calc(var(--base) + var(--pad)*.5);width:min(32vw,260
 body.mobile #tHb{height:var(--aux);width:calc(var(--pad) * 1.48);font-size:clamp(18px,3.8vh,26px)}
 body.mobile #touchUI .tbtn.active{background:#da1230;border-color:white;box-shadow:inset 0 0 0 3px #fff3,0 0 16px #ff253859}
 #mirrors .monitor{border-radius:3px;border:4px solid #131820;box-shadow:0 0 0 1px #62717f}
-#start button.roof,#roomLobby button.roof{font:700 clamp(13px,1.2vw,17px)/1.15 'Barlow Condensed',sans-serif;color:white;border:1px solid #ffffff55;background:#151c26;padding:.48em .82em;border-radius:5px;white-space:nowrap}
-#start button.roof[aria-pressed=true],#roomLobby button.roof[aria-pressed=true]{color:#ffbb7f;border-color:#ff7814}
+#start button.roof{font:700 clamp(13px,1.2vw,17px)/1.15 'Barlow Condensed',sans-serif;color:white;border:1px solid #ffffff55;background:#151c26;padding:.48em .82em;border-radius:5px;white-space:nowrap}
+#start button.roof[aria-pressed=true]{color:#ffbb7f;border-color:#ff7814}
 #start #roof1{pointer-events:auto;position:absolute;left:0;top:calc(100% + 9px)}
 #start #roof2{min-height:24px;margin-left:6px;padding:.25em .7em}
-#roomLobby #roomRoof{font-size:13px;padding:.3em .6em}
-#roomRoof:not([hidden])+span{display:none}
 #picker{max-height:92vh;overflow-y:auto}
-#start #splitSetup{max-height:71vh;overflow-y:auto}
-#start #carListP2 button{white-space:normal;overflow-wrap:anywhere;line-height:1.04;padding:.24em .1em}
 @media(max-height:630px){
- #start #carListP2 button{font-size:12px;min-height:29px}
- #start #picker #carList button{padding:3px;min-height:9vh}
+ #start #picker :is(#carList,#carListP2) button{padding:3px;min-height:9vh}
  #start #roof1{top:calc(100% + 5px);padding:.35em .7em}
 }
 body.split .dial{font-size:clamp(11px,1.5vh,17px);bottom:4px}
@@ -575,15 +457,7 @@ body.mobile.racing:not(.split) .dial{font-size:clamp(12px,3.15vh,19px)}
  #start #gridSetup>*{padding-inline:.7vw}
 }
 
-@media(max-height:560px) and (orientation:landscape){
- #roomLobby .lapSetting{font-size:14px;gap:4px;margin-right:1vw}
- #roomLobby .lapSetting select{padding:1px 3px}
- #roomLobby .accountBar{max-width:27%;gap:3px}
- #roomLobby .accountBar button{white-space:nowrap;flex:none}
- #roomLobby #roomCondition selectedcontent svg{display:none}
- #roomLobby #roomCode{font-size:20px;margin-right:1vw}
- #roomLobby .btnRow button{padding:4px 8px}
-}
+
 
 /* Navigation, paint bay and driver pages */
 #modeList{gap:clamp(8px,1.2vw,26px);left:48%}
@@ -596,10 +470,8 @@ body.mobile.racing:not(.split) .dial{font-size:clamp(12px,3.15vh,19px)}
 #loginPrompt img,.saveDriver img{width:1.15em}
 #start #loginPrompt #promptDismiss{font:22px/1 Arial;color:#bdcadd;border-left:1px solid #ffffff26;padding:0 11px}
 #start:has(#picker:not([hidden])) #loginPrompt{display:none}
-#start .arrows #carLabel,#start #paintP2{box-shadow:inset 0 -4px var(--finish)}
-#start #carLabel:disabled,#start #paintP2:disabled{opacity:.9;color:#b2becb;background:#171e2b}
-#start #paintP2{min-height:27px;padding:.3em .7em;margin-left:5px}
-#start #splitSetup{max-height:65vh;top:45%;padding:clamp(8px,1.05vw,22px)}
+#start .arrows :is(#carLabel,#paintP2){box-shadow:inset 0 -4px var(--finish)}
+#start :is(#carLabel,#paintP2):disabled{opacity:.9;color:#b2becb;background:#171e2b}
 body.painting #start{background:linear-gradient(#070a11a3,transparent 24% 57%,#050911 100%)}
 body.painting #start>:not(#paintShop,#spinZone),body.painting #tools,body.painting #perf{display:none!important}
 body.painting #start #spinZone{inset:0}
@@ -765,31 +637,6 @@ body.painting #start #spinZone{inset:0}
  @keyframes pitEnter{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
 }
 
-/* Entry animation uses compositor transforms while the race is assembled. */
-#loading{isolation:isolate;justify-items:center;background:radial-gradient(ellipse at 50% 30%,#203148,#0a121f 54%,#040811);font-family:'Barlow Condensed',sans-serif;overflow:hidden}
-#loading:before,#loading:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
-#loading:before{background:repeating-linear-gradient(115deg,transparent 0 7vw,#ffffff09 7vw calc(7vw + 1px)),linear-gradient(115deg,transparent 28%,#e5193215 28% 35%,transparent 35% 69%,#7db9fa08 69% 76%,transparent 76%)}
-#loading:after{background:repeating-conic-gradient(#ffffff14 0 25%,transparent 0 50%) 0 0/5vw 5vw;mask-image:linear-gradient(0deg,#0007,transparent 28%)}
-#loading .signature{font:italic 800 clamp(42px,min(10vw,14vh),144px)/1 'Barlow Condensed',sans-serif;letter-spacing:-.02em;gap:.15em}
-#loading .signature img{width:1em}
-#loading .rail{height:5px;width:min(64vw,52vh,540px);border-radius:2px;margin:3vh 0 2vh;background:#ffffff24}
-#loadingText{letter-spacing:.15em;font-size:clamp(14px,2.3vh,24px)}
-.gridFlash{position:absolute;inset:0;display:flex;gap:1.6vw;z-index:-1;transform:skewX(-25deg)}
-.gridFlash i{width:6vw;background:linear-gradient(0deg,transparent,#ec1837aa,transparent);opacity:.32}
-.gridFlash i:nth-child(2){width:1vw;background:#ff4058}.gridFlash i:last-child{width:.12vw;background:#e3edff}
-#loadRoute{position:relative;width:min(60vw,54vh,500px);aspect-ratio:210 / 130;background:center/contain no-repeat;margin-bottom:3vh}
-#loadRoute svg{position:absolute;inset:0;fill:none;stroke:#ff2443;stroke-width:5.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px #ff244379)}
-#loadRoute:not([hidden])~.signature{position:absolute;top:5vh;left:var(--edge);font-size:clamp(25px,5vh,60px)}
-#loadEvent{font-size:clamp(24px,6.2vh,86px);font-weight:800;line-height:1.1}
-#loading.failed .rail{display:none}
-#loadRetry{font:700 18px 'Barlow Condensed';background:#df1831;border:0;border-radius:4px;padding:10px 22px;color:white;margin-top:18px}
-@media(prefers-reduced-motion:no-preference){
- #loadRoute path{stroke-dasharray:100;animation:raceTrace 2.5s cubic-bezier(.32,.24,.2,1) infinite}
- #loading .signature,#loadEvent{animation:pitEnter .42s ease-out}
- #loading .gridFlash{animation:streamPast 2.7s infinite linear}
- @keyframes raceTrace{0%{stroke-dashoffset:100}78%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
- @keyframes streamPast{from{transform:translateX(-38vw) skewX(-25deg)}to{transform:translateX(130vw) skewX(-25deg)}}
-}
 /* Settings use one scrolling content pane. The action strip stays within reach. */
 #settingsPanel .gbox{width:min(96vw,920px);max-width:920px;max-height:96dvh;height:min(90dvh,630px);grid-template-columns:23% minmax(0,1fr);gap:1.5vh 2vw;background:linear-gradient(115deg,#172231,#0d141f 65%);border-radius:7px}
 .gbox .ghead{margin-bottom:0}
@@ -834,7 +681,6 @@ body.painting #start #spinZone{inset:0}
 }
 
 /* Short landscape views keep the active controls above the race actions. */
-#start.splitMenu #machine{width:21%}
 #start:not(.splitMenu) #machine{max-width:36%}
 #settingsPanel #settingsClose,#start #paintBack{color:white}
 #settingsPanel .gbox .ssection input,#settingsPanel .gbox select{touch-action:auto}
@@ -858,3 +704,182 @@ body.painting #start #spinZone{inset:0}
 @media(orientation:portrait){
  #start:not(.splitMenu) #machine{max-width:90%}
 }
+
+/* Use the model name as a shortcut to the whole roster. */
+#start #machine #model,#start #splitSetup #model2{display:block;border:0;padding:0 0 .08em;text-align:left;background:none;pointer-events:auto;max-width:100%;width:100%;overflow:hidden}
+#start #machine #model:hover,#start #splitSetup #model2:hover{color:#d9eaff}
+#start #picker :is(#carList,#carListP2){max-height:68dvh;overflow:auto;touch-action:pan-y;padding:5px}
+#start #picker :is(#carList,#carListP2) button{line-height:1.1;overflow-wrap:anywhere}
+#start #machine{width:36%}
+.driverInput{display:none}
+#start.splitMenu{background:linear-gradient(#060b14 0%,#080d17bc 23%,transparent 51%,transparent 66%,#050910 94%)}
+#start.splitMenu #spinZone{inset:var(--header) 0 20.5%}
+#start.splitMenu #spinZone:after{content:'';position:absolute;inset:0 auto 0 50%;width:1px;background:#cfe1fc59}
+#start.splitMenu :is(#machine,#splitSetup){--team:#ff5362;position:absolute;top:calc(var(--header) + 2vh);transform:none;left:0;width:50%;max-width:none;display:flex;flex-direction:column;align-items:center;margin:0;pointer-events:none}
+#start.splitMenu #splitSetup{--team:#61caff;left:50%}
+.splitMenu .driverInput{display:flex;align-items:center;gap:0;pointer-events:auto;background:#0b111cbd;border:1px solid #ffffff38;border-radius:4px;font-size:clamp(14px,1.28vw,22px);margin-bottom:1.45vh}
+.driverInput b{color:var(--team);text-transform:uppercase;letter-spacing:.06em}
+#start .driverInput button{border:none;background:none;font:inherit;color:#dae7f6;padding:.42em .8em}
+#start .driverInput button:hover{text-decoration:underline}
+#start .driverInput b{margin-right:.42em}
+.driverInput select{max-width:14vw;min-width:12vw;min-height:32px;font:700 1em 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:white;border:0;border-left:1px solid #ffffff2e;padding:.43em .7em;background:#1f2b3a;border-radius:0 3px 3px 0;text-overflow:ellipsis}
+#start.splitMenu :is(#brand,#brand2){font:700 clamp(13px,min(1.25vw,2.2vh),23px)/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.16em;color:#cdd9e9;white-space:nowrap;transform-origin:center}
+#start.splitMenu #brand:before{display:none}
+#start.splitMenu #machine #model,#start.splitMenu #splitSetup #model2{font:800 min(4.4vw,7.8vh)/1.08 'Barlow Condensed',sans-serif;width:88%;text-transform:uppercase;letter-spacing:-.015em;margin:.3vh 0 1vh;text-align:center;padding:0;display:flex;justify-content:center}
+#start.splitMenu :is(#model,#model2) span{flex:none;white-space:nowrap;transform-origin:center}
+#start.splitMenu .arrows button{height:clamp(32px,5.8vh,60px);min-width:32px;font-size:clamp(15px,1.3vw,22px)}
+#start.splitMenu :is(#roof1,#roof2){position:absolute;top:0;left:auto;right:2vw;pointer-events:auto;margin:0;padding:.5em .65em;font-size:clamp(13px,1.1vw,20px)}
+#start #gridSetup [for=splitRivals]{flex:.88}
+#gridSetup #splitRivals{font-size:clamp(15px,1.6vw,27px);padding:0}
+#start.splitMenu #loginPrompt{top:auto;bottom:1vh;background:transparent;border:none;box-shadow:none}
+#start.splitMenu #loginPrompt button{min-height:28px;padding:.4em .65em}
+#start.splitMenu footer #garageIndex{visibility:hidden}
+#start.splitMenu footer{justify-content:space-between}
+#start.splitMenu #spinHint{margin-left:auto}
+
+/* Online uses the same header, car controls, paint shop and live renderer. */
+#online{display:block;background:none;pointer-events:none;padding:0;--dock:clamp(54px,11vh,132px);--bottom:5vh}
+#online :is(button,input,select,.onlineEntry,#driverGrid,#roomSetup,#lobbyStudio){pointer-events:auto}
+body.painting #online,body:has(#picker:not([hidden])) #online,#start.network :is(#gridSetup,footer,#loginPrompt,#spinZone){display:none}
+#start.network:has(~ #online #roomLobby[hidden]) #machine{display:none}
+#start.network:has(~ #online #roomLobby:not([hidden])) #modeList{display:none}
+body.painting #start.network #spinZone{display:block}
+#online .onlineEntry{position:absolute;top:52%;left:var(--edge);transform:translateY(-50%);width:min(39vw,475px)}
+#online .onlineEntry h1{font-size:clamp(34px,min(5.3vw,9vh),98px);line-height:1;text-transform:uppercase;letter-spacing:-.015em}
+#online .onlineEntry p,#online .onlineEntry label,.onlineEntry .accountBar{font-size:clamp(15px,1.55vw,24px);color:#d2ddec;line-height:1.25;margin:1.7vh 0}
+#online .onlineEntry button:not(.accountBar button){border-radius:4px;font-size:clamp(16px,1.6vw,26px);padding:.6em 1em;min-height:36px}
+#online .onlineEntry .googleSignIn{background:#edf2f6;color:#0c1119;border:none}
+.onlineEntry :is(#onlineBack,#lobbyBack){margin-top:2vh;display:block}
+#online #createRoomBtn{width:100%}
+#joinForm{display:grid;grid-template-columns:1fr 1.2fr;gap:0 .6vw;align-items:stretch}
+#joinForm label{grid-column:1/-1}
+#joinForm input{box-sizing:border-box;min-width:0;width:100%;font-size:clamp(18px,2vw,32px)}
+#online .accountBar{margin:0;min-width:0;white-space:nowrap}
+#online .accountBar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#online #lobbyHome .accountBar{margin-block:2vh}
+#online .accountBar button{flex:none}
+#online #roomLobby{position:absolute;inset:0}
+#online .roomHeader{position:absolute;left:19%;right:22%;height:var(--header);display:flex;align-items:center;justify-content:space-between;gap:1vw}
+#online #copyRoom{display:flex;align-items:center;gap:.7em;white-space:nowrap;color:#c0ccdc;background:none;border:none;font:700 clamp(15px,1.5vw,26px) 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em}
+#online #roomCode{font-size:1.65em;line-height:1;margin:0;letter-spacing:.09em}
+#copyRoom svg{width:1.1em;fill:none;stroke:currentColor;stroke-width:2}
+#online #leaveRoomBtn,#online #retryPeersBtn,#returnCar{padding:.52em .8em;font:700 clamp(14px,1.25vw,21px) 'Barlow Condensed',sans-serif;border-radius:4px;border:1px solid #ffffff36;color:white;background:#1b2533;white-space:nowrap}
+#lobbyStudio{position:absolute;inset:var(--header) 31% 24% 0;cursor:grab;touch-action:none}
+#lobbyStudio:active{cursor:grabbing}
+#lobbyStudio:focus-visible{outline:2px solid #94ccff;outline-offset:-3px}
+#start.network:has(~ #online #roomLobby:not([hidden])){background:linear-gradient(#060b14 0%,#080d17bc 20%,transparent 40%,transparent 64%,#050910 88%)}
+#start.network #machine{top:calc(var(--header) + 3vh);left:var(--edge);transform:none;width:58%;max-width:none;z-index:1}
+#start.network #brand{font-size:clamp(13px,1.35vw,25px)}
+#start.network #machine #model{font-size:min(4.9vw,8.2vh);line-height:1;margin:.5vh 0 1.3vh;width:100%}
+#start.network .arrows button{height:clamp(34px,5.3vh,59px)}
+#start.network #roof1{top:0;left:auto;right:0}
+#returnCar{position:absolute;bottom:calc(var(--bottom) + var(--dock) + 5vh);left:var(--edge)}
+#driverGrid{position:absolute;right:var(--edge);top:calc(var(--header) + 3vh);bottom:calc(var(--bottom) + var(--dock) + 5vh);width:29vw;background:#0c131ef2;border-radius:5px;display:flex;flex-direction:column;box-shadow:0 0 0 1px #ffffff26}
+#driverGrid header{display:flex;align-items:center;justify-content:space-between;padding:1.4vh 1.1vw;background:#1c2736}
+#driverGrid h2{font-size:clamp(17px,1.7vw,30px);line-height:1;margin:0;white-space:nowrap}
+#roomSize{margin-left:.4em;color:#bfcede;font-weight:500}
+#online #retryPeersBtn{font-size:clamp(12px,1vw,18px);padding:.22em .5em}
+#driverGrid #roomPlayers{display:flex;flex-direction:column;gap:0;margin:0;max-width:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:0 1vw;flex:1}
+#roomPlayers li{flex:1 0 auto;min-width:0;padding:0;gap:.48vw;font-size:clamp(13px,1.24vw,22px);line-height:1.08}
+#roomPlayers li.empty{display:none}
+#roomPlayers li:not(.empty){max-height:22%;min-height:40px}
+#roomPlayers .previewCar{border:1px solid #ffffff40;background:#131c2a;padding:0;border-radius:3px;flex:none;overflow:hidden}
+#roomPlayers .previewCar[aria-pressed=true]{border-color:var(--acc)}
+.previewCar canvas{display:block;width:clamp(48px,5.5vw,110px);height:auto}
+#roomPlayers .driverInfo{flex:1;min-width:0;line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.driverInfo small{display:block;text-overflow:ellipsis;overflow:hidden;color:#b3becd;font-size:.79em}
+#roomPlayers .ready-pill,#roomPlayers .kick-btn{padding:.24em .43em;font-size:clamp(10px,.91vw,16px);flex:none;white-space:nowrap}
+#raceNotice{position:absolute;bottom:calc(var(--bottom) + var(--dock) + .7vh);left:var(--edge);right:var(--edge);display:flex;align-items:center;justify-content:space-between;color:#d5dfed;gap:1.5vw}
+#raceNotice p{font-size:clamp(13px,1.26vw,22px);margin:0;line-height:1.15;max-height:3.6vh;overflow:auto;pointer-events:auto}
+#raceNotice #startRaceHint{margin-left:auto;text-align:right}
+#roomSetup{position:absolute;left:var(--edge);right:var(--edge);bottom:var(--bottom);height:var(--dock);display:flex;background:#111820f5;border:1px solid #ffffff24;border-radius:4px}
+#roomSetup>*{background:none;flex:1;text-align:left;height:100%;padding:0 1.8vw;border:0;border-right:1px solid #ffffff25;margin:0;min-width:0;box-sizing:border-box}
+#roomSetup label,#roomCircuit{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.45vh;color:#bdc6d5}
+#roomSetup label,#roomCircuit small{font:700 clamp(11px,1.04vw,18px) 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.1em}
+#roomSetup strong,#roomSetup select{font:700 clamp(15px,1.8vw,34px)/1.12 'Barlow Condensed',sans-serif;display:block;color:white;background:#161e29;max-width:100%;border:none;padding:0}
+#roomSetup strong{background:none}
+#roomSetup #roomCondition{display:flex;align-items:center;gap:.35em;white-space:nowrap}
+#start.network #machine.visiting :is(.arrows,.roof){display:none}
+#start.network #machine.visiting #model{pointer-events:none}
+#start.network #machine #model:focus-visible{outline-offset:0;outline-width:1px}
+#roomPlayers li:last-child{border-bottom:0}
+#roomSetup #roomCircuit{flex:1.4;flex-direction:row;justify-content:flex-start;align-items:center;gap:1vw}
+#roomCircuit img{width:5vw;height:72%;object-fit:contain}
+#roomCircuit:enabled small:after{content:' ⌄'}
+#roomSetup [for=roomLapCount]{flex:.5}
+#roomSetup :is(#roomCircuit,select):disabled{opacity:.85;cursor:default}
+#roomSetup :is(#readyBtn,#startRaceBtn){display:flex;justify-content:center;align-items:center;text-align:center;color:white;text-transform:uppercase;font:800 clamp(16px,1.8vw,34px) 'Barlow Condensed',sans-serif;white-space:nowrap;border-radius:0}
+#roomSetup #startRaceBtn,#roomSetup #readyBtn.sec{background:#e51932}
+#roomSetup #readyBtn.go{background:#204438;color:#a8ffdc}
+#roomSetup:has(#startRaceBtn:not([hidden])) #readyBtn.sec{background:#263749}
+
+/* Read-only licence until the pencil is pressed. */
+#driverDetails #licence:has(#editProfile){grid-template-columns:auto minmax(0,1fr) auto}
+#licence #editProfile{grid-column:3;grid-row:1/4;align-self:center;display:grid;place-items:center;padding:.6em}
+#licence #editProfile[aria-expanded=true]{border-color:var(--acc)}
+.profileActions{display:flex;align-items:center;gap:1vw;padding:2.4vh 4vw}
+#driverDetails:has(#editProfile[aria-expanded=false]) #licence{flex:1;align-content:center}
+@media(max-width:1100px),(max-height:560px){
+ #driverGrid{width:32vw}
+ #roomPlayers li:not(.empty){min-height:33px}
+ #roomPlayers .ready-pill,#roomPlayers .kick-btn{font-size:10px;letter-spacing:0;padding:2px 3px}
+ #roomPlayers .conn-dot{width:6px;height:6px}
+ #online .roomHeader{right:21%}
+ #online .roomHeader .accountBar span{display:none}
+ #roomSetup>*{padding-inline:1vw}
+ #online #retryPeersBtn:before,#online #leaveRoomBtn:before,#online #roomLobbySignOut:before{display:none}
+}
+@media(max-width:850px),(max-height:460px){
+ #online{--bottom:2vh}
+ #online .onlineEntry{top:55%;width:45%}
+ #online .roomHeader{left:20%;right:23%}
+ #online #leaveRoomBtn{padding:5px}
+ #online #copyRoom{font-size:13px;gap:.35em}
+ #online #roomLobbySignOut{font-size:13px}
+ #driverGrid{top:calc(var(--header) + 1.5vh);bottom:calc(var(--bottom) + var(--dock) + 6vh);width:35vw}
+ #driverGrid header{padding:4px 1vw}
+ #driverGrid h2{font-size:15px}
+ #start.network #machine{width:55%;top:calc(var(--header) + 1.4vh)}
+ #start.network #machine #model{margin:0 0 .6vh}
+ #start.network .arrows button{height:30px;min-width:32px}
+ #roomPlayers .driverInfo small,#roomCircuit img,#roomCondition selectedcontent svg{display:none}
+ #roomPlayers li:not(.empty){min-height:30px}
+ #roomPlayers .previewCar canvas{width:40px}
+ #roomSetup :is(#readyBtn,#startRaceBtn):before{display:none}
+ #roomSetup #roomCircuit{flex:1.16}
+ #roomSetup :is(#readyBtn,#startRaceBtn){font-size:15px}
+ #roomSetup select{font-size:14px}
+ #raceNotice p{font-size:12px;max-height:4.5vh}
+}
+@media(orientation:portrait){
+ #start #machine{width:92%}
+ #online .onlineEntry{top:calc(var(--header) + 55px);transform:none;width:91%;background:#101824ed;border-radius:5px;padding:4vw;box-sizing:border-box}
+ #online .roomHeader{left:var(--edge);right:var(--edge);top:54px;height:40px}
+ #online .roomHeader .accountBar span{display:none}
+ #start.network #machine{top:105px;width:92%;left:var(--edge)}
+ #start.network #machine #model{font-size:8vw}
+ #start.network #roof1{right:0}
+ #lobbyStudio{inset:19% 0 53%}
+ #driverGrid{top:48%;bottom:23%;width:auto;left:var(--edge)}
+ #returnCar{bottom:53%;font-size:13px}
+ #online{--bottom:2vh;--dock:15vh}
+ #roomSetup{display:grid;grid-template-columns:1fr 1fr .65fr;grid-template-rows:1fr 1fr}
+ #roomSetup>*{padding-inline:2vw}
+ #roomSetup #startRaceBtn,#roomSetup #readyBtn:only-child{grid-column:span 2}
+ #roomSetup:has(#startRaceBtn[hidden]) #readyBtn{grid-column:span 3}
+ #roomSetup img{display:none}
+ #roomSetup strong,#roomSetup select{font-size:14px}
+}
+
+#bindings{padding:clamp(18px,3vw,42px);border:1px solid #425162;border-radius:6px;background:#101825;color:white;width:min(560px,82vw);box-sizing:border-box}
+#bindings::backdrop{background:#030710bc}
+#bindings h2{margin:0;font-size:clamp(24px,3vw,42px);line-height:1}
+#bindings p{margin:12px 0 18px;font-size:17px;min-height:2.35em;color:#bfd2e7}
+#bindList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#start #bindList button{display:flex;align-items:center;justify-content:space-between;font-size:17px;padding:.55em .82em}
+#bindList kbd{padding:.26em .6em;border:1px solid #ffffff47;border-radius:3px;background:#0c121d;min-width:1em;font:700 16px 'Barlow Condensed',sans-serif}
+#start #bindList button[aria-pressed=true]{border-color:var(--acc)}
+.bindActions{display:flex;gap:8px;margin-top:22px}
+#start .bindActions button{padding:.65em .95em;font-size:17px}
+#start #bindSave{background:#d91832}
+#start #bindReset{margin-right:auto;background:none;border:none;padding-left:0}

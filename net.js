@@ -272,7 +272,7 @@ export function broadcastRoomControl(payload, code = activeCode) {
 
 const snapshotBytes = (window.APEX_NET_CODEC?.SNAPSHOT_SIZE || 9) * Float32Array.BYTES_PER_ELEMENT;
 const sendPool = Array.from({ length: 8 }, () => new Uint8Array(snapshotBytes));
-let sendPoolIdx = 0;
+let sendPoolIdx = 0, sourceBytes;
 let fallbackSendTick = 0;
 const rateController = window.APEX_NET_CODEC?.createAdaptiveRateController
   ? window.APEX_NET_CODEC.createAdaptiveRateController({ bufferDropBytes: 4096, bufferWarnBytes: 1536 })
@@ -281,10 +281,13 @@ const rateController = window.APEX_NET_CODEC?.createAdaptiveRateController
 function copySnapshotToPool(buffer) {
   const dst = sendPool[sendPoolIdx];
   sendPoolIdx = (sendPoolIdx + 1) & 7;
-  const src = buffer instanceof Uint8Array
-    ? new Uint8Array(buffer.buffer, buffer.byteOffset, Math.min(snapshotBytes, buffer.byteLength))
-    : new Uint8Array(buffer, 0, Math.min(snapshotBytes, buffer.byteLength));
-  dst.set(src);
+  // The physics loop reuses its nine-float packet. Reuse the byte view too.
+  if (buffer instanceof Uint8Array) {
+    dst.set(buffer.byteLength <= snapshotBytes ? buffer : buffer.subarray(0, snapshotBytes));
+  } else {
+    if (sourceBytes?.buffer !== buffer) sourceBytes = new Uint8Array(buffer, 0, Math.min(snapshotBytes, buffer.byteLength));
+    dst.set(sourceBytes);
+  }
   return dst.buffer;
 }
 

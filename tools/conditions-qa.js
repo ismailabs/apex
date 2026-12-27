@@ -20,7 +20,7 @@ const only=process.argv[2],run=name=>!only||only===name;
   await p.evaluate(()=>{
    window.startCheck=(idx,id,split=false,car=11)=>{
     if(S!=='menu')quitToHome();
-    setMode(split);pickMap(idx);pick(car);if(split){pickP2(car);$('splitAiOffBtn').click()}
+    setMode(split);pickMap(idx);pick(car);if(split){pickP2(car);$('splitRivals').value='duel';$('splitRivals').onchange()}
     $('opponents').value='solo';$('condition').value=id;
     Graphics.prefs.quality='Medium';Graphics.save('quality');init();S='race';
     MIR.single=MIR.p1=MIR.p2=true;paused=true;setCam(2);

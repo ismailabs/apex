@@ -73,7 +73,7 @@ const {database,id}=require('./driver-db-qa');
       }
       pick(1);return {combinations,locked};
     });
-    assert.deepEqual(count,{combinations:110,locked:6});console.log(count);
+    assert.deepEqual(count,{combinations:140,locked:6});console.log(count);
     for(const [id,name] of [['z06gt3','corvette'],['solus','solus']]){
       await p.evaluate(id=>pick(CARS.findIndex(c=>c.id===id)),id);
       await click('#carLabel');await click('#swatches [aria-label="Purple"]');await snap(name+'-purple');
@@ -94,7 +94,16 @@ const {database,id}=require('./driver-db-qa');
       }).map(el=>el.id)),[],'navigation '+width);
     }
     await p.setViewportSize({width:1366,height:768});
-    await click('#modeSplitBtn');await click('#p2car1');
+    await click('#modeSplitBtn');await click('#model2');await click('#p2car1');
+    await click('#bindP1');await click('#bindList button:first-child');
+    await p.keyboard.press('ArrowUp');
+    assert.match(await p.textContent('#bindHelp'),/Player 2/);
+    await p.keyboard.press('i');await click('#bindSave');
+    assert.equal(await p.evaluate(()=>splitKeys[0].gas),'KeyI');
+    await click('#bindP2');await click('#bindList button:first-child');await p.keyboard.press('k');
+    await click('#bindSave');await p.reload({waitUntil:'domcontentloaded'});await ready();
+    await click('#modeSplitBtn');
+    assert.deepEqual(await p.evaluate(()=>splitKeys.map(k=>k.gas)),['KeyI','KeyK']);
     for(const [button,name] of [['#carLabel','Red'],['#paintP2','Blue']]){
       await click(button);await click('#swatches [aria-label="'+name+'"]');await p.keyboard.press('Escape');
     }
@@ -111,6 +120,9 @@ const {database,id}=require('./driver-db-qa');
       pickMap(1);Graphics.prefs.quality='Low';Graphics.save('quality');LAPS=5;init();
     });
     await p.waitForFunction(()=>S==='race'&&raceT>.2);
+    await p.keyboard.down('i');await p.keyboard.down('k');
+    await p.waitForFunction(()=>pl.spd>3&&pl2.spd>3);
+    await p.keyboard.up('i');await p.keyboard.up('k');
     await snap('split-colours');
     await p.evaluate(()=>{
       paused=true;
@@ -138,14 +150,25 @@ const {database,id}=require('./driver-db-qa');
     await click('#personalBests .bestRow:nth-child(3)');await p.waitForSelector('.lapRow');
     assert.equal(await p.locator('#trackRail .circuitFlag').count(),8);
     assert.equal(await p.locator('.trackHero h3').textContent(),'Sepang');
-    await click('#profileBtn');await p.fill('#driverName','Mika 27');
+    async function fullscreen(){
+      await p.keyboard.press('f');await p.waitForFunction(()=>!!document.fullscreenElement);
+      await p.keyboard.press('f');await p.waitForFunction(()=>!document.fullscreenElement);
+    }
+    await fullscreen();
+    await click('#profileBtn');await fullscreen();
+    assert(await p.isHidden('#editDriver'));
+    await click('#editProfile');await p.fill('#driverName','');await p.keyboard.press('f');
+    assert.equal(await p.inputValue('#driverName'),'f');
+    assert(await p.evaluate(()=>!document.fullscreenElement));
+    await p.keyboard.press('Escape');assert(await p.isHidden('#editDriver'));
+    await click('#editProfile');await p.fill('#driverName','Mika 27');
     for(const [selector,n] of [['#badgeIcons',20],['#badgeColours',10]]){
       const values=await p.evaluate(sel=>[...document.querySelector(sel).children].map(el=>{el.click();return el.getAttribute('aria-pressed')}),selector);
       assert.equal(values.length,n);assert(values.every(x=>x==='true'));
     }
     await click('#badgeIcons [aria-label="Helmet"]');await click('#badgeColours [aria-label="Blue"]');
     await click('#saveDriver');await saved();await snap('profile');
-    await p.evaluate(()=>{window.failSave=true});await p.fill('#driverName','Mika');await click('#saveDriver');
+    assert(await p.isHidden('#editDriver'));await click('#editProfile');await p.evaluate(()=>{window.failSave=true});await p.fill('#driverName','Mika');await click('#saveDriver');
     await p.waitForSelector('#retryDriver');await p.evaluate(()=>{window.failSave=false});await click('#retryDriver');await saved();
     assert.equal(await p.evaluate(()=>Driver.profile.name),'Mika');
     await click('#backDriver');
@@ -184,7 +207,7 @@ const {database,id}=require('./driver-db-qa');
     await p.getByRole('button',{name:'Medium',exact:true}).click();
     assert.equal(await p.evaluate(()=>Graphics.prefs.quality),'Medium');
     await snap('settings');await click('#settingsClose');
-    await click('#goBtn');await p.waitForSelector('#loadRoute:not([hidden])');await snap('loading');
+    await click('#goBtn');await p.waitForSelector('#loading:not([hidden])');await snap('loading');
     await p.waitForFunction(()=>S==='race');
     await p.keyboard.down('w');await p.waitForFunction(()=>pl.spd>15);
     await snap('chase');await p.keyboard.press('c');await p.waitForFunction(()=>pl.m.cockpit?.root.visible);await snap('cockpit');

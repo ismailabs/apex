@@ -46,7 +46,7 @@ const {chromium}=require('playwright-core'),path=require('node:path'),assert=req
    if(names.size!==32||lamps.size!==32||new Set(cars.map(c=>c.m.group)).size!==32)throw Error('shared driver state');
    for(const c of cars){
     const m=c.m;
-    if(!m.outlets?.length||!m.lampCenters.length||!m.midCar.children.some(o=>o.material===m.rain))throw Error('missing geometry '+m.carId);
+    if((c.spec.electric?m.outlets.length:!m.outlets?.length)||!m.lampCenters.length||!m.midCar.children.some(o=>o.material===m.rain))throw Error('missing geometry '+m.carId);
     accelerate(5,c);
     for(const [br,hb,vl,vf,want] of [[1,false,0,5,true],[0,false,0,-2,true],[0,true,0,0,true],[0,false,6,30,true],[0,false,0,12,false]]){
      phys(c,STEP,{th:0,st:0,br,hb});c.vl=vl;c.vf=vf;c.spd=Math.abs(vf);fx(c);

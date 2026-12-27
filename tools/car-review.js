@@ -78,6 +78,41 @@ fs.mkdirSync(dir,{recursive:true});
       }
       if(checkRig){
         const car=POOL_A[i],other=POOL_B[i];
+        if(['terzo','bolide','huayra'].includes(car.carId)){
+          const spec=Dynamics.profiles[car.carId],bounds=new THREE.Box3();
+          car.group.updateMatrixWorld(true);
+          const inverse=new THREE.Matrix4().copy(car.group.matrixWorld).invert(),p=new V3();
+          for(const part of car.detail)part.traverse(o=>{
+            if(!o.geometry)return;
+            const positions=o.geometry.attributes.position;
+            const local=new THREE.Matrix4().multiplyMatrices(inverse,o.matrixWorld);
+            for(let j=0;j<positions.count;j++)bounds.expandByPoint(p.fromBufferAttribute(positions,j).applyMatrix4(local));
+          });
+          const size=bounds.getSize(new V3());
+          if(![size.x/spec.length,size.y/spec.height,size.z/spec.width].every(t=>Math.abs(1-t)<.1))
+            throw Error('Invalid dimensions '+car.carId+' '+size.toArray());
+          if(car.wheels.length!==4||car.pivots.length!==2||
+             Math.abs(car.wheels[2].parent.position.x-car.wheels[0].parent.position.x-spec.base)>.001)
+            throw Error('Incorrect axles '+car.carId);
+          if(car.lampCenters.length!==2||car.outlets.length!==(spec.electric?0:4)||
+             car.outlets.some(([x,y,z])=>x>-2||y<.3||Math.abs(z)>.21))
+            throw Error('Light or exhaust placement '+car.carId);
+          for(const mesh of [car.midCar,car.distant.children[0]]){
+            const {position,normal}=mesh.geometry.attributes;
+            if(!position.array.every(Number.isFinite)||!normal.array.every(Number.isFinite))
+              throw Error('Non-finite geometry '+car.carId);
+          }
+          applyBodyPaint(car,5);applyBodyPaint(other,0);
+          for(const [model,n] of [[car,5],[other,0]]){
+            const colour=new THREE.Color(ApexDriver.colours[n]),parts=model.paintParts;
+            if(!parts.mats.size||parts.buffers.length!==2||
+               [...parts.mats.values()].some(mat=>!mat.color.equals(colour))||
+               parts.buffers.some(({indices,attribute})=>!indices.length||
+                new THREE.Color().fromBufferAttribute(attribute,indices[0]).getHex()!==colour.getHex()))
+              throw Error('Crossed paint slots '+model.carId);
+          }
+          applyBodyPaint(car,null);applyBodyPaint(other,null);
+        }
         if(car.driver.wheel===other.driver.wheel||car.driver.wheel.children[1].geometry!==other.driver.wheel.children[1].geometry)
           throw Error('Driver sharing '+car.carId);
         const old=Graphics.prefs.quality;
@@ -102,7 +137,7 @@ fs.mkdirSync(dir,{recursive:true});
               const upper=root.getObjectByName('upper'+s),lower=root.getObjectByName('sleeve'+s);
               const elbow=new V3(0,1,0).applyMatrix4(upper.matrixWorld);
               const wrist=new V3(0,1,0).applyMatrix4(lower.matrixWorld);
-              const grip=new V3(-.051,0,s*(Dynamics.profiles[car.carId].openWheel||['499p','valkyrie','m4gt3','solus','rb17','gt3rs','f80','z06gt3'].includes(car.carId)?.135:.151)).applyMatrix4(hands.matrixWorld);
+              const grip=new V3(-.051,0,s*(Dynamics.profiles[car.carId].openWheel||['499p','valkyrie','m4gt3','solus','rb17','gt3rs','f80','z06gt3','terzo','bolide','huayra'].includes(car.carId)?.135:.151)).applyMatrix4(hands.matrixWorld);
               if(!(elbow.distanceTo(lower.getWorldPosition(new V3()))<.0001&&grip.distanceTo(wrist)<.0001))
                 throw Error('Detached arm '+car.carId+' at '+st);
             }

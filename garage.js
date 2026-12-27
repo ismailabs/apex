@@ -26,10 +26,21 @@ window.Garage=(()=>{
     const light=new THREE.DirectionalLight(col,intensity);light.position.set(x,y,z);room.add(light);
   }
   // Keep only transforms in the showroom. Race meshes own all GPU resources.
-  const cache=POOL_A.map(m=>{
+  const cache=lazyList(CARS,(_,i)=>{
+    const m=POOL_A[i];
     const group=m.group.clone();
     group.position.set(0,0,0);group.rotation.set(0,0,0);
     group.visible=true;
+    if(m.cockpit){
+      const cabin=group.children[m.group.children.indexOf(m.body)];
+      cabin.remove(cabin.children[m.body.children.indexOf(m.cockpit.root)]);
+    }
+    // A first visit after an AI race may inherit wheel and suspension poses.
+    function copyOf(o){
+      if(o===m.group)return group;
+      return copyOf(o.parent).children[o.parent.children.indexOf(o)];
+    }
+    for(const part of [m.body,m.shell,...m.wheels,...m.pivots])if(part)copyOf(part).rotation.set(0,0,0);
     // Remove the driver on this clone only. Keep the bare wheel in its column.
     const driver=group.getObjectByName('raceSuit');
     const wheel=driver.getObjectByName('exteriorWheel');
@@ -42,7 +53,7 @@ window.Garage=(()=>{
     group.children[m.group.children.indexOf(m.distant)].visible=false;
     return group;
   });
-  const previews=cache.map((group,i)=>({group,carId:CARS[i].id}));
+  const previews=lazyList(CARS,(car,i)=>({group:cache[i],carId:car.id}));
   function preparePreview(i,open){
     const model=previews[i],ultra=Graphics.level()>=3;
     if(ultra!==!!model.ultra){
@@ -55,10 +66,12 @@ window.Garage=(()=>{
   const shop=$('paintShop'),swatches=$('swatches');
   let paintSlot=0;
   const paintIndex=()=>paintSlot?selectedP2:selected;
-  const panelOpen=()=>!shop.hidden?shop:window.Paddock?.active?$('driverPage'):null;
+  const bindings=$('bindings');
+  const panelOpen=()=>bindings.open?bindings:!shop.hidden?shop:window.Paddock?.active?$('driverPage'):null;
   function closePanel(){
+    if(bindings.open){bindings.close();return}
     if(shop.hidden){window.Paddock?.close();return}
-    shop.hidden=true;
+    shop.hidden=true;$('online').inert=false;
     document.body.classList.remove('painting');
     refresh();
     $(paintSlot?'paintP2':'carLabel').focus({preventScroll:true});
@@ -87,8 +100,10 @@ window.Garage=(()=>{
     const i=paintIndex(),car=CARS[i];
     if(!ApexDriver.paintable.has(car.id))return;
     hideInstallNotice();
+    if(me)inspect(me);
+    $('online').inert=true;
     shop.hidden=false;document.body.classList.add('painting');
-    room.remove(current);current=cache[i];room.add(current);
+    useCar(i);preparePreview(i,openRoofs[slot]);
     angle=.18;idleAt=performance.now()+2100;
     $('paintModel').textContent=(splitMode?'P'+(slot+1)+'  /  ':'')+car.name;
     const n=Driver.paint(slot,car.id);
@@ -111,39 +126,65 @@ window.Garage=(()=>{
   });
   let current,angle=0,drag=null,focus,dirty=true,idleAt=0,lastDraw=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  zone.onpointerdown=e=>{zone.setPointerCapture(e.pointerId);drag=e.clientX};
-  zone.onpointermove=e=>{if(drag!==null){angle+=(e.clientX-drag)*.011;drag=e.clientX;dirty=true}};
+  let angle2=0,secondIndex=-1;
+  zone.onpointerdown=e=>{
+    zone.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,second:shop.hidden&&splitMode&&e.clientX>W/2};
+  };
+  zone.onpointermove=e=>{
+    if(!drag)return;
+    const turn=(e.clientX-drag.x)*.011;
+    if(drag.second)angle2+=turn;else angle+=turn;
+    drag.x=e.clientX;dirty=true;
+  };
   zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=()=>{
     drag=null;idleAt=performance.now()+2000;
   };
-  const model=$('model'),title=model.firstElementChild,brand=$('brand');
+  const titles=['','2'].map(suffix=>{
+    const model=$('model'+suffix);
+    return {model,title:model.firstElementChild,brand:$('brand'+suffix)};
+  });
   function fitTitle(){
-    // Preserve the line box so the arrows never move between models.
-    for(const line of [title,brand]){
-      if(model.clientWidth&&line.offsetWidth)line.style.transform='scaleX('+Math.min(1,model.clientWidth/line.offsetWidth)+')';
+    for(const {model,title,brand} of titles){
+      const width=model.clientWidth;
+      if(!width)continue;
+      for(const line of [title,brand]){
+        if(line.offsetWidth)line.style.transform='scaleX('+Math.min(1,width/line.offsetWidth)+')';
+      }
     }
   }
   const titleSize=new ResizeObserver(fitTitle);
-  titleSize.observe(model);titleSize.observe(title);titleSize.observe(brand);
+  for(const row of titles)for(const el of Object.values(row))titleSize.observe(el);
+  function describe(slot,i){
+    const {model,title,brand}=titles[slot],car=CARS[i],spec=Dynamics.profiles[car.id];
+    brand.textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
+    title.textContent=car.short||(car.name.startsWith(spec.make+' ')?car.name.slice(spec.make.length+1):car.name);
+    model.setAttribute('aria-label','Choose '+(splitMode?'Player '+(slot+1)+' ':'')+'car, '+car.name);
+  }
+  function useCar(i){
+    if(current===cache[i])return;
+    if(current)room.remove(current);
+    current=cache[i];room.add(current);
+  }
   function refresh(){
     if(!shop.hidden){
       if(paintSlot&&!splitMode)closePanel();
       return;
     }
-    const car=CARS[selected],spec=Dynamics.profiles[car.id],map=APEX_MAPS.LIST[selectedMap];
+    const car=CARS[selected],map=APEX_MAPS.LIST[selectedMap];
     if(current!==cache[selected]||!current){
-      if(current)room.remove(current);
-      current=cache[selected];
-      room.add(current);angle=0;idleAt=performance.now()+2000;
+      useCar(selected);angle=0;idleAt=performance.now()+2000;
     }
     dirty=true;
     updateRoof(0);updateRoof(1);
     preparePreview(selected,openRoofs[0]);
     if(me&&inspectId===me){inspect(me);refreshRoof(me)}
     applyBodyPaint(previews[selected],Driver.paint(0,car.id));
-    $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
-    const prefix=spec.make+' ';
-    title.textContent=car.short||(car.name.startsWith(prefix)?car.name.slice(prefix.length):car.name);
+    describe(0,me&&inspectId!==me&&previewIndex>=0?previewIndex:selected);
+    if(splitMode){
+      describe(1,selectedP2);
+      if(secondIndex!==selectedP2){secondIndex=selectedP2;angle2=0}
+    }
     $('garageIndex').textContent='Garage   /   '+String(garageOrder.indexOf(selected)+1).padStart(2,'0')+'   —   '+CARS.length;
     paintControl('carLabel',selected);paintControl('paintP2',selectedP2);
     $('outline').src='assets/'+map.id+'.svg';
@@ -172,6 +213,10 @@ window.Garage=(()=>{
     inspectId=player?.user_id;
     previewIndex=next;
     const car=CARS[next];
+    const visiting=!!player&&inspectId!==me;
+    $('returnCar').hidden=!visiting;
+    $('machine').classList.toggle('visiting',visiting);
+    describe(0,next);fitTitle();
     $('lobbyModel').textContent=(inspectId===me?'You':player?.display_name||'Racer')+' / '+(car.short||car.name);
     for(const btn of $('roomPlayers').querySelectorAll('.previewCar')){
       btn.setAttribute('aria-pressed',btn.closest('li').dataset.userId===inspectId);
@@ -179,13 +224,18 @@ window.Garage=(()=>{
   }
   function updateLobby(players,localId){
     drivers=players;me=localId;
+    $('roomSize').textContent=players.length+' / 8';
     inspect(inspectId||me);
     thumbsDirty=true;
   }
   function clearLobby(){
     inspectId=pointer=me=null;drivers=[];previewIndex=-1;
-    previewDirty=thumbsDirty=false;
+    $('machine').classList.remove('visiting');describe(0,selected);
+    previewDirty=thumbsDirty=false;thumbnails.clear();dirty=true;
+    if(!picker.hidden)close();
+    if(!shop.hidden)closePanel();
   }
+  $('returnCar').onclick=()=>inspect(me);
   studio.onpointerdown=e=>{
     if(pointer)return;
     studio.setPointerCapture(e.pointerId);
@@ -201,7 +251,7 @@ window.Garage=(()=>{
   };
   studio.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return;
-    e.preventDefault();
+    e.preventDefault();e.stopPropagation();
     studioAngle=e.key==='Home'?0:studioAngle+(e.key==='ArrowLeft'?-.28:.28);
     previewDirty=true;
   };
@@ -238,9 +288,8 @@ window.Garage=(()=>{
   function drawLobby(){
     if(previewIndex<0||$('online').hidden||$('roomLobby').hidden)return;
     if(previewDirty){
-      captureCar(studio,previewIndex,studioAngle,inspectId);
       studio.dataset.carId=CARS[previewIndex].id;
-      previewDirty=false;
+      dirty=true;previewDirty=false;
     }
     if(!thumbsDirty)return;
     for(const dest of $('roomPlayers').querySelectorAll('.previewCar canvas')){
@@ -250,42 +299,97 @@ window.Garage=(()=>{
       if(!thumbnails.has(key)){
         const thumb=document.createElement('canvas');thumb.width=160;thumb.height=72;
         captureCar(thumb,i,.26,id);
+        if(thumbnails.size>=16)thumbnails.delete(thumbnails.keys().next().value);
         thumbnails.set(key,thumb);
       }
       dest.getContext('2d').drawImage(thumbnails.get(key),0,0);
     }
     thumbsDirty=false;
   }
+  // Draw the full-size previews directly into the game canvas. A second
+  // viewport costs no extra context, framebuffer copy or duplicate car asset.
+  function draw(i,yaw,roof,paint,x,w,halfWidth,halfHeight,offsetX,offsetY){
+    useCar(i);preparePreview(i,roof);applyBodyPaint(previews[i],paint);
+    current.rotation.y=yaw;
+    cam.aspect=w/H;
+    cam.fov=2*Math.atan(Math.max(halfWidth/cam.aspect,halfHeight))*180/Math.PI;
+    cam.setViewOffset(w,H,w*offsetX,H*offsetY,w,H);
+    renderer.setViewport(x,0,w,H);
+    renderer.setScissor(x,0,w,H);
+    renderer.render(room,cam);
+  }
+  let lastHeight=0;
   function render(){
-    if(previewDirty||thumbsDirty)drawLobby();
     if($('start').hidden||shop.hidden&&panelOpen())return;
+    const painting=!shop.hidden,online=!$('online').hidden&&!painting;
+    const lobby=online&&!$('roomLobby').hidden;
+    if(lobby&&(previewDirty||thumbsDirty))drawLobby();
     const aspect=W/H,now=performance.now();
-    const spin=drag===null&&now>=idleAt&&!reduced.matches&&!document.hidden&&
-      picker.hidden&&$('settingsPanel').hidden&&!$('start').hidden&&!Loading.active;
+    const spin=!lobby&&drag===null&&now>=idleAt&&!reduced.matches&&!document.hidden&&
+      picker.hidden&&$('settingsPanel').hidden&&!Loading.active;
     if(spin){
       if(!dirty&&now-lastDraw<1000/30-1)return;
-      angle=(angle+Math.min(100,now-lastDraw)*.00018)%(2*Math.PI);
+      const step=Math.min(100,now-lastDraw)*.00018;
+      angle=(angle+step)%(2*Math.PI);
+      angle2=(angle2+step)%(2*Math.PI);
       dirty=true;
     }
     lastDraw=now;
-    if(!dirty&&cam.aspect===aspect&&cam.userData.w===W)return;
-    dirty=false;cam.userData.w=W;cam.aspect=aspect;
+    if(!dirty&&cam.userData.w===W&&lastHeight===H)return;
+    dirty=false;cam.userData.w=W;lastHeight=H;
     cam.position.set(5.7,1.94,-7.4);cam.lookAt(0,.57,0);
-    const portrait=aspect<1,painting=!shop.hidden;
-    cam.fov=2*Math.atan(Math.max(painting?.344:portrait?.166:splitMode?.734:.463,(painting?.214:.26)*aspect)/aspect)*180/Math.PI;
-    cam.setViewOffset(W,H,painting?0:W*(portrait?0:splitMode?.068:-.187),H*(painting?.082:portrait?-.06:.027),W,H);
-    preparePreview(painting?paintIndex():selected,openRoofs[painting?paintSlot:0]);
-    current.rotation.y=angle;
-    renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.render(room,cam);
+    const portrait=aspect<1;
+    if(splitMode&&!painting&&!online){
+      renderer.setScissorTest(true);
+      const half=Math.floor(W/2);
+      draw(selected,angle,openRoofs[0],Driver.paint(0,CARS[selected].id),0,half,.335,.34,0,-.068);
+      draw(selectedP2,angle2,openRoofs[1],Driver.paint(1,CARS[selectedP2].id),half,W-half,.335,.34,0,-.068);
+      renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);useCar(selected);
+      return;
+    }
+    renderer.setScissorTest(false);
+    if(lobby&&previewIndex>=0){
+      draw(previewIndex,studioAngle,openFor(inspectId),paintFor(inspectId,previewIndex),0,W,
+        portrait?.32:.62,portrait?.14:.26,portrait?0:W<=850?.175:.117,portrait?.153:-.002);
+      return;
+    }
+    const i=painting?paintIndex():selected,slot=painting?paintSlot:0;
+    draw(i,angle,openRoofs[slot],Driver.paint(slot,CARS[i].id),0,W,
+      painting?.344:portrait?.31:.463,painting?.214:.26,painting||portrait?0:-.187,painting?.082:portrait?-.06:.027);
+  }
+  function online(enabled){
+    if(!shop.hidden)closePanel();
+    if(!picker.hidden)close();
+    if(enabled){
+      window.Paddock?.close();hideInstallNotice();
+      if(splitMode)setMode(false);
+    }
+    $('start').hidden=false;$('online').hidden=!enabled;
+    $('start').classList.toggle('network',enabled);
+    for(const [id,active] of [['modeSingleBtn',!enabled],['onlineBtn',enabled]]){
+      $(id).classList.toggle('on',active);$(id).setAttribute('aria-pressed',active);
+    }
+    dirty=true;
+  }
+  for(const id of ['modeSingleBtn','modeSplitBtn','boardBtn','profileBtn']){
+    $(id).addEventListener('click',()=>{
+      if(!$('online').hidden&&$('roomLobby').hidden)online(false);
+    },true);
   }
   function close(){
-    picker.hidden=true;
+    picker.hidden=true;$('online').inert=false;
     for(const el of picker.querySelectorAll('.lv'))el.style.removeProperty('display');
     for(const child of $('start').children)child.inert=false;
     focus?.focus({preventScroll:true});
   }
-  for(const [id,show,title] of [['chooseMap','mapList','Select circuit'],['diffLabel','diffList','AI difficulty']]){
+  for(const [id,show,title] of [
+    ['chooseMap','mapList','Select circuit'],['roomCircuit','mapList','Select circuit'],
+    ['model','carList','Choose car'],['model2','carListP2','Choose Player 2 car'],
+    ['diffLabel','diffList','AI difficulty']
+  ]){
     $(id).onclick=()=>{
+      if(id==='model'&&me)inspect(me);
+      $('online').inert=true;
       focus=$(id);picker.dataset.list=show;picker.hidden=false;picker.classList.toggle('difficulty',show==='diffList');$('pickTitle').textContent=title;
       for(const child of $('start').children)child.inert=child!==picker;
       for(const el of picker.querySelectorAll('.lv'))el.style.display=el.id===show?'grid':'none';
@@ -301,7 +405,7 @@ window.Garage=(()=>{
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?choices.at(-1):choices[0]).focus()}
   });
   picker.addEventListener('click',e=>{
-    if(picker.dataset.list==='carList'&&e.target.closest('.lv button'))close();
+    if(!picker.hidden&&e.target.closest('.lv button')&&(picker.dataset.list.startsWith('carList')||focus===$('roomCircuit')))close();
   });
   // Inert controls cannot receive the click behind the backdrop. Require
   // both ends of the same pointer gesture outside before dismissing.
@@ -314,12 +418,14 @@ window.Garage=(()=>{
     if(picker.contains(e.target)||e.pointerId!==outside)outside=null;
   },true);
   document.addEventListener('click',e=>{
-    const dismiss=outside!==null&&!picker.hidden&&!picker.contains(e.target)&&picker.dataset.list!=='carList';
+    const dismiss=outside!==null&&!picker.hidden&&!picker.contains(e.target);
     outside=null;
     if(dismiss){e.preventDefault();e.stopPropagation();close()}
   },true);
   $('prevCar').onclick=()=>cycleGarage(-1);
   $('nextCar').onclick=()=>cycleGarage(1);
+  $('prevP2').onclick=()=>cycleGarage(-1,1);
+  $('nextP2').onclick=()=>cycleGarage(1,1);
   document.addEventListener('keydown',e=>{
     if(!shop.hidden){
       e.stopPropagation();
@@ -333,15 +439,74 @@ window.Garage=(()=>{
       }
       return;
     }
-    if(panelOpen()||S!=='menu'||!$('settingsPanel').hidden||!$('online').hidden||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.tagName==='SELECT')return;
+    if(panelOpen()||S!=='menu'||!$('settingsPanel').hidden||!$('online').hidden&&$('roomLobby').hidden||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.tagName==='SELECT')return;
     e.preventDefault();
     const dir=e.key==='ArrowRight'?1:-1;
-    if(picker.hidden)cycleGarage(dir);
+    if(picker.hidden)cycleGarage(dir,e.target.closest?.('#splitSetup')?1:0);
     else {
       const buttons=[...picker.querySelectorAll('.lv button')].filter(b=>b.offsetWidth);
       buttons[(buttons.indexOf(document.activeElement)+buttons.length+dir)%buttons.length]?.focus();
     }
   });
+
+  const keyNames={gas:'Accelerate',brake:'Brake / reverse',left:'Steer left',right:'Steer right',drift:'Handbrake',reset:'Reset car',camera:'Camera',rear:'Look behind'};
+  const keyboardRows=[...$('keyboardSection').querySelectorAll('.gpMap')].map(section=>[...section.querySelectorAll('.gpKey')]);
+  const keyboardLabels=keyboardRows.map(row=>row.map(k=>k.textContent));
+  function syncKeys(){
+    keyboardRows.forEach((row,i)=>{
+      const keys=splitKeys[i];
+      const values=[keys.left,keys.right].map(keyLabel).join(' / ');
+      const text=[values,...['gas','brake','drift','reset','camera','rear'].map(k=>keyLabel(keys[k]))];
+      row.forEach((el,j)=>el.textContent=(splitMode||splitRace)&&customKeys(i)&&text[j]?text[j]:keyboardLabels[i][j]);
+    });
+  }
+  let editingSlot=0,draft,waiting;
+  function showKeys(message='Choose an action, then press a key.'){
+    waiting=null;$('bindHelp').textContent=message;
+    for(const b of $('bindList').children){
+      b.lastChild.textContent=keyLabel(draft[b.dataset.action]);b.setAttribute('aria-pressed','false');
+    }
+  }
+  for(const action of splitActions){
+    const b=document.createElement('button');
+    b.type='button';b.dataset.action=action;b.append(keyNames[action],document.createElement('kbd'));
+    b.onclick=()=>{
+      showKeys('Press a key for '+keyNames[action].toLowerCase()+'. Escape cancels.');
+      waiting=action;b.setAttribute('aria-pressed','true');b.lastChild.textContent='…';
+    };
+    $('bindList').append(b);
+  }
+  bindings.onkeydown=e=>{
+    if(!waiting||e.key==='Tab')return;
+    e.preventDefault();e.stopPropagation();
+    if(e.repeat)return;
+    if(e.key==='Escape'){showKeys();return}
+    const code=e.code==='Backslash'?'Slash':e.code;
+    const owner=splitKeys.findIndex((row,i)=>Object.values(i===editingSlot?draft:row).includes(code));
+    if(code!==draft[waiting]&&owner>=0){
+      $('bindHelp').textContent=keyLabel(code)+' is in use by Player '+(owner+1)+'. Choose another key.';return;
+    }
+    const next={...draft,[waiting]:code};
+    if(!validSplitKeys(splitKeys.map((row,i)=>i===editingSlot?next:row))){
+      $('bindHelp').textContent='Use a letter, number, arrow, Shift, Space or punctuation. F and M are reserved.';return;
+    }
+    draft=next;showKeys();
+  };
+  for(const i of [0,1])$('bindP'+(i+1)).onclick=()=>{
+    editingSlot=i;draft={...splitKeys[i]};
+    $('bindTitle').textContent='Player '+(i+1)+' keyboard controls';
+    showKeys();bindings.showModal();
+  };
+  $('bindCancel').onclick=()=>bindings.close();
+  $('bindReset').onclick=()=>{draft={...splitDefaults[editingSlot]};showKeys()};
+  $('bindSave').onclick=()=>{
+    const next=splitKeys.map((row,i)=>i===editingSlot?draft:row);
+    if(!validSplitKeys(next)){showKeys('The other player uses one of these keys. Change the duplicate before saving.');return}
+    splitKeys=next;
+    try{localStorage.setItem('apexSplitKeys',JSON.stringify(next))}catch{}
+    syncSplitInputUI();syncKeys();bindings.close();
+  };
+  syncKeys();
 
   const nav=document.createElement('nav'),panels={},inputs={},prefs=Graphics.prefs;
   const box=document.querySelector('#settingsPanel .gbox');
@@ -421,6 +586,6 @@ window.Garage=(()=>{
   chooseInput(mobileUI?'tiltSection':'keyboardSection');
   $('startGyroBtn').addEventListener('click',()=>chooseInput('tiltSection'));
   tab('Graphics');reflect();
-  return {panelOpen,closePanel,refresh,render,tab,refreshRoof,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
+  return {panelOpen,closePanel,syncKeys,online,refresh,render,tab,refreshRoof,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
 })();
 Garage.refresh();

@@ -923,6 +923,13 @@ async function runTests() {
     await waitFor(() => guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim() === ${JSON.stringify(roomCode)}`), 10000, 'guest in roomLobby');
     await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').disabled"), 5000, 'guest lap setting becomes read-only');
     assert.strictEqual(await guest.evalFn("document.getElementById('roomLapCount').disabled"), true, 'guests cannot change race laps');
+    assert.equal(await guest.evalFn("document.getElementById('roomCircuit').disabled"),true);
+    for(const route of [circuit==='classic'?'spa':'classic',circuit]){
+      await waitFor(()=>host.evalFn("!document.getElementById('roomCircuit').disabled"),5000,'host circuit unlocked');
+      await host.evalFn(`document.getElementById('roomCircuit').click();document.getElementById('m'+APEX_MAPS.LIST.findIndex(m=>m.id==='${route}')).click()`);
+      await waitFor(()=>guest.evalFn(`document.getElementById('roomOutline').src.endsWith('/${route}.svg')`),7000,'shared circuit '+route);
+      assert.equal(await host.evalFn("document.getElementById('picker').hidden"),true);
+    }
     const preset=process.env.APEX_E2E_WEATHER==='rain'?'rain':'nightRain';
     await host.evalFn(`document.getElementById('roomCondition').value='${preset}';document.getElementById('roomCondition').dispatchEvent(new Event('change'))`);
     await waitFor(() => guest.evalFn(`document.getElementById('roomCondition').disabled && document.getElementById('roomCondition').value==='${preset}'`), 5000, 'guest sees the host weather');
@@ -955,13 +962,14 @@ async function runTests() {
     console.log('  -> Real PeerJS WebRTC DataChannel open on both Host and Guest.');
 
     async function selectModel(client,id) {
-      await client.evalFn(`document.querySelector('#lobbyCarHost #b'+CARS.findIndex(c=>c.id==='${id}')).click()`);
+      await client.evalFn(`document.getElementById('model').click();document.querySelector('#carList #b'+CARS.findIndex(c=>c.id==='${id}')).click()`);
       // The local picker changes before the coordinator broadcasts the choice.
       for(const page of [host,guest]){
         await waitFor(()=>page.evalFn(`document.getElementById('roomPlayers').textContent.includes(
           CARS.find(c=>c.id==='${id}').name)`),5000,'roster shows '+id);
       }
     }
+    const trio=process.env.APEX_TRIO_TEST==='1',rematchCar=trio?'huayra':'499p';
     async function verifyModels(local,remote) {
       for(const [client,mine,theirs] of [[host,local,remote],[guest,remote,local]]) {
         assert.strictEqual(await client.evalFn('activeMap.id'),circuit);
@@ -969,10 +977,12 @@ async function runTests() {
         assert.equal(await client.evalFn("!!mapGroup.getObjectByName('Circuit lights')"),lit,'client fixture state');
         const ids=await client.evalFn(`[pl.m.carId,onlineRemoteCars[0].model.carId,onlineRemoteCars[0].spec.id,onlineRemoteCars[0].model.group.visible]`);
         assert.deepStrictEqual(ids,[mine,theirs,theirs,true]);
-        if(theirs==='499p')await waitFor(()=>client.evalFn("onlineRemoteCars[0].model.finish===ApexDriver.colours[5]"),8000,'paint on remote car');
+        if(theirs===rematchCar)await waitFor(()=>client.evalFn("onlineRemoteCars[0].model.finish===ApexDriver.colours[5]"),8000,'paint on remote car');
       }
       console.log('  -> Verified local and visible remote models:',local,remote);
     }
+    const lastChoice=await host.evalFn("for(let n=0;n<4;n++)document.getElementById('nextCar').click();CARS[selected].id");
+    await waitFor(()=>guest.evalFn(`Array.from(document.querySelectorAll('.previewCar canvas')).some(c=>c.dataset.carId==='${lastChoice}')`),6000,'latest car after rapid changes');
     await selectModel(host,'w11');
     await selectModel(guest,'w16');
     await waitFor(()=>host.evalFn("document.querySelector('#lobbyStudio').dataset.carId==='w11'"),5000,'local preview');
@@ -1209,14 +1219,16 @@ async function runTests() {
     }, 10000, 'both returned to lobby');
     await waitFor(()=>host.evalFn('window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1'),20000,'rematch peer');
     for(const peer of [host,guest])assert.equal(await peer.evalFn("document.getElementById('roomCondition').value"),preset);
-    await selectModel(host,'rb20');
-    await guest.evalFn("Driver.setPaint(0,'499p',5)");
-    await selectModel(guest,'499p');
+    if(trio)await selectModel(host,'terzo');
+    await selectModel(host,trio?'bolide':'rb20');
+    await selectModel(guest,rematchCar);
+    await guest.evalFn("document.getElementById('carLabel').click();document.getElementById('swatches').children[5].click();document.getElementById('paintBack').click()");
+    assert.equal(await guest.evalFn("!document.getElementById('roomLobby').hidden && document.getElementById('paintShop').hidden"),true);
     await waitFor(()=>host.evalFn("Array.from(remotePaints.values()).includes(5)"),8000,'rematch paint in lobby');
     const openTop = process.env.APEX_ROOF_TEST === '1';
     if (openTop) {
       await selectModel(host,'jesko');
-      await host.evalFn("document.getElementById('roomRoof').click()");
+      await host.evalFn("document.getElementById('roof1').click()");
       await waitFor(() => guest.evalFn("Array.from(remoteRoofs.values()).includes(true)"), 8000, 'guest sees open Jesko');
     }
 
@@ -1226,7 +1238,7 @@ async function runTests() {
     await host.evalFn(`document.getElementById('startRaceBtn').click()`);
     await waitFor(async () => (await host.evalFn(`S === 'race'`)) && guest.evalFn(`S === 'race'`), 10000, 'Race #2 started');
     for (const peer of [host,guest]) assert(await peer.evalFn(`weather.id==='${preset}'&&weather.wet&&pl.handling.grip===.75`), 'rematch preserves host weather');
-    await verifyModels(openTop?'jesko':'rb20','499p');
+    await verifyModels(openTop?'jesko':trio?'bolide':'rb20',rematchCar);
     if (openTop) {
       for (const [peer,model] of [[host,'pl.m'],[guest,'onlineRemoteCars[0].model']]) {
         assert(await peer.evalFn(model+'.roofParts.every(o=>!o.visible)'), 'rematch kept the roof off');
@@ -1255,7 +1267,7 @@ async function runTests() {
     await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, solo.sessionId);
     await solo.navigate(`${baseUrl}/`);
     await waitFor(() => solo.evalFn(`typeof init === 'function' && !Loading.active`), 45000, 'solo load');
-    const cases=[[1,8,'w11',9,'rb20'],[3,9,'rb20',8,'w11'],[20,10,'w16',10,'w16'],[3,11,'499p',11,'499p']];
+    const cases=[[1,8,'w11',9,'rb20'],[3,9,'rb20',8,'w11'],[20,10,'w16',10,'w16'],[3,11,'499p',11,'499p'],[1,17,'terzo',18,'bolide'],[3,19,'huayra',19,'huayra']];
     for (const [count,index,id] of cases) {
       await solo.evalFn(`document.getElementById('b${index}').click()`);
       await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");

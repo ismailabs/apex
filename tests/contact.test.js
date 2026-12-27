@@ -10,7 +10,7 @@ function part(a,b){
 const probe=new Function('td','activeMap','ApexCircuits','assert',`
 const damp=(k,t)=>1-Math.exp(-k*t),clamp=(x,l,h)=>Math.min(h,Math.max(l,x)),lerp=(a,b,t)=>a+(b-a)*t;
 const dA=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-${part('let P,N,LEN','applyTrack(APEX_MAPS')}
+${part('let P,N,LEN','function setTrack(')}
 applyTrack(td);
 let events=0,skN=0,skDirty=false;
 let raceT=0;
