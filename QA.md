@@ -1,3 +1,44 @@
+## Driver pages and garage update • v39 • 27 December 2026
+
+### Driver pages and racing
+
+- [x] The garage, full-page Profile and Leaderboard reuse the circuit picker's inline flags. Classic uses the chequered flag. Each of the eight personal-best rows opens the matching circuit. Google sign-in uses the existing web session. A direct file launch stores progress locally.
+- [x] Eleven cars have ten colour swatches plus Original. Locked cars keep a disabled Customise button. The Corvette artwork now uses a transparent decal layer over metallic gold or the selected paint. It shares the existing texture across colours. The supplied photograph and screenshots guided the colour and layout. No photographs or new third-party assets are bundled. Icons are inline vector paths.
+- [x] Local progress is separated by account and by split-screen slot for paint. Either player can improve the account's best time. A reset invalidates that player's current timed lap. The next lap is eligible. The game records improvements at the timing line even if the driver quits before the results screen.
+- [x] The Supabase migration is in `supabase/migrations/20261227072242_driver_records.sql`. Boards show the first 50 drivers per circuit and the signed-in driver's place. Earlier achievements break ties, then the account ID breaks any remaining tie. IDs, email addresses and paint preferences stay out of the public result. Times come from the client. This version does not provide server-verified anti-cheat.
+- [x] `node tools/driver-db-qa.js` ran the migration against disposable PostgreSQL with simulated auth roles. Checked anonymous reads, write denial, account boundaries, invalid data, both paint slots, restoring one original finish, replacing slower times, sorting and public fields. No tests applied changes to a hosted database.
+- [x] `node tools/driver-qa.js` used the real web UI and isolated PostgreSQL with a simulated Google callback. Verified 110 paint combinations, 11 factory resets, 6 locked liveries, Corvette decal materials, keyboard cycling, independent red/blue same-model starts and P2 factory restoration. Controlled timing-line events verified start exclusion, a reset, a clean P1 lap and a faster P2 lap. Reload, guest import, editing 20 icons and 10 colours, save failure and recovery, switching pages, logout, eight boards and all crown colours passed. The split button changed visibility at the 1024 × 560 boundary.
+- [x] Garage layout and hit tests ran at 640 × 360 through 2560 × 1080, including portrait and minimum split. `node tools/browser-qa.js --weather` checked long labels, six conditions, headlight lenses on 17 models, tunnel transitions, ambient rain, thunder and mute. `node tools/vehicle-controls-qa.js` checked simultaneous touch inputs at 640 × 360, 844 × 390 and 932 × 430, camera anchors, portrait recovery, simulated gyro and 32 distinct race models.
+- [x] Playwright CLI ran `tools/vehicle-controls.js` against Chrome. Garage arrows, choosing a finish, solo driving, centre-seat cockpit, rear view, sound, handbrake, pause and duplicate-model split at 1024 × 560 passed.
+- [x] The local review demo passed all 20 screenshot loads, section and arrow navigation, test sign-in, temporary account saves, all 11 paint targets in landscape and portrait, reloading Original and sign-out. It is separate from the shipped game. No production login or real driver data was used.
+- [x] `node tools/browser-qa.js --mobile` passed first-tap fullscreen, repeated toggles, denial recovery, HUD, windowed camera and restart.
+
+### Regression suite and offline checks
+
+- [x] With `APEX_GPU=1`, `node --test --test-concurrency=1 tests/*.test.js` passed **42/42** in 245.7 s with zero skipped. The 120 Hz loopback delivered 600/600 snapshots without drops or rejects. Two browser processes with the local coordinator and actual PeerJS WebRTC drove in Monaco Night Rain, saw the same flash, tested contact and mirrors, reconnected, saved both laps, reached results, returned to the lobby, rematched with a purple remote Ferrari 499P, and tested removal from the room. The fixture moves the cars near the timing line for the finish.
+- [x] During the final two-client sample the host sent/received 68/49 Hz, the guest 48/68 Hz, and both had zero rejects. Host/guest frame p95 was 51.8/50.0 ms. Both cleared the 45 Hz test floor and fell short of sustained 120 Hz. A previous overlapping run missed that floor at 40 Hz. The regression test now waits separately for cold map preparation and for the first completed mirror render. The simulation can report a lightning flash before the next render. The original ready-commit and throughput checks remain.
+- [x] `node tools/file-qa.js` passed direct launch, animated startup, local Profile and Leaderboard, unavailable Online explanation, saved settings migration, Classic driving, restart and solo Marina Bay. `node tools/cache-qa.js` passed both an upgrade from v38 and a fresh v39 install with 41 cached files each. Both offline sessions reached the garage, Online fallback and eight local circuit entries. One earlier fresh install exceeded 30 seconds. Both cases passed within the revised 60-second startup timeout, with page errors checked.
+
+### Rendering measurements
+
+Chrome at 1280 × 720 on ANGLE Intel UHD Graphics 0x00008A56, Direct3D 11. `node tools/upgrade-qa.js end bench sunny` used Classic, Auto resolving to Low, 120 measured full frames per run after warm-up, cockpit, shadows and mirrors enabled. The 32-car runs injected contact and slip. Solo p95 exceeded the 33.3 ms fallback target. Frame rates on a phone or another GPU can differ.
+
+| Scenario | FPS | p50 ms | p95 ms | p99 ms | Draws | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Solo | 34.0 | 33.3 | 33.6 | 49.9 | 218 | 134212 |
+| 32 cars | 60.1 | 16.6 | 16.8 | 16.9 | 268 | 210953 |
+| Split, 32 cars | 58.1 | 16.7 | 17.1 | 33.4 | 518 | 337037 |
+
+### Reproducing the checks
+
+Serve the root with `python -m http.server 8000 --bind 127.0.0.1`. The browser scripts use `playwright-core` and `three@0.128.0`. The two database scripts also use `@electric-sql/pglite`. They can be installed outside the checkout on `NODE_PATH`. Set `APEX_BROWSER` to Chrome and `APEX_LOCAL_THREE=1` to use the local Three.js fixture. Set `REVIEW` outside the repository for screenshots. Run the browser-intensive scripts separately from the two-process multiplayer test.
+
+### Production checks
+
+- [x] Applied the driver records migration to the Apex Supabase project after approval. All three tables have RLS with no direct client policies. A transaction with a temporary test identity verified account-only saves, faster-time replacement, original paint, cross-account rejection, public rankings and rollback. Zero test profiles or laps remained. Supabase reported the three intentionally inaccessible tables at informational level. Existing advisor warnings for multiplayer functions and password protection remain separate.
+- [ ] Verify the Google sign-in round trip, live pages and cross-device sync.
+- [ ] Test physical phones, tilt sensors, a hardware controller and authenticated multiplayer across separate networks.
+
 ## Local vehicle review • v38
 
 ### Scope and source material

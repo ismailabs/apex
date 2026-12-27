@@ -52,8 +52,63 @@ window.Garage=(()=>{
     setHardtop(model,open);
   }
   const zone=$('spinZone'),picker=$('picker');
-  const ticks=CARS.map(()=>document.createElement('i'));
-  $('garageMeter').append(...ticks);
+  const shop=$('paintShop'),swatches=$('swatches');
+  let paintSlot=0;
+  const paintIndex=()=>paintSlot?selectedP2:selected;
+  const panelOpen=()=>!shop.hidden?shop:window.Paddock?.active?$('driverPage'):null;
+  function closePanel(){
+    if(shop.hidden){window.Paddock?.close();return}
+    shop.hidden=true;
+    document.body.classList.remove('painting');
+    refresh();
+    $(paintSlot?'paintP2':'carLabel').focus({preventScroll:true});
+  }
+  function showColour(number){
+    $('paintName').textContent=ApexDriver.names[number]||'Original';
+    $('originalPaint').setAttribute('aria-pressed',number===null);
+    for(const [i,b] of [...swatches.children].entries())b.setAttribute('aria-pressed',i===number);
+    applyBodyPaint(previews[paintIndex()],number);dirty=true;
+  }
+  $('originalPaint').onclick=()=>{
+    Driver.setPaint(paintSlot,CARS[paintIndex()].id,null);
+    showColour(null);
+  };
+  for(const [n,name] of ApexDriver.names.entries()){
+    const b=document.createElement('button');
+    b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--colour',ApexDriver.colours[n]);
+    b.onclick=()=>{
+      Driver.setPaint(paintSlot,CARS[paintIndex()].id,n);
+      showColour(n);
+    };
+    swatches.append(b);
+  }
+  function customise(slot){
+    paintSlot=slot;
+    const i=paintIndex(),car=CARS[i];
+    if(!ApexDriver.paintable.has(car.id))return;
+    hideInstallNotice();
+    shop.hidden=false;document.body.classList.add('painting');
+    room.remove(current);current=cache[i];room.add(current);
+    angle=.18;idleAt=performance.now()+2100;
+    $('paintModel').textContent=(splitMode?'P'+(slot+1)+'  /  ':'')+car.name;
+    const n=Driver.paint(slot,car.id);
+    $('originalPaint').style.setProperty('--factory',car.liv.m);
+    showColour(n);(swatches.children[n]||$('originalPaint')).focus({preventScroll:true});
+  }
+  $('paintBack').onclick=closePanel;
+  $('carLabel').onclick=()=>customise(0);
+  $('paintP2').onclick=()=>customise(1);
+  function paintControl(id,i){
+    const b=$(id),locked=!ApexDriver.paintable.has(CARS[i].id);
+    b.disabled=locked;b.title=locked?'This car has a fixed racing livery':'Choose a body colour';
+    b.textContent='Customise';
+    const n=Driver.paint(id==='paintP2'?1:0,CARS[i].id);
+    b.style.setProperty('--finish',ApexDriver.colours[n]||'transparent');
+  }
+  addEventListener('apex-driver',()=>{
+    if(!shop.hidden)showColour(Driver.paint(paintSlot,CARS[paintIndex()].id));
+    else if(S==='menu')refresh();
+  });
   let current,angle=0,drag=null,focus,dirty=true,idleAt=0,lastDraw=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   zone.onpointerdown=e=>{zone.setPointerCapture(e.pointerId);drag=e.clientX};
@@ -71,6 +126,10 @@ window.Garage=(()=>{
   const titleSize=new ResizeObserver(fitTitle);
   titleSize.observe(model);titleSize.observe(title);titleSize.observe(brand);
   function refresh(){
+    if(!shop.hidden){
+      if(paintSlot&&!splitMode)closePanel();
+      return;
+    }
     const car=CARS[selected],spec=Dynamics.profiles[car.id],map=APEX_MAPS.LIST[selectedMap];
     if(current!==cache[selected]||!current){
       if(current)room.remove(current);
@@ -81,16 +140,19 @@ window.Garage=(()=>{
     updateRoof(0);updateRoof(1);
     preparePreview(selected,openRoofs[0]);
     if(me&&inspectId===me){inspect(me);refreshRoof(me)}
-    ticks.forEach((tick,i)=>tick.classList.toggle('active',garageOrder[i]===selected));
+    applyBodyPaint(previews[selected],Driver.paint(0,car.id));
     $('brand').textContent=spec.make+(car.short?' / '+car.name.slice(-5,-1):'');
     const prefix=spec.make+' ';
     title.textContent=car.short||(car.name.startsWith(prefix)?car.name.slice(prefix.length):car.name);
     $('garageIndex').textContent='Garage   /   '+String(garageOrder.indexOf(selected)+1).padStart(2,'0')+'   —   '+CARS.length;
-    $('carLabel').textContent=splitMode?'Player 1 car':'Choose car';
+    paintControl('carLabel',selected);paintControl('paintP2',selectedP2);
     $('outline').src='assets/'+map.id+'.svg';
     $('circuit').textContent=map.name.split(',')[0];
-    $('chooseMap').querySelector('small').textContent=circuitDistances[selectedMap];
-    $('diffLabel').innerHTML='<small>AI difficulty</small><strong>'+DIFFS[selectedDiff].name+'</strong>';
+    $('chooseMap').setAttribute('aria-label',map.name+' · '+circuitDistances[selectedMap]);
+    $('chooseMap').querySelector('small').innerHTML=circuitFlag(map.id)+circuitDistances[selectedMap];
+    $('rivalGlyph').innerHTML=raceIcon(rivalIcons[rivals.value]);
+    $('diffLabel').innerHTML='<small>AI difficulty</small><strong>'+raceIcon(difficultyIcons[selectedDiff])+DIFFS[selectedDiff].name+'</strong>';
+    $('diffLabel').style.setProperty('--c',selectedDiff===3?'#ff544a':DIFFS[selectedDiff].col);
     $('start').classList.toggle('splitMenu',splitMode);
     fitTitle();
   }
@@ -148,7 +210,9 @@ window.Garage=(()=>{
     if(id===inspectId)previewDirty=true;
   }
   function openFor(id){return id===me?openRoofs[0]:remoteRoofs.get(id)===true}
+  const paintFor=(id,i)=>id===me?Driver.paint(0,CARS[i].id):remotePaints.get(id)??null;
   function captureCar(target,i,yaw,id){
+    applyBodyPaint(previews[i],paintFor(id,i));
     preparePreview(i,openFor(id));
     const model=cache[i],ratio=renderer.getPixelRatio(),glCanvas=renderer.domElement;
     const scale=Math.min(1/ratio,W/target.width,H/target.height);
@@ -165,7 +229,9 @@ window.Garage=(()=>{
     const ph=Math.round(h*ratio);
     target.getContext('2d').drawImage(glCanvas,0,glCanvas.height-ph,Math.round(w*ratio),ph,0,0,target.width,target.height);
     model.rotation.y=prior;
-    if(current===model)setHardtop(previews[i],openRoofs[0]);
+    if(current===model){
+      setHardtop(previews[i],openRoofs[0]);applyBodyPaint(previews[i],Driver.paint(0,CARS[i].id));
+    }
     if(current!==model){room.remove(model);room.add(current)}
     dirty=true;
   }
@@ -180,7 +246,7 @@ window.Garage=(()=>{
     for(const dest of $('roomPlayers').querySelectorAll('.previewCar canvas')){
       const i=CARS.findIndex(car=>car.id===dest.dataset.carId);
       if(i<0)continue;
-      const id=dest.closest('li').dataset.userId,key=i+(CARS[i].id==='jesko'&&openFor(id)?'-open':'');
+      const id=dest.closest('li').dataset.userId,key=i+':'+paintFor(id,i)+(CARS[i].id==='jesko'&&openFor(id)?'-open':'');
       if(!thumbnails.has(key)){
         const thumb=document.createElement('canvas');thumb.width=160;thumb.height=72;
         captureCar(thumb,i,.26,id);
@@ -192,6 +258,7 @@ window.Garage=(()=>{
   }
   function render(){
     if(previewDirty||thumbsDirty)drawLobby();
+    if($('start').hidden||shop.hidden&&panelOpen())return;
     const aspect=W/H,now=performance.now();
     const spin=drag===null&&now>=idleAt&&!reduced.matches&&!document.hidden&&
       picker.hidden&&$('settingsPanel').hidden&&!$('start').hidden&&!Loading.active;
@@ -204,10 +271,10 @@ window.Garage=(()=>{
     if(!dirty&&cam.aspect===aspect&&cam.userData.w===W)return;
     dirty=false;cam.userData.w=W;cam.aspect=aspect;
     cam.position.set(5.7,1.94,-7.4);cam.lookAt(0,.57,0);
-    const portrait=aspect<1;
-    cam.fov=2*Math.atan(Math.max(portrait?.166:splitMode?.628:.437,.26*aspect)/aspect)*180/Math.PI;
-    cam.setViewOffset(W,H,W*(portrait?0:splitMode?.102:-.151),H*(portrait?-.06:.027),W,H);
-    preparePreview(selected,openRoofs[0]);
+    const portrait=aspect<1,painting=!shop.hidden;
+    cam.fov=2*Math.atan(Math.max(painting?.344:portrait?.166:splitMode?.734:.463,(painting?.214:.26)*aspect)/aspect)*180/Math.PI;
+    cam.setViewOffset(W,H,painting?0:W*(portrait?0:splitMode?.068:-.187),H*(painting?.082:portrait?-.06:.027),W,H);
+    preparePreview(painting?paintIndex():selected,openRoofs[painting?paintSlot:0]);
     current.rotation.y=angle;
     renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);renderer.render(room,cam);
   }
@@ -217,7 +284,7 @@ window.Garage=(()=>{
     for(const child of $('start').children)child.inert=false;
     focus?.focus({preventScroll:true});
   }
-  for(const [id,show,title] of [['chooseMap','mapList','Select circuit'],['diffLabel','diffList','AI difficulty'],['carLabel','carList','Select car']]){
+  for(const [id,show,title] of [['chooseMap','mapList','Select circuit'],['diffLabel','diffList','AI difficulty']]){
     $(id).onclick=()=>{
       focus=$(id);picker.dataset.list=show;picker.hidden=false;picker.classList.toggle('difficulty',show==='diffList');$('pickTitle').textContent=title;
       for(const child of $('start').children)child.inert=child!==picker;
@@ -254,7 +321,19 @@ window.Garage=(()=>{
   $('prevCar').onclick=()=>cycleGarage(-1);
   $('nextCar').onclick=()=>cycleGarage(1);
   document.addEventListener('keydown',e=>{
-    if(S!=='menu'||!$('settingsPanel').hidden||!$('online').hidden||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.tagName==='SELECT')return;
+    if(!shop.hidden){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();closePanel()}
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault();
+        const options=[$('originalPaint'),...swatches.children];
+        const n=(Driver.paint(paintSlot,CARS[paintIndex()].id)??-1)+1;
+        const button=options[(n+options.length+(e.key==='ArrowRight'?1:-1))%options.length];
+        button.focus();button.click();
+      }
+      return;
+    }
+    if(panelOpen()||S!=='menu'||!$('settingsPanel').hidden||!$('online').hidden||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.tagName==='SELECT')return;
     e.preventDefault();
     const dir=e.key==='ArrowRight'?1:-1;
     if(picker.hidden)cycleGarage(dir);
@@ -274,17 +353,19 @@ window.Garage=(()=>{
     for(const [key,input] of Object.entries(inputs)){
       if(input.type==='checkbox')input.checked=prefs[key];else input.value=prefs[key];
     }
-    $('perf').hidden=!prefs.fps;
+    $('perf').hidden=!prefs.fps;qualityState();
   }
   for(const [name,ids,settings,help] of [
-    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Auto targets 60 FPS and simplifies distant cars. Ultra prioritises your car and cockpit, adjusting distant cars, mirrors and shadows under load.'],
-    ['Controls',['keyboardSection','gamepadSection','tiltSection'],{},'Use the throttle to accelerate. Hold the brake after stopping to reverse. Gears change automatically.'],
-    ['Camera',['camToggle','mirrorSection'],{},'Switch views with C or the camera button. Mirrors use additional render passes.'],
-    ['HUD',[],{mapView:'Circuit map view',fps:'Performance monitor'},'The performance monitor shows frame rate, quality and 95th percentile frame time.']
+    ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Choose Auto for smoother racing. Higher settings sharpen cars, reflections and shadows but need more GPU power.'],
+    ['Controls',mobileUI?['tiltSection','gamepadSection','keyboardSection']:['keyboardSection','gamepadSection','tiltSection'],{},'Hold brake to reverse after stopping. Gears change automatically.'],
+    ['Camera',['camToggle','mirrorSection'],{},'Press C or tap CAM to switch views. Turn off mirrors for smoother cockpit driving.'],
+    ['HUD',[],{mapView:'Circuit map view',fps:'Performance monitor'},'Show the entire circuit or follow your car. The monitor shows FPS, graphics quality and frame time.']
   ]){
     const p=panels[name]=document.createElement('section'),b=p.button=document.createElement('button');
+    p.dataset.options=name;
     b.dataset.tab=name;b.textContent=name;b.onclick=()=>tab(name);nav.append(b);box.insertBefore(p,$('raceActions'));
-    p.setAttribute('aria-label',name);
+    p.setAttribute('aria-label',name);p.id='options'+name;b.setAttribute('aria-controls',p.id);
+    const title=document.createElement('h3');title.textContent=({Graphics:'Display quality',Controls:'Driving controls',Camera:'View & mirrors',HUD:'Race information'})[name];p.append(title);
     const info=document.createElement('p');info.textContent=help;p.append(info);
     for(const [key,label] of Object.entries(settings)){
       const row=document.createElement('label');row.className='gopt';row.textContent=label;
@@ -307,7 +388,39 @@ window.Garage=(()=>{
       p.append(reset);
     }
   }
+  const details=document.createElement('div');
+  details.className='qualityLevels';details.setAttribute('role','group');details.setAttribute('aria-label','Rendering quality');
+  const note=document.createElement('p');note.className='qualityNote';
+  const tips=['Adapts detail during a race to target 60 FPS.','Prioritises speed and battery life.','Balances car detail and performance.','Adds richer track detail and shadows.','Detailed cars and richer track lighting.','Maximum car and cockpit detail. Best on a fast GPU.'];
+  for(const [i,label] of ['Auto',...Graphics.presets].entries()){
+    const b=document.createElement('button');b.textContent=label;
+    b.onclick=()=>{inputs.quality.value=label;inputs.quality.dispatchEvent(new Event('change'))};
+    details.append(b);
+  }
+  inputs.quality.parentElement.hidden=true;
+  inputs.quality.parentElement.after(details,note);
+  function qualityState(){
+    for(const b of details.children)b.setAttribute('aria-pressed',b.textContent===prefs.quality);
+    note.textContent=tips[inputs.quality.selectedIndex]||'';
+  }
+  // Direct links let touch users reach the gyro settings without scrolling past the key lists.
+  const choices=document.createElement('div');choices.className='inputChoices';
+  panels.Controls.querySelector('p').after(choices);
+  for(const [id,label] of [['keyboardSection','Keyboard'],['gamepadSection','Gamepad'],['tiltSection','Gyro']]){
+    const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-controls',id);
+    b.onclick=()=>chooseInput(id);choices.append(b);
+  }
+  function chooseInput(id){
+    for(const b of choices.children){
+      const target=b.getAttribute('aria-controls');
+      $(target).hidden=id!==target;b.setAttribute('aria-pressed',id===target);
+    }
+    panels.Controls.scrollTop=0;
+    panels.Controls.querySelector('p').textContent=id==='tiltSection'?'Tilt to steer. Hold the phone level and tap Set centre to calibrate.':'Hold brake to reverse after stopping. Gears change automatically.';
+  }
+  chooseInput(mobileUI?'tiltSection':'keyboardSection');
+  $('startGyroBtn').addEventListener('click',()=>chooseInput('tiltSection'));
   tab('Graphics');reflect();
-  return {refresh,render,tab,refreshRoof,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
+  return {panelOpen,closePanel,refresh,render,tab,refreshRoof,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
 })();
 Garage.refresh();

@@ -3,6 +3,7 @@ import {
   clearPlayerDisconnected,
   createRoom,
   DEFAULT_ICE_SERVERS,
+  driverRpc,
   fetchRoomState,
   fetchTurnIceServers,
   finalizeDnf,
@@ -148,7 +149,8 @@ function clearRaceProgressStorage() {
 }
 
 function playerName(user) {
-  return user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Racer';
+  const saved=Driver.id===user.id&&Driver.data.profile?.name;
+  return saved || user.user_metadata?.full_name || user.user_metadata?.name || 'Racer';
 }
 
 function updateSignedInBars(user) {
@@ -900,6 +902,10 @@ function destroyPeer() {
 
 function handleExternalSignOut() {
   if (signOutPending || externalSignOutPending) return;
+  if (!activeRoomCode && onlineScreen.hidden) {
+    destroyPeer();
+    return;
+  }
   externalSignOutPending = true;
   setTimeout(async () => {
     try {
@@ -1094,6 +1100,7 @@ function updateLobbyActionButtons() {
 // Cosmetic only. The room roster is authoritative for eligibility. Never
 // accept a previous session's open top for another driver or car.
 let roofRoster = '';
+const paintOwners=new Map();
 const roofOwners = new Set();
 function sendRoof(request = false) {
   if (!activeRoomCode || !realtimeSubscribed || !currentUser) return;
@@ -1101,11 +1108,16 @@ function sendRoof(request = false) {
   const me = roomPlayers.find(p => p.user_id === currentUser.id);
   if (!me) return;
   if (request) broadcastRoomControl({ t: 'roof_request', epoch, phase: currentRoomStatus });
+  if (me.car_id === gameUI.getSelectedCarId() && ApexDriver.paintable.has(me.car_id)) {
+    broadcastRoomControl({t:'paint',epoch,phase:currentRoomStatus,car:me.car_id,paint:gameUI.getPaint()});
+  }
   if (me.car_id === 'jesko' && gameUI.getSelectedCarId() === 'jesko') {
     broadcastRoomControl({ t: 'roof', epoch, phase: currentRoomStatus, car: 'jesko', open: gameUI.getOpenRoof() });
   }
 }
 function resetRoofs() {
+  for (const id of paintOwners.keys()) gameUI.setRemotePaint(id,null);
+  paintOwners.clear();
   for (const id of roofOwners) gameUI.setRemoteRoof(id, null);
   roofOwners.clear();
   roofRoster = '';
@@ -1114,6 +1126,11 @@ function syncRoofs(players) {
   const signature = JSON.stringify([activeRoomCode, currentRoomStatus, latestRoomEpoch,
     ...players.map(p => [p.user_id, p.peer_id, p.car_id])]);
   if (signature === roofRoster) return;
+  for (const [id,car] of paintOwners) {
+    if (!players.some(p=>p.user_id===id&&p.car_id===car)) {
+      paintOwners.delete(id);gameUI.setRemotePaint(id,null);
+    }
+  }
   for (const id of roofOwners) {
     if (!players.some(p => p.user_id === id && p.car_id === 'jesko')) {
       gameUI.setRemoteRoof(id, null);
@@ -1129,6 +1146,16 @@ window.addEventListener('apex-roof', () => {
 function handleRoomBroadcast(payload) {
   if (!payload || !activeRoomCode) return;
   if (payload.userId && payload.userId === currentUser?.id) return;
+  if (payload.t === 'paint') {
+    const player=roomPlayers.find(p=>p.user_id===payload.userId);
+    if (player&&player.car_id===payload.car&&ApexDriver.paintable.has(payload.car)&&
+        payload.epoch===Math.max(0,latestRoomEpoch)&&payload.phase===currentRoomStatus&&
+        (payload.paint===null||ApexDriver.validPaint(payload.paint))) {
+      paintOwners.set(player.user_id,payload.car);
+      gameUI.setRemotePaint(player.user_id,payload.paint);
+    }
+    return;
+  }
   if (payload.t === 'roof' || payload.t === 'roof_request') {
     const player = roomPlayers.find(p => p.user_id === payload.userId);
     if (!player || payload.epoch !== Math.max(0, latestRoomEpoch) || payload.phase !== currentRoomStatus) return;
@@ -1554,8 +1581,20 @@ async function runRoomAction(action) {
   }
 }
 
+window.addEventListener('apex-lap-state',()=>saveRaceProgressStorage(activeRoomCode));
+Paddock.connect({signInGoogle,signOut,driverRpc});
+let lastIdentity='';
+window.addEventListener('apex-driver',()=>{
+  if(!currentUser)return;
+  const key=[currentUser.id,gameUI.getSelectedCarId(),gameUI.getPaint(),playerName(currentUser)].join('/');
+  if(lastIdentity===key)return;
+  lastIdentity=key;
+  updateSignedInBars(currentUser);
+  if(activeRoomCode)sendRoof();
+});
 onAuth((user, event, session) => {
   currentUser = user;
+  Paddock.session(user);
   if (user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
     void setRealtimeAuth(session?.access_token).catch(error => {
       if (activeRoomCode) setRoomMessage(`Realtime authentication failed: ${friendlyError(error)}`);

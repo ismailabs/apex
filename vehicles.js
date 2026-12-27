@@ -972,6 +972,19 @@ function roadCar(id,L){
       }),speed&&!f?M:D);
     }
   }
+  // Composite ink over the physical paint in the same draw. Transparent texels
+  // reveal the body colour so the Corvette needs no per-colour texture copies.
+  function decalPaint(map){
+    const material=paint(L.m);
+    material.map=map;
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec4 decal = mapTexelToLinear(texture2D(map, vUv));
+        diffuseColor.rgb = mix(diffuseColor.rgb, decal.rgb, decal.a);
+      `);
+    };
+    return material;
+  }
   // Original race graphics. The canvas is packed once at build time per flank.
   function raceWrap(s){
     const map=texture(2048,400,g=>{
@@ -988,7 +1001,7 @@ function roadCar(id,L){
         g.beginPath();for(const [x,y] of points)g.lineTo(X(x),Y(y));
         g.closePath();g.fillStyle=col;g.fill();
       }
-      g.fillStyle=L.m;g.fillRect(0,0,2048,400);
+      if(!z06){g.fillStyle=L.m;g.fillRect(0,0,2048,400)}
       if(porsche){
         for(const [offset,col] of [[.24,dark],[.21,blue],[.055,dark],[.027,red]]){
           polygon([[1.85,.91],[1.31+offset,.83],[.73+offset,.69],[.592+offset,.13],[-.139-offset,.13],
@@ -1030,15 +1043,15 @@ function roadCar(id,L){
         label('GOODYEAR',1.932,.458,.285,.05,dark);
       }
     });
-    return PH(0xffffff,{map,shininess:92,specular:0x353740});
+    return z06?decalPaint(map):PH(0xffffff,{map,shininess:92,specular:0x353740});
   }
   function marking(label,base,colour,at,aspect=5){
     const print=texture(768,144,ctx=>{
-      ctx.fillStyle=base;ctx.fillRect(0,0,768,144);
+      if(base){ctx.fillStyle=base;ctx.fillRect(0,0,768,144)}
       ctx.textAlign='center';ctx.fillStyle=colour;ctx.font='italic 900 103px Arial';
       ctx.fillText(label,384,110,724);
     });
-    const mat=PH(0xffffff,{map:print,alphaTest:.4});
+    const mat=base===null?decalPaint(print):PH(0xffffff,{map:print,alphaTest:.4});
     return skin(seq(Math.ceil(4*aspect),t=>seq(5,u=>at(t,u))),mat,(t,u)=>[t,u]);
   }
   function touringWing(){
@@ -1059,7 +1072,7 @@ function roadCar(id,L){
     marking(porsche?'P O R S C H E':bmw?'/// M Motorsport':'TF SPORT',bmw?'transparent':'#16191f','#fafafa',
       (t,u)=>{const v=profile(2*t-1,u);v[1]+=.006;return v});
     const banner=marking(porsche?'P O R S C H E':bmw?'/// M Motorsport':'C O R V E T T E',
-      z06?'#f7bb08':'#0b0f17',z06?'#181719':'#ffffff',(t,u)=>{
+      z06?null:'#0b0f17',z06?'#181719':'#ffffff',(t,u)=>{
         const z=1-t*2,p=glassPt(right+.032+.172*(1-u),Math.abs(z)*.813,Math.sign(z));
         p[1]+=.012;return p;
       },8);
@@ -2332,7 +2345,7 @@ const NEWCARS = [
   { id:'rb17', name:'Red Bull RB17', build:L=>roadCar('rb17',L), ui:'#305aff', liv:{m:'#123bc0',d:'#12152a',a:'#ffbe09'} },
   { id:'solus', name:'McLaren Solus GT', build:L=>roadCar('solus',L), ui:'#88dfff', liv:{m:'#7fd7fb',d:'#101620',a:'#ff810b'} },
   { id:'f80', name:'Ferrari F80', build:L=>roadCar('f80',L), ui:'#ff1a29', liv:{m:'#de0719',d:'#131218',a:'#ffbb14'} },
-  { id:'z06gt3', name:'Corvette Z06 GT3.R', build:L=>roadCar('z06gt3',L), ui:'#ffca21', liv:{m:'#ffbf0a',d:'#111315',a:'#06864a'} },
+  { id:'z06gt3', name:'Corvette Z06 GT3.R', build:L=>roadCar('z06gt3',L), ui:'#d9a842', liv:{m:'#d7a442',d:'#111315',a:'#06864a'} },
   { id:'w11', name:'Aston Martin AMR22 #18 (2022)', short:'AMR22', build:L=>formula('w11',L), ui:'#00aa91', liv:{m:'#005347',d:'#f3ffff',a:'#c8f10b'} },
   { id:'rb20', name:'Red Bull Racing RB20 (2024)', short:'RB20', build:L=>formula('rb20',L), ui:'#ffb400', liv:{m:'#151e36',d:'#0a0c12',a:'#ffb400'} },
   { id:'w16', name:'Mercedes-AMG F1 W16 (2025)', short:'W16', build:L=>formula('w16',L), ui:'#9da6ac', liv:{m:'#9ca5ad',d:'#151C26',a:'#04ccbc'} },
@@ -2688,7 +2701,7 @@ function secondLivery(source,original,alternate){
   }
   match(source.group,group);
   const midCar=objects.get(source.midCar);
-  if(tones.size)for(const mesh of [source.midCar,source.distant.children[0]]){
+  if(tones.size||alternate&&ApexDriver.paintable.has(source.carId))for(const mesh of [source.midCar,source.distant.children[0]]){
     const geo=new THREE.BufferGeometry();
     geo.setIndex(mesh.geometry.index);
     const colors=mesh.geometry.attributes.color.clone(),pixel=new THREE.Color();
@@ -2713,6 +2726,48 @@ function secondLivery(source,original,alternate){
   HC.bindDriver(copy);HC.poseDriver(copy,0,0,0);
   scene.add(group);
   return copy;
+}
+// Bind once per model. Changing a swatch only updates the paint and the two
+// baked colour buffers. The showroom, rivals and factory liveries stay independent.
+function applyBodyPaint(model,number,base,restoreOriginal=false){
+  if(!ApexDriver.paintable.has(model.carId))return;
+  const colour=ApexDriver.validPaint(number)?ApexDriver.colours[number]:
+    restoreOriginal?CARS.find(car=>car.id===model.carId).liv.m:null;
+  if((model.finish??null)===colour&&(!model.remotePaint||model.paintParts))return;
+  if(!model.paintParts){
+    const factory=new THREE.Color(base||CARS.find(car=>car.id===model.carId).liv.m);
+    const mats=new Map(),buffers=[];
+    model.group.traverse(o=>{
+      if(!o.material?.color?.equals(factory))return;
+      if(!mats.has(o.material)){
+        const copy=o.material.clone();
+        copy.onBeforeCompile=o.material.onBeforeCompile;
+        mats.set(o.material,copy);
+      }
+      o.material=mats.get(o.material);
+    });
+    // Showroom previews draw only the close meshes.
+    if(model.midCar)for(const mesh of [model.midCar,model.distant.children[0]]){
+      const g=mesh.geometry,src=g.attributes.color,indices=[],pixel=new THREE.Color();
+      for(let i=0;i<src.count;i++){
+        if(pixel.fromBufferAttribute(src,i).getHex()===factory.getHex())indices.push(i);
+      }
+      if(!indices.length)continue;
+      // A remote's base geometry is shared with the pool. Own the copy that
+      // will be released when that remote leaves.
+      if(model.remotePaint)mesh.geometry=g.clone();
+      buffers.push({attribute:mesh.geometry.attributes.color,indices});
+    }
+    model.paintParts={factory,mats,buffers};
+  }
+  const {factory,mats,buffers}=model.paintParts;
+  const next=colour?new THREE.Color(colour):factory;
+  for(const material of mats.values())material.color.copy(next);
+  for(const {attribute,indices} of buffers){
+    for(const i of indices)attribute.setXYZ(i,next.r,next.g,next.b);
+    attribute.needsUpdate=true;
+  }
+  model.finish=colour;
 }
 function disposeRemoteModel(model){
   // Pool resources (including the shared contact shadow) outlive remote drivers.

@@ -66,7 +66,15 @@ function createSupabaseCoordinator(countdownMs = 2200) {
     pushEvent(`room:${code}`, 'postgres_changes', { code });
   }
 
+  const driverData=new Map();
   async function handleRpc(user, fnName, args) {
+    if(fnName==='apex_leaderboard')return [];
+    if(fnName==='apex_sync_driver'&&user?.id&&args.p_driver===user.id){
+      const saved=driverData.get(user.id)||{profile:{name:user.user_metadata?.full_name||'Racer',colour:0,icon:0},paints:{},laps:{}};
+      const merged=require('../driver').merge(saved,args.p_patch);
+      driverData.set(user.id,merged);
+      return merged;
+    }
     if (!user?.id) throw new Error('not authenticated');
     if (fnName === 'create_room') {
       const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -961,6 +969,7 @@ async function runTests() {
         assert.equal(await client.evalFn("!!mapGroup.getObjectByName('Circuit lights')"),lit,'client fixture state');
         const ids=await client.evalFn(`[pl.m.carId,onlineRemoteCars[0].model.carId,onlineRemoteCars[0].spec.id,onlineRemoteCars[0].model.group.visible]`);
         assert.deepStrictEqual(ids,[mine,theirs,theirs,true]);
+        if(theirs==='499p')await waitFor(()=>client.evalFn("onlineRemoteCars[0].model.finish===ApexDriver.colours[5]"),8000,'paint on remote car');
       }
       console.log('  -> Verified local and visible remote models:',local,remote);
     }
@@ -979,7 +988,15 @@ async function runTests() {
     // Ready -> Start Race race-condition test (400ms DB delay on set_ready)
     coordinator.setReadyDelay(450);
     await host.evalFn(`document.getElementById('readyBtn').click()`);
-    await waitFor(() => host.evalFn(`document.getElementById('readyBtn').textContent === 'Not Ready'`), 5000, 'host ready committed');
+    // A cold 3D circuit build runs before the Ready RPC. Time it separately
+    // from the coordinator acknowledgement, especially on software WebGL.
+    try {
+      await waitFor(()=>host.evalFn("!Loading.active"),30000,'host circuit preparation');
+      await waitFor(() => host.evalFn(`document.getElementById('readyBtn').textContent === 'Not Ready'`), 5000, 'host ready committed');
+    } catch(error) {
+      console.error('Readiness', await host.evalFn("[$('readyBtn').textContent,$('roomMessage').textContent,Loading.active,activeMap.id]"),host.errors,host.consoleLogs.slice(-5));
+      throw error;
+    }
 
     await inspectGuest();
     assert.equal(await host.evalFn("document.getElementById('readyBtn').textContent"),'Not Ready');
@@ -1000,6 +1017,7 @@ async function runTests() {
     const hostStartDisabledDuringPending = await host.evalFn(`document.getElementById('startRaceBtn').disabled`);
     assert.strictEqual(hostStartDisabledDuringPending, true, 'Start Race must remain disabled while Guest ready is not DB-committed');
 
+    await waitFor(()=>guest.evalFn("!Loading.active"),30000,'guest circuit preparation');
     // Once Guest DB commit completes, Host Start Race enables
     await waitFor(() => host.evalFn(`!document.getElementById('startRaceBtn').disabled`), 6000, 'host startRaceBtn enabled');
     coordinator.setReadyDelay(0);
@@ -1146,7 +1164,9 @@ async function runTests() {
     for(const peer of [host,guest]){
       const sample=await peer.evalFn('window.stormSample');
       assert(sample.th>0&&sample.st>0&&!sample.penalty,JSON.stringify(sample));
-      assert(await peer.evalFn('MIR.on&&MIR.last.c>0'),'online rear view rendered');
+      // The simulation can record lightning between GPU frames. Wait for the
+      // first completed cockpit render before checking the mirror target.
+      await waitFor(()=>peer.evalFn('MIR.on&&MIR.last.c>0'),5000,'online rear view rendered');
       flashes.push(sample.at);
       await peer.evalFn('K.KeyD=K.KeyW=0;setCam(0)');
     }
@@ -1174,7 +1194,10 @@ async function runTests() {
       const ge = await guest.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);
       return he && ge;
     }, 10000, 'both on results screen');
-    console.log('  -> Race #1 finished; both players on Results screen.');
+    for(const client of [host,guest]){
+      await waitFor(()=>client.evalFn("!!Driver.data.laps[activeMap.id]&&Driver.status==='saved'"),5000,'online lap recorded');
+    }
+    console.log('  -> Race #1 finished, both laps saved and both players on Results screen.');
 
     // Return to Lobby & Race Again (Rematch)
     await host.evalFn(`document.getElementById('backToLobbyBtn').click()`);
@@ -1187,7 +1210,9 @@ async function runTests() {
     await waitFor(()=>host.evalFn('window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1'),20000,'rematch peer');
     for(const peer of [host,guest])assert.equal(await peer.evalFn("document.getElementById('roomCondition').value"),preset);
     await selectModel(host,'rb20');
+    await guest.evalFn("Driver.setPaint(0,'499p',5)");
     await selectModel(guest,'499p');
+    await waitFor(()=>host.evalFn("Array.from(remotePaints.values()).includes(5)"),8000,'rematch paint in lobby');
     const openTop = process.env.APEX_ROOF_TEST === '1';
     if (openTop) {
       await selectModel(host,'jesko');

@@ -266,12 +266,14 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 @keyframes crossGrid{from{transform:translateX(-100%)}to{transform:translateX(210%)}}
 @media(prefers-reduced-motion:reduce){#loading .rail:before{animation:none;width:100%;background:#ff3641}}
 </style>
-<link href="garage.css?v=38" rel="stylesheet">
+<link href="garage.css?v=39" rel="stylesheet">
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite">
+ <div class="gridFlash" aria-hidden="true"><i></i><i></i><i></i></div>
+ <div id="loadRoute" aria-hidden="true" hidden><svg viewBox="0 0 210 130"><path pathLength="100"/></svg></div>
  <div class="signature" aria-hidden="true"><img src="./favicon.svg" width="64" height="64" alt="">APEX <em>GP</em></div>
- <div class="rail"></div>
+ <div id="loadEvent" hidden></div><div class="rail"></div>
  <div id="loadingText">Opening garage</div>
  <button id="loadRetry" hidden onclick="location.reload()">Reload game</button>
 </div>
@@ -282,6 +284,8 @@ const Loading=(()=>{
  let ticket=0,failed=false;
  function fail(){
   failed=true;
+  document.getElementById('loadRoute').hidden=document.getElementById('loadEvent').hidden=true;
+  screen.classList.add('failed');
   screen.hidden=false;
   label.textContent='Could not load the game. Check your connection and WebGL.';
   document.getElementById('loadRetry').hidden=false;
@@ -290,10 +294,25 @@ const Loading=(()=>{
   await paint();
   if(!failed&&id===ticket)screen.hidden=true;
  }
- async function run(text,build,minimum=0){
+ const outlines=new Map();
+ function showCircuit(id,condition){
+  const route=$('loadRoute'),map=APEX_MAPS.LIST.find(c=>c.id===id);
+  route.hidden=$('loadEvent').hidden=!map;
+  if(!map)return;
+  $('loadEvent').textContent=map.name.split(',')[0]+'   /   '+(RaceEnvironment.presets[condition]?.label||'Race');
+  const path=route.querySelector('path'),src='assets/'+id+'.svg';
+  route.style.backgroundImage='url("'+src+'")';route.dataset.map=id;
+  path.removeAttribute('d');
+  if(location.protocol==='file:')return;
+  if(!outlines.has(id))outlines.set(id,fetch(src).then(r=>r.text()).then(svg=>
+     new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('path')?.getAttribute('d')).catch(()=>null));
+  outlines.get(id).then(d=>{if(d&&route.dataset.map===id)path.setAttribute('d',d)});
+ }
+ async function run(text,build,minimum=0,mapId,condition){
   const id=++ticket,start=performance.now();
   screen.hidden=false;
   label.textContent=text;
+  showCircuit(mapId,condition);
   await paint();
   const remaining=minimum-(performance.now()-start);
   if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
@@ -316,7 +335,7 @@ const Loading=(()=>{
  <div id="hudP1">
   <div class="hud" id="hl"><div><small>Lap</small><b id="lap">1/3</b></div><div><small>Position</small><b id="rk">7th</b></div></div>
   <div class="dial">
-   <canvas id="rev" width="440" height="356" aria-hidden="true"></canvas>
+   <canvas id="rev" width="480" height="34" aria-hidden="true"></canvas>
    <span class="ratio" id="gear">N</span><span class="unit">KM/H</span>
    <b id="sp">0</b><span class="rpm" id="rpm"></span>
   </div>
@@ -328,7 +347,7 @@ const Loading=(()=>{
   <div class="hud" id="hl2"><div><small>Lap</small><b id="lap2">1/3</b></div><div><small>Position</small><b id="rk2">14th</b></div></div>
   <div class="hud" id="hr2"><div><small>Lap time</small><b id="lt2">0:00.000</b></div><div><small>Best lap</small><b id="bt2">--</b></div></div>
   <div class="dial">
-   <canvas id="rev2" width="440" height="356" aria-hidden="true"></canvas>
+   <canvas id="rev2" width="480" height="34" aria-hidden="true"></canvas>
    <span class="ratio" id="gear2">N</span><span class="unit">KM/H</span>
    <b id="sp2">0</b><span class="rpm" id="rpm2"></span>
   </div>
@@ -347,11 +366,20 @@ const Loading=(()=>{
   <button type="button" id="modeSingleBtn" class="on" aria-pressed="true">Single Player</button>
   <button type="button" id="modeSplitBtn" aria-pressed="false">Split Screen</button>
   <button type="button" class="sec" id="onlineBtn">Online</button>
+  <button type="button" id="boardBtn" aria-controls="driverPage" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 16v5M6 3h12v7a6 6 0 0 1-12 0ZM6 5H2v2q0 5 5 5M18 5h4v2q0 5-5 5"/></svg>Leaderboard</button>
+  <button type="button" id="profileBtn" aria-controls="driverPage" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-10 14 0"/></svg>Profile</button>
   </nav>
  </header>
+ <aside id="loginPrompt" hidden><button id="promptLogin"><img src="google-logo.svg" alt="">Sign in to save progress</button><button id="promptDismiss" aria-label="Dismiss sign-in reminder">×</button></aside>
+ <section id="paintShop" aria-label="Customise paint" hidden>
+  <button id="paintBack">‹ &nbsp; Back</button>
+  <div id="paintTray"><div><strong id="paintName" aria-live="polite"></strong><span id="paintModel"></span></div>
+  <div id="paintOptions"><button id="originalPaint" type="button" aria-label="Original">Original</button>
+   <div id="swatches" role="group" aria-label="Body colour"></div></div></div>
+ </section>
  <div id="spinZone" title="Drag to rotate the car"></div>
  <section id="machine">
-  <div id="garageMeter" aria-hidden="true"></div>
+
   <span id="brand"></span><button type="button" class="roof" id="roof1" aria-label="Remove Jesko roof" hidden></button>
   <h1 id="model"><span></span></h1>
   <div class="arrows"><button id="prevCar" aria-label="Previous car"></button><button id="carLabel">Garage</button><button id="nextCar" aria-label="Next car"></button></div>
@@ -365,7 +393,7 @@ const Loading=(()=>{
  </div>
  <div id="gridSetup">
   <button id="chooseMap"><img id="outline" alt=""><span><small>Circuit</small><strong id="circuit"></strong></span></button>
-  <label class="opponentSetting" for="opponents">Rivals<select id="opponents" aria-label="Opponents"><option value="ai">AI</option><option value="solo">Solo</option></select></label>
+  <label class="opponentSetting" for="opponents"><span>Rivals</span><span id="rivalGlyph"></span><select id="opponents" aria-label="Opponents"><option value="ai">AI</option><option value="solo">Solo</option></select></label>
   <button id="diffLabel"></button>
  <label class="lapSetting" for="condition">Weather <select id="condition"></select></label>
  <label class="lapSetting" for="lapCount">Laps <select id="lapCount" aria-label="Race laps"></select></label>
@@ -385,7 +413,7 @@ const Loading=(()=>{
    </div>
   </div>
   <div class="splitCol">
-   <label>Player 2 Car <button type="button" class="roof" id="roof2" aria-label="Remove Player 2 Jesko roof" hidden></button></label>
+   <label>Player 2 car <button id="paintP2" type="button">Customise</button> <button type="button" class="roof" id="roof2" aria-label="Remove Player 2 Jesko roof" hidden></button></label>
    <div class="splitCars" id="carListP2"></div>
   </div>
   <div class="splitCol" style="margin-top:8px">
@@ -887,7 +915,8 @@ function loadMap(i,condition=$('condition').value){
 }
 
 </script>
-<script src="vehicles.js?v=38"></script>
+<script src="driver.js?v=39"></script>
+<script src="vehicles.js?v=39"></script>
 <script src="effects.js?v=36"></script>
 <script>
 // Presentation order is independent of the roster indices used for saved
@@ -1034,7 +1063,17 @@ const models=[],slotCar=[],slotLiv=[];
 const openRoofs=[0,1].map(i=>{
  try{return localStorage.getItem('apexRoof'+i)==='open'}catch{return false}
 });
-const remoteRoofs=new Map();
+const remoteRoofs=new Map(),remotePaints=new Map();
+function playerPaint(slot,i){
+ const car=CARS[i],paint=Driver.paint(slot,car.id);
+ return paint==null?null:{...car.liv,m:ApexDriver.colours[paint]};
+}
+function paintPlayer(slot,model,i,base){
+ const paint=Driver.paint(slot,CARS[i].id);
+ const original=paint===null&&base.m!==CARS[i].liv.m&&ApexDriver.paintable.has(CARS[i].id);
+ applyBodyPaint(model,paint,base.m,original);
+ return playerPaint(slot,i)||(original?CARS[i].liv:base);
+}
 function updateRoof(i){
  const open=openRoofs[i],carId=CARS[i?selectedP2:selected].id;
  for(const id of i?['roof2']:['roof1','roomRoof']){
@@ -1053,7 +1092,7 @@ function toggleRoof(i){
 }
 for(const [i,id] of [[0,'roof1'],[0,'roomRoof'],[1,'roof2']])$(id).onclick=()=>toggleRoof(i);
 function assignGrid(useSplit=splitRace){
- for(const pool of [POOL_A,POOL_B,POOL_C])for(const m of pool)m.group.visible=false;
+ for(const pool of [POOL_A,POOL_B,POOL_C])for(const m of pool){m.group.visible=false;if(m.finish)applyBodyPaint(m,null)}
  const field=[];
  const p2PoolB=useSplit&&selectedP2===selected;
  for(let i=0;i<CARS.length;i++){
@@ -1087,7 +1126,12 @@ function mkCar(slot,useSplit=splitRace){
    :Object.assign({name:drv.name,carName:car.name,liv:slotLiv[slot],rng:mkRng((Math.random()*4294967296)>>>0),mist:0,mk:0,mkSide:1},tuneAI(drv));
  return Object.assign({spec:Dynamics.profiles[car.id],handling:weather.handling,slot,isP,playerIdx,x:p[0],z:p[1],a:T[i],vx:0,vz:0,vf:0,vl:0,spd:0,idx:i,lat:gridLat(slot),laps:0,maxLaps:0,gate:0,lineSide:null,st:0,thr:0,brk:0,hb:false,skid:false,
   onTrack:true,onCurb:false,done:false,finishT:0,lapStart:0,best:Infinity,stuck:0,lw:null,rw:null,roll:0,pitch:0,prevVf:0,m:models[slot]},cfg)}
-function respawn(c){Dynamics.reset(c);c.tyreSlip=c.yawRate=c.smokeL=c.smokeR=c.contactTime=c.scrapeTime=c.plume=c.heat=c.boost=c.flow=c.lastLoad=c.vapour=c.burst=c.liftArmed=c.cool=c.hb=c.brake=0;c.lastGear=1;
+function respawn(c){
+ if(c.isP&&S==='race'&&!c.done&&c.maxLaps>=1){
+  c.resetLap=true;
+  if(onlineRaceMode)dispatchEvent(new Event('apex-lap-state'));
+ }
+ Dynamics.reset(c);c.tyreSlip=c.yawRate=c.smokeL=c.smokeR=c.contactTime=c.scrapeTime=c.plume=c.heat=c.boost=c.flow=c.lastLoad=c.vapour=c.burst=c.liftArmed=c.cool=c.hb=c.brake=0;c.lastGear=1;
  // Nearest sample zero can still be behind the timing plane.
  if(!c.idx&&c.lineSide<0)c.idx=N-1;
  c.lineSide=null;const i=c.idx;c.x=P[i][0];c.z=P[i][1];c.a=T[i];c.vx=c.vz=c.vf=c.vl=c.spd=c.st=0;c.lat=0;c.lw=c.rw=null;c.skid=false;if(c.isP){if(c.playerIdx===0)camSnap=true;if(c.playerIdx>=0)camStates[c.playerIdx].snap=true}}
@@ -1133,7 +1177,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
   if(Number.isFinite(sp.x)&&Number.isFinite(sp.z)&&Number.isFinite(sp.a)){
    pl.x=sp.x;pl.z=sp.z;pl.a=sp.a;pl.idx=clamp(Math.round(sp.idx||0),0,N-1);
    pl.laps=Math.max(0,sp.laps|0);pl.maxLaps=Math.max(pl.laps,sp.maxLaps|0);
-   pl.behindStart=!!sp.behindStart;pl.gate=clamp(sp.gate|0,0,63);pl.lineSide=Number.isFinite(sp.lineSide)?sp.lineSide:null;
+   pl.resetLap=!!sp.resetLap;pl.behindStart=!!sp.behindStart;pl.gate=clamp(sp.gate|0,0,63);pl.lineSide=Number.isFinite(sp.lineSide)?sp.lineSide:null;
    if(Number.isFinite(sp.lapStart))pl.lapStart=sp.lapStart;
    if(Number.isFinite(sp.best)&&sp.best>0)pl.best=sp.best;
    if(sp.done){pl.done=true;pl.finishT=sp.finishT||0}
@@ -1148,12 +1192,13 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  $('rk').textContent=ord[onlineLocalSlot];$('lap').textContent=clamp(pl.laps,1,LAPS)+'/'+LAPS;$('lt').textContent=fmt(0);$('bt').textContent=fmt(pl.best);$('sp').textContent='0';$('gear').textContent='N';
  for(let slot=0;slot<sorted.length;slot++)if(slot!==onlineLocalSlot){
   const entry=sorted[slot],rawIdx=CARS.findIndex(c=>c.id===entry.car_id),idx=rawIdx>=0?rawIdx:0;
-  const model=secondLivery(POOL_A[idx]);model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
+  const model=secondLivery(POOL_A[idx]);model.remotePaint=true;applyBodyPaint(model,remotePaints.get(entry.user_id));model.group.visible=!entry.dnf;const ti=gridIdx(slot),spawn=at(ti,gridLat(slot));model.group.position.set(spawn[0],Y[ti],spawn[1]);model.group.rotation.y=-T[ti];
   setHardtop(model,remoteRoofs.get(entry.user_id));
   const marker=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xff3b30}));marker.position.y=3.1;marker.visible=false;model.group.add(marker);
   const name=entry.display_name||'Racer';onlineNames[slot].idx=gridIdx(slot);
-  onlineRemoteCars.push({slot,id:entry.user_id,name,color:CARS[idx].liv.m,spec:Dynamics.profiles[CARS[idx].id],model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),idx:ti,x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
+  onlineRemoteCars.push({slot,id:entry.user_id,name,color:model.finish||CARS[idx].liv.m,spec:Dynamics.profiles[CARS[idx].id],model,m:model,snapshots:APEX_NET_CODEC.createSnapshotBuffer(48,{tickMs:1000/120}),renderData:APEX_NET_CODEC.createPacket(),lastPacket:0,hasSnapshot:false,playoutDelayMs:40,disconnected:false,paused:onlinePausedUsers.get(entry.user_id)||false,done:entry.finish_time_ms!=null,dnf:Boolean(entry.dnf),idx:ti,x:spawn[0],z:spawn[1],a:T[ti],vx:0,vz:0,spd:0,st:0,visX:spawn[0],visY:Y[ti],visZ:spawn[1],visA:T[ti],onTrack:true,position:new THREE.Vector3(),quaternion:new THREE.Quaternion(),axis:new THREE.Vector3(0,1,0),marker});
  }
+ pl.liv=paintPlayer(0,pl.m,selected,CARS[selected].liv);
  weather.storm.reset(seed);
  startOnlineTicker();
  if(local?.dnf){pl.done=true;pl.dnf=true;enterOnlineSpectate()}
@@ -1441,7 +1486,10 @@ function init(){
  splitRace=splitMode&&isSplitViewportOk(window.innerWidth,window.innerHeight);
  splitNoAiRace=splitRace&&splitNoAi;
  if(activeMapIdx!==selectedMap||weather.id!==$('condition').value||!mapGroup.children.length)loadMap(selectedMap);
- assignGrid(splitRace);newGrid();resetCameras();
+ assignGrid(splitRace);
+ slotLiv[PLAYER_SLOT]=paintPlayer(0,models[PLAYER_SLOT],selected,slotLiv[PLAYER_SLOT]);
+ if(splitRace)slotLiv[PLAYER2_SLOT]=paintPlayer(1,models[PLAYER2_SLOT],selectedP2,slotLiv[PLAYER2_SLOT]);
+ newGrid();resetCameras();
  weather.storm.reset(weather.wet?Math.floor(Math.random()*2147483648):0);
  order=[];raceT=0;cd=3.2;lastN=null;S='count';clearParts();clearSkids();clearTimeout(goTimer);wrongT=0;wrongT2=0;msgTimers=[0,0];splitResizePaused=false;
  for(const k in K)K[k]=0;clearTouch();document.body.classList.add('racing');document.body.classList.toggle('split',splitRace);
@@ -1580,6 +1628,9 @@ function lapEv(c){
  if((S!=='race'&&S!=='end')||c.done)return;
  if(c.laps>=2){
   const t=raceT-c.lapStart;if(t<c.best)c.best=t;
+  if(c.isP&&S==='race'&&!c.resetLap&&(!onlineRaceMode||!onlineFinishDeadlinePerf||performance.now()<=onlineFinishDeadlinePerf)){
+   Driver.lap(activeMap.id,c.m.carId,Math.round(t*1000));
+  }
   if(c.isP&&S==='race'){
    beep(880,.25);beep(1320,.35,.12);
    if(c.laps<=LAPS){
@@ -1588,7 +1639,8 @@ function lapEv(c){
    }
   }
  }
- c.lapStart=raceT;
+ c.resetLap=false;c.lapStart=raceT;
+ if(c.isP&&onlineRaceMode)dispatchEvent(new Event('apex-lap-state'));
  if(c.laps===LAPS+1){
   c.done=true;c.finishT=raceT;order.push(c);
   if(splitRace){
@@ -2011,34 +2063,21 @@ function updatePlayerHUD(c,ids,fallbackSlot){
  drawRev($(ids.rev),revPct,c.spec.limit);
  setText(ids.sp==='sp'?'rpm':'rpm2',Math.round(c.rpm||0)+' RPM');
 }
-// Draw the calibrated dial face once per engine. The pointer and luminous
-// outer sweep update independently of WebGL resolution.
+// A short LED bank keeps the same scale from road cars to high-revving single seaters.
 function drawRev(canvas,percent,limit){
- const g=canvas.getContext('2d'),start=-Math.PI*1.16,sweep=Math.PI*1.32;
- if(canvas.limit!==limit){
-  canvas.limit=limit;canvas.reading=-1;
-  const face=canvas.face=document.createElement('canvas');
-  face.width=canvas.width;face.height=canvas.height;
-  const f=face.getContext('2d');f.translate(220,220);
-  f.textAlign='center';f.textBaseline='middle';f.font='italic bold 23px Arial';
-  for(let i=0;i<=limit/250;i++){
-   const a=start+sweep*i*250/limit,x=Math.cos(a),y=Math.sin(a),major=i%4===0,r=major?178:189;
-   f.strokeStyle=f.fillStyle=i*250>=limit*.9?'#ff4761':major?'white':'#c2ccd6';
-   f.lineWidth=major?4:2;f.beginPath();f.moveTo(x*r,y*r);f.lineTo(197*x,197*y);f.stroke();
-   if(major)f.fillText(i/4,x*157,y*157);
-  }
-  for(const [lo,hi,col] of [[0,.9,'#ffffff54'],[.9,1,'#ff2349']]){
-   f.beginPath();f.arc(0,0,207,start+sweep*lo,start+sweep*hi);f.lineWidth=6;f.strokeStyle=col;f.stroke();
-  }
+ const lit=Math.round(percent*.2),shift=percent>=95;
+ if(canvas.reading===lit&&canvas.shift===shift&&canvas.limit===limit)return;
+ canvas.reading=lit;canvas.shift=shift;canvas.limit=limit;
+ canvas.parentElement.classList.toggle('shift',shift);
+ const g=canvas.getContext('2d');
+ g.clearRect(0,0,480,34);
+ g.save();g.transform(1,0,-.22,1,8,0);
+ for(let i=0;i<20;i++){
+   const active=i<lit;
+   g.fillStyle=active?(shift?'#ff4057':i<12?'#51eed4':i<16?'#ffd055':'#ff435e'):(i<16?'#374758':'#763446');
+   g.fillRect(i*23.5,0,19.5,32);
  }
- const reading=Math.round(percent*5);
- if(canvas.reading===reading)return;
- canvas.reading=reading;
- g.clearRect(0,0,440,356);g.drawImage(canvas.face,0,0);
- g.save();g.translate(220,220);
- const angle=start+sweep*reading/500;
- g.lineWidth=8;g.strokeStyle=percent>=90?'#ff354e':'#5aebff';g.beginPath();g.arc(0,0,207,start,angle);g.stroke();
- g.rotate(angle);g.fillStyle='#fff';g.beginPath();g.moveTo(130,-3);g.lineTo(216,-6);g.lineTo(216,6);g.lineTo(130,3);g.fill();g.restore();
+ g.restore();
 }
 function updateHUD(){
  if(S!=='race'&&S!=='count')return;
@@ -2472,32 +2511,25 @@ function buildCockpitRig(m){
    lastGear=c.gear;next=clock+1/(splitRace?18:30);
    const speed=Math.round(c.spd*3.6),gear=c.vf<-.8?'R':speed<3?'N':c.gear||1;
    const rev=clamp((c.rpm||0)/c.spec.limit,0,1);
-   g.fillStyle='#060c13';g.fillRect(0,0,452,160);
-   g.fillStyle=tone;g.fillRect(269,0,176,3);
-   g.fillStyle='#14202b';g.fillRect(272,80,172,2);g.fillRect(272,124,172,2);
-   const redline=rev>.955;
-   for(let j=0;j<16;j++){
-     const at=style===1?Math.abs(j-7.5)*2:j;
-     g.fillStyle=at>=rev*16?'#22313c':redline?'#ff335b':at<9?'#35ffae':at<13?'#ffb634':'#56afff';
-     g.fillRect(5+j*16,5,14,13);
+   const redline=rev>=.95;
+   g.fillStyle='#030a12';g.fillRect(0,0,452,160);
+   g.fillStyle='#203245';g.fillRect(266,0,2,160);g.fillRect(270,82,180,2);
+   for(let j=0;j<20;j++){
+     g.fillStyle=j>=Math.round(rev*20)?(j<16?'#2d4252':'#763446'):redline?'#ff3650':j<12?'#51eed4':j<16?'#ffd055':'#ff435e';
+     g.fillRect(5+j*12.7,4,10.8,14);
    }
-   if(style===0){
-     g.lineWidth=8;
-     for(const [amount,color] of [[1,'#253341'],[rev,tone]]){
-      g.strokeStyle=color;g.beginPath();g.arc(61,87,46,2.32,2.32+amount*4.78);g.stroke();
-     }
-   }else{
-     g.fillStyle=redline?'#9b1237':'#192936';g.fillRect(9,28,91,104);
-     g.fillStyle=tone;g.fillRect(9,28,style===1?91:5,style===1?5:104);
+   g.fillStyle=redline?'#ff2448':style===1?'#e6f0ff':'#142839';
+   g.fillRect(12,27,78,96);
+   g.fillStyle=tone;g.fillRect(12,119,78,4);
+   ink(gear,51,72,84,redline?'white':style===1?'#051321':'#cdf9ff',70);
+   ink(speed,174,64,96,'white',151);
+   ink('KM/H',174,110,24,'#bad1e2');
+   ink(Math.round(c.rpm||c.spec.idle)+' RPM',133,142,28,redline?'#ff5460':'#83f2dc',216);
+   for(const [x,amount,col] of [[2,c.brk,'#ff4051'],[255,c.thr,'#17ffaa']]){
+     g.fillStyle='#233542';g.fillRect(x,25,6,126);
+     g.fillStyle=col;g.fillRect(x,151,6,-126*clamp(amount||0,0,1));
    }
-   ink(gear,59,83,83,tone);
-   ink(speed,185,78,80,'white',142);
-   ink('KM/H',185,120,22,'#9ab3c7');
-   ink(Math.round(c.rpm||c.spec.idle)+' RPM',132,146,25);
-   for(const [x,amount,col] of [[3,c.brk,'#ff4051'],[254,c.thr,'#17ffaa']]){
-    g.fillStyle=col;g.fillRect(x,150,6,-120*clamp(amount||0,0,1));
-   }
-   g.fillStyle='#192633';g.fillRect(270,6,176,23);
+   g.fillStyle='#162534';g.fillRect(270,3,179,29);
    if(repeatSpeed){
      g.fillStyle=redline?'#a50921':'#162534';g.fillRect(270,3,176,30);
      ink(gear+'   '+speed+' KM/H',358,18,28,redline?'white':tone,166);
@@ -2746,7 +2778,7 @@ function endRace(){
 /* ================= INPUT & UI ================= */
 const driving=()=>S==='race'||S==='count';
 addEventListener('keydown',e=>{
- if(Loading.active)return;
+ if(Loading.active||window.Garage?.panelOpen()&&$('settingsPanel').hidden)return;
  K[e.code]=1;
  if(driving()&&$('settingsPanel').hidden&&/^(Space|Arrow)/.test(e.code))e.preventDefault();
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -2914,7 +2946,7 @@ function showInstallNotice(forceIOS=false){
  try{
  const panel=$('installNotice'),text=$('installNoticeText'),action=$('installAction'),dismiss=$('installDismiss');
  if(!forceIOS){
-  const onStart=S==='menu'&&!$('start').hidden,onResults=S==='end'&&!$('end').hidden;
+  const onStart=S==='menu'&&!$('start').hidden&&$('loginPrompt').hidden&&!window.Garage?.panelOpen(),onResults=S==='end'&&!$('end').hidden;
   if((!onStart&&!onResults)||!shouldShowInstall({ua:navigator.userAgent,maxTouchPoints:navigator.maxTouchPoints,standalone:isStandalone(),installed:installedApp,dismissedAt:installDismissedAt(),now:Date.now(),hasPromptEvent:!!installPromptEvent})){hideInstallNotice();return false}
  }
  const ios=forceIOS||isIosDevice();text.textContent=ios?'Install Apex GP: tap Share, then Add to Home Screen':'Install Apex GP for full-screen play';
@@ -3241,7 +3273,9 @@ const GAMEPAD=(()=>{
    return;
   }
   if(S==='menu'){
-   const root=!$('picker').hidden?$('picker'):$('online').hidden?$('start'):$('online'),el=document.activeElement;
+   const panel=window.Garage?.panelOpen();
+   if(panel&&edge('back')){Garage.closePanel();return}
+   const root=panel||(!$('picker').hidden?$('picker'):$('online').hidden?$('start'):$('online')),el=document.activeElement;
    if(root===$('picker')&&edge('back')){if(root.dataset.list==='carList')$('closePicker').click();return}
    if(rep('up')||rep('down')){moveFocus(root,btn.down?1:-1);navCd=.2}
    else if(rep('left')||rep('right')){
@@ -3253,7 +3287,7 @@ const GAMEPAD=(()=>{
      navCd=.22;
    }else if(edge('confirm')&&root.contains(el))el.click();
    else if(root===$('start')&&(edge('confirm')||edge('pause')))startRace();
-   else if(edge('reset'))toggleSettings(true);
+   else if(!panel&&edge('reset'))toggleSettings(true);
    return;
   }
   if(S==='end'){
@@ -3382,7 +3416,7 @@ let lastFocus;
 const toggleSettings=show=>{
  $('settingsPanel').hidden=!show;
  if(show)lastFocus=document.activeElement;
- for(const id of ['start','online','end','tools','touchUI'])$(id).inert=show;
+ for(const id of ['start','driverPage','online','end','tools','touchUI'])$(id).inert=show;
  if(show){syncSettingsUI();$('settingsClose').focus()}
  else lastFocus?.focus?.({preventScroll:true});
  checkOrientation()
@@ -3412,7 +3446,7 @@ $('gyroAuto').onchange=e=>{GYRO.autoGas=e.target.checked;GYRO.savePrefs();GYRO.s
 function loadRace(){
  if(Loading.active)return;
  armRaceFullscreen();
- return Loading.run('Preparing '+APEX_MAPS.LIST[selectedMap].name,init,400);
+ return Loading.run('Preparing '+APEX_MAPS.LIST[selectedMap].name,init,400,APEX_MAPS.LIST[selectedMap].id,$('condition').value);
 }
 const startRace=()=>{if(Loading.active)return;LAPS=normalizeLapCount($('lapCount').value);hideInstallNotice();aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')GYRO.requestAccess();loadRace()};
 $('goBtn').onclick=startRace;
@@ -3621,10 +3655,11 @@ function setMode(isSplit){
  const ok=isSplitViewportOk(window.innerWidth,window.innerHeight);
  if(isSplit&&!ok)return;
  splitMode=!!isSplit;
- $('modeSingleBtn').classList.toggle('on',!splitMode);$('modeSingleBtn').setAttribute('aria-pressed',!splitMode);
- $('modeSplitBtn').classList.toggle('on',splitMode);$('modeSplitBtn').setAttribute('aria-pressed',splitMode);
+ const garageActive=!window.Paddock?.active;
+ $('modeSingleBtn').classList.toggle('on',garageActive&&!splitMode);$('modeSingleBtn').setAttribute('aria-pressed',garageActive&&!splitMode);
+ $('modeSplitBtn').classList.toggle('on',garageActive&&splitMode);$('modeSplitBtn').setAttribute('aria-pressed',garageActive&&splitMode);
  $('splitSetup').hidden=!splitMode;
- $('carLabel').textContent=splitMode?'Player 1 Car':'Select Car';
+
  syncSplitAiUI();
  if(splitMode){
   $('ctrlHint').textContent='Split Screen: P1 (top) uses W A S D + Space, C camera, B look behind; P2 (bottom) uses Arrows + Right Shift, . camera, , look behind (or Controllers). R / Slash resets.';
@@ -3636,6 +3671,7 @@ function setMode(isSplit){
 }
 function syncViewportRestrictions(){
  const w=window.innerWidth,h=window.innerHeight,ok=isSplitViewportOk(w,h);
+ $('modeSplitBtn').hidden=!ok;
  $('modeSplitBtn').disabled=!ok;
  $('splitWarn').hidden=ok;
  $('modeSplitBtn').title=ok?'':'Requires 1024 × 560 pixels';
@@ -3654,7 +3690,7 @@ $('modeSingleBtn').onclick=()=>setMode(false);
 $('modeSplitBtn').onclick=()=>setMode(true);
 addEventListener('resize',syncViewportRestrictions);
 function pickP2(i){
- selectedP2=i;updateRoof(1);
+ selectedP2=i;updateRoof(1);window.Garage?.refresh();
  document.querySelectorAll('#carListP2 button').forEach((b,k)=>{b.classList.toggle('on',garageOrder[k]===i);b.setAttribute('aria-pressed',garageOrder[k]===i)});
 }
 const listP2=$('carListP2');
@@ -3742,11 +3778,22 @@ newGrid();
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);
 </script>
-<script src="garage.js?v=38"></script>
+<script src="garage.js?v=39"></script>
+<script src="paddock.js?v=39"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
  getOpenRoof:()=>openRoofs[0],
+ getPaint:()=>Driver.paint(0,CARS[selected].id),
+ setRemotePaint(id,paint){
+   if(ApexDriver.validPaint(paint))remotePaints.set(id,paint);else remotePaints.delete(id);
+   const car=onlineRemoteCars.find(r=>r.id===id);
+   if(car){
+     applyBodyPaint(car.model,paint);
+     car.color=car.model.finish||CARS.find(c=>c.id===car.model.carId).liv.m;
+   }
+   Garage.refreshRoof(id);
+ },
  setRemoteRoof(id,open){
    if(open==null)remoteRoofs.delete(id);else remoteRoofs.set(id,open);
    const car=onlineRemoteCars.find(r=>r.id===id);
@@ -3758,13 +3805,13 @@ window.APEX_MULTIPLAYER = Object.freeze({
  getMapName:id=>APEX_MAPS.LIST.find(map=>map.id===id)?.name||id,
  selectCarId:id=>{const i=CARS.findIndex(car=>car.id===id);if(i<0)return false;pick(i);return true},
  selectMapId:id=>{const i=APEX_MAPS.LIST.findIndex(map=>map.id===id);if(i<0)return false;pickMap(i);return true},
- prepareOnlineMap:mapId=>Loading.run('Preparing circuit',()=>prepareOnlineMap(mapId)),
- loadOnlineGrid:build=>Loading.run('Joining the grid',build),
+ prepareOnlineMap:mapId=>Loading.run('Preparing circuit',()=>prepareOnlineMap(mapId),0,mapId,$('roomCondition').value),
+ loadOnlineGrid:build=>Loading.run('Joining the grid',build,0,APEX_MAPS.LIST[selectedMap].id,$('roomCondition').value),
  prepareOnlineControls:()=>{aud();if(mobileUI&&GYRO.enabled&&GYRO.permission!=='granted')void GYRO.requestAccess()},
  startOnlineRace,receiveSnapshot:receiveOnlineSnapshot,resetRemoteSnapshots,receiveFinish:receiveOnlineFinish,setOnlineFinishDeadline,markRemoteDnf,syncRoomFinishState,setRemotePaused:setOnlineRemotePaused,setConnectionWarning:setOnlineConnectionWarning,endOnlineRace,
  setOnlineLeader:value=>{onlineLeader=!!value},
  isOnlineEndScreen:()=>onlineRaceMode&&S==='end',
- getLocalProgress:()=>onlineRaceMode?{raceEpoch:onlineRaceEpoch,x:pl.x,z:pl.z,a:pl.a,idx:pl.idx,laps:pl.laps,maxLaps:pl.maxLaps,gate:pl.gate,behindStart:pl.behindStart,lineSide:pl.lineSide,lapStart:pl.lapStart,best:pl.best,done:pl.done,finishT:pl.finishT}:null,
+ getLocalProgress:()=>onlineRaceMode?{raceEpoch:onlineRaceEpoch,x:pl.x,z:pl.z,a:pl.a,idx:pl.idx,laps:pl.laps,maxLaps:pl.maxLaps,gate:pl.gate,behindStart:pl.behindStart,lineSide:pl.lineSide,resetLap:!!pl.resetLap,lapStart:pl.lapStart,best:pl.best,done:pl.done,finishT:pl.finishT}:null,
  backToLobby:()=>window.APEX_MULTIPLAYER_NET?.backToLobbyFromEnd?.()
 });
 $('spectateNextBtn').addEventListener('click',cycleSpectateTarget);
@@ -3775,21 +3822,26 @@ requestAnimationFrame(frame);
 requestAnimationFrame(()=>Loading.booted());
 </script>
 <script type="module">
-if(location.protocol==='file:'){
- // Browser module and sign-in policies require an HTTP origin for online play.
+const directFile=location.protocol==='file:';
+let onlineAvailable=false;
+if(!directFile){
+ try{await import('./lobby-ui.js?v=39');onlineAvailable=true}
+ catch(error){console.warn('Online play unavailable',error);Paddock.session(null)}
+}
+if(!onlineAvailable){
  document.getElementById('onlineBtn').onclick=()=>{
   document.getElementById('start').hidden=true;
   document.getElementById('online').hidden=false;
   document.getElementById('onlineSignIn').hidden=false;
   document.getElementById('googleSignIn').hidden=true;
-  document.getElementById('onlineError').textContent='For multiplayer, open Apex GP through a web server. Single player and split screen work here.';
+  document.getElementById('onlineError').textContent=directFile?
+   'For multiplayer, open Apex GP through a web server. Single player and split screen work here.':
+   'Online play is unavailable. Check your connection and reload. You can still play locally.';
  };
  document.getElementById('onlineBack').onclick=()=>{
   document.getElementById('online').hidden=true;
   document.getElementById('start').hidden=false;
  };
-}else{
- await import('./lobby-ui.js?v=38');
 }
 </script>
 </body>

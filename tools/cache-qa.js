@@ -27,10 +27,13 @@ const assert=require('node:assert/strict');
    const ctx=await browser.newContext({reducedMotion:'reduce'});
    await ctx.route('**/three.min.js',r=>r.fulfill({path:require.resolve('three'),contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}}));
    const page=await ctx.newPage();
+   const errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   page.on('requestfailed',r=>{if(r.url().startsWith(origin))console.warn(r.url(),r.failure())});
    await page.goto(origin+'/register');
    await page.evaluate(async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready});
    if(upgrade){
-    assert((await page.evaluate(()=>caches.keys())).includes('apex-v37'));
+    assert((await page.evaluate(()=>caches.keys())).includes('apex-v38'));
     prior=null;
     await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
    }
@@ -45,14 +48,24 @@ const assert=require('node:assert/strict');
     }
     throw Error('Worker activation timed out, caches '+JSON.stringify(await caches.keys()));
    },version);
-   for(const file of ['index.html','garage.js?v=38','vehicles.js?v=38','lobby-ui.js?v=38','graphics.js?v=38','garage.css?v=38']){
+   for(const file of ['index.html','garage.js?v=39','vehicles.js?v=39','lobby-ui.js?v=39','graphics.js?v=38','garage.css?v=39','driver.js?v=39','paddock.js?v=39']){
     assert(files.includes(origin+'/'+file),'uncached '+file);
    }
    assert(files.some(u=>u.endsWith('/three.min.js')),'missing cached Three.js');
    await ctx.setOffline(true);
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
-   await page.waitForFunction(()=>window.Garage&&!Loading.active);
+   await page.waitForFunction(()=>window.Garage&&!Loading.active,null,{timeout:60000}).catch(async error=>{
+    console.error(await page.evaluate(()=>({three:!!window.THREE,garage:!!window.Garage,loading:document.getElementById('loading')?.innerText})));
+    throw error;
+   });
    assert.equal(await page.evaluate(()=>CARS.length),17);
+   await page.click('#onlineBtn');
+   await page.waitForSelector('#onlineError');
+   await page.click('#onlineBack');
+   await page.click('#boardBtn');
+   await page.waitForSelector('#trackRail button');
+   assert.equal(await page.locator('#trackRail button').count(),8);
+   assert.deepEqual(errors,[]);
    console.log(upgrade?'Upgrade':'Fresh install',version,files.length,'cached files, offline garage loaded');
    await ctx.close();
   }

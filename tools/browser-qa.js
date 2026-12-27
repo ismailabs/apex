@@ -320,7 +320,8 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
   }else{
     await p.waitForSelector('#loading',{state:'hidden'});
     if(!process.argv.includes('--lobby')){
-    await p.click('#carLabel');await p.click('#b2');
+    await p.click('#carLabel');await p.click('#swatches [aria-label="Blue"]');await p.click('#paintBack');
+    await p.click('#nextCar');
     await p.click('#chooseMap');await p.click('#m4');await p.click('#closePicker');
     await p.click('#diffLabel');await p.click('#d1');await p.click('#closePicker');
     assert.deepEqual(await p.evaluate(()=>[selected,selectedMap,selectedDiff]),[2,4,1]);

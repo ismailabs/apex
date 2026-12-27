@@ -13,6 +13,12 @@ const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_K
   },
 });
 
+export async function driverRpc(name, args={}) {
+  const {data,error} = await client.rpc(name,args);
+  if(error)throw error;
+  return data;
+}
+
 const roomSubscriptions = new Set();
 const roomChannels = new Map();
 let activeCode = '';
