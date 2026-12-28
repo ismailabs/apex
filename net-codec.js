@@ -33,21 +33,22 @@
     if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) return null;
     const buffer = data instanceof ArrayBuffer ? data : data.buffer;
     const offset = data instanceof ArrayBuffer ? 0 : data.byteOffset;
-    const length = data instanceof ArrayBuffer ? data.byteLength : data.byteLength;
-    if (!buffer || offset % Float32Array.BYTES_PER_ELEMENT || length < SNAPSHOT_SIZE * Float32Array.BYTES_PER_ELEMENT) return null;
+    if (!buffer || offset % Float32Array.BYTES_PER_ELEMENT || data.byteLength !== SNAPSHOT_SIZE * Float32Array.BYTES_PER_ELEMENT) return null;
     return new Float32Array(buffer, offset, SNAPSHOT_SIZE);
   }
 
   function angleDelta(to, from) {
-    let delta = to - from;
-    while (delta > Math.PI) delta -= Math.PI * 2;
-    while (delta < -Math.PI) delta += Math.PI * 2;
+    // Constant work even for a corrupt but finite heading.
+    let delta = (to - from) % (2 * Math.PI);
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
     return delta;
   }
 
   function createSnapshotBuffer(capacity = 48, options = null) {
     const values = new Float32Array(capacity * SNAPSHOT_SIZE);
     const times = new Float64Array(capacity);
+    const effects = new Uint16Array(capacity);
     const tickMs = Number.isFinite(options?.tickMs) && options.tickMs > 0 ? options.tickMs : 0;
     const minDelayMs = Number.isFinite(options?.minDelayMs) ? options.minDelayMs : 32;
     const maxDelayMs = Number.isFinite(options?.maxDelayMs) ? options.maxDelayMs : 130;
@@ -55,7 +56,7 @@
     let head = -1;
     let lastSeq = -1;
     let latestLap = 0;
-    let latestIndex = 0,latestEffects = 0;
+    let latestIndex = 0,latestEffects = 0,sampledEffects = 0;
     let offsetInitialized = false;
     let clockOffsetMs = 0;
     let lastPlayoutStamp = -Infinity;
@@ -72,11 +73,13 @@
     let duplicateCount = 0;
 
     function copySample(sampleIndex, out) {
+      sampledEffects = effects[sampleIndex];
       const base = sampleIndex * SNAPSHOT_SIZE;
       for (let field = 0; field < SNAPSHOT_SIZE; field++) out[field] = values[base + field];
     }
 
     function writeBetween(a, b, fraction, out) {
+      sampledEffects = effects[fraction < 1 ? a : b];
       const av = a * SNAPSHOT_SIZE, bv = b * SNAPSHOT_SIZE;
       for (let field = 0; field < SNAPSHOT_SIZE; field++) {
         if (field === 0 || field === 7 || field === 8) out[field] = values[(fraction < 1 ? av : bv) + field];
@@ -93,6 +96,7 @@
       get lastSeq() { return lastSeq; },
       get latestLap() { return latestLap; },
       get latestEffects() { return latestEffects; },
+      get sampledEffects() { return sampledEffects; },
       get latestIndex() { return latestIndex; },
       get jitterMs() { return jitterMs; },
       get lastArrivalTime() { return lastArrivalTime; },
@@ -141,15 +145,16 @@
         expectedCount = 0;
         outOfOrderCount = 0;
         duplicateCount = 0;
-        latestEffects = 0;
+        sampledEffects = latestEffects = 0;
         if (resetProgress) {
           latestLap = 0;
           latestIndex = 0;
         }
       },
       push(snapshot, arrivalTime) {
-        if (!snapshot || snapshot.length < SNAPSHOT_SIZE || !Number.isFinite(snapshot[0])) return false;
+        if (!snapshot || snapshot.length !== SNAPSHOT_SIZE || !Number.isFinite(arrivalTime)) return false;
         const seq = snapshot[0];
+        if (!Number.isSafeInteger(seq) || seq < 0 || seq > 0xffffff) return false;
         if (seq === lastSeq) {
           duplicateCount++;
           return false;
@@ -159,6 +164,23 @@
           return false;
         }
         for (let field = 1; field < SNAPSHOT_SIZE; field++) if (!Number.isFinite(snapshot[field])) return false;
+        // Keep malformed packets out of the scene, audio graph and race order.
+        if (Math.abs(snapshot[1]) > 1e5 || Math.abs(snapshot[2]) > 1e5 || Math.abs(snapshot[3]) > 1e5 ||
+            Math.abs(snapshot[4]) > 1e6 || Math.abs(snapshot[5]) > 500 || Math.abs(snapshot[6]) > 1.01 ||
+            !Number.isInteger(snapshot[7]) || Math.abs(snapshot[7]) > 100 || snapshot[8] < 0 || snapshot[8] >= 8192) return false;
+
+        if (tickMs && count) {
+          const gap = (seq - lastSeq) * tickMs, previous = head * SNAPSHOT_SIZE;
+          // Suspension breaks the sender-to-receiver clock mapping. A reset or
+          // respawn also breaks velocity continuity. Never extrapolate that jump.
+          if (gap > 400 || arrivalTime - lastArrivalTime > 400) {
+            count = 0;
+            offsetInitialized = false;
+            jitterMs = seqDeltaCount = seqDeltaHead = 0;
+            tickIntervalEstimateMs = tickMs;
+          } else if ((snapshot[1] - values[previous+1]) ** 2 + (snapshot[3] - values[previous+3]) ** 2 >
+                     (3 + gap * .16) ** 2) count = 0;
+        }
 
         let playoutTime = arrivalTime;
         if (tickMs > 0) {
@@ -168,8 +190,8 @@
             offsetInitialized = true;
             clockOffsetMs = rawOffset;
             playoutTime = arrivalTime;
-            expectedCount = 1;
-            receivedCount = 1;
+            expectedCount++;
+            receivedCount++;
           } else {
             const seqDelta = seq - lastSeq;
             const prevSenderDelta = seqDelta * tickMs;
@@ -234,7 +256,7 @@
         lastSeq = seq;
         latestLap = snapshot[7];
         latestIndex = values[base+8] = Math.floor(snapshot[8]);
-        latestEffects = Math.round((snapshot[8]-latestIndex)*2048)&1023;
+        effects[head] = latestEffects = Math.round((snapshot[8]-latestIndex)*2048)&1023;
         return true;
       },
       sample(targetTime, out, maxExtrapolationMs = tickMs > 0 ? 120 : 150) {
@@ -259,6 +281,7 @@
           }
         }
         const latest = head;
+        sampledEffects = effects[latest];
         if (count < 2) { copySample(latest, out); return true; }
         const before = (latest - 1 + capacity) % capacity;
         const rawSpan = times[latest] - times[before];
@@ -271,11 +294,20 @@
           const span = Math.max(rawSpan, seqDelta * tickMs);
           const fraction = dampedExtrap / span;
           const av = before * SNAPSHOT_SIZE, bv = latest * SNAPSHOT_SIZE;
+          // Contact separation moves the chassis without adding velocity.
+          // Preserve the observed direction (including drift and reverse),
+          // but never extend that correction faster than the latest speed.
+          const dx = values[bv + 1] - values[av + 1], dz = values[bv + 3] - values[av + 3];
+          const travel2 = dx * dx + dz * dz, reach = Math.abs(values[bv + 5]) * span / 1000;
+          const motion = travel2 > reach * reach ? fraction * reach / Math.sqrt(travel2) : fraction;
           const yawFraction = Math.min(2.5, fraction);
           for (let field = 0; field < SNAPSHOT_SIZE; field++) {
             if (field === 0 || field === 7 || field === 8) out[field] = values[bv + field];
             else if (field === YAW_INDEX) out[field] = values[bv + field] + angleDelta(values[bv + field], values[av + field]) * yawFraction;
-            else out[field] = values[bv + field] + (values[bv + field] - values[av + field]) * fraction;
+            // An impact can change speed in a single tick. Extending that
+            // impulse through a gap can drive the engine or steering backwards.
+            else if (field === 5 || field === 6) out[field] = values[bv + field];
+            else out[field] = values[bv + field] + (values[bv + field] - values[av + field]) * motion;
           }
           return true;
         }
@@ -298,10 +330,12 @@
     return 0;
   }
 
-  function rankPosition(localLaps, localIndex, remotes) {
+  function rankPosition(localLaps, localIndex, remotes, spectatedSlot = null) {
     let position = 1;
     for (let i = 0; i < remotes.length; i++) {
       const remote = remotes[i];
+      if (remote.dnf || (spectatedSlot !== null && spectatedSlot === remote.slot)) continue;
+      if (remote.done) { position++; continue; }
       const laps = remote.latestLap ?? remote.snapshots?.latestLap;
       const index = remote.latestIndex ?? remote.snapshots?.latestIndex;
       if (Number.isFinite(laps) && Number.isFinite(index) && compareProgress(laps, index, localLaps, localIndex) > 0) position++;
@@ -309,10 +343,12 @@
     return position;
   }
 
-  function computeRemoteVelocity(speed, yaw) {
-    const s = Number.isFinite(speed) ? speed : 0;
+  function computeRemoteVelocity(speed, yaw, flags = 0, out = {}) {
+    const s = Number.isFinite(speed) ? (flags & 16 ? -speed : speed) : 0;
     const a = Number.isFinite(yaw) ? yaw : 0;
-    return { vx: Math.cos(a) * s, vz: Math.sin(a) * s };
+    out.vx = Math.cos(a) * s;
+    out.vz = Math.sin(a) * s;
+    return out;
   }
 
   function resolveCarCollision(localCar, remoteCar, both = false) {
@@ -528,7 +564,7 @@
         }
 
         const rttHealthy = rtt === null || rtt < (p.targetHz === 30 ? 220 : 130);
-        const bufHealthy = p.bufferedAmount < 512;
+        const bufHealthy = p.bufferedAmount < Math.min(512, bufferWarnBytes);
         if (!rttHealthy || !bufHealthy) {
           p.healthySince = now;
           return false;

@@ -77,11 +77,14 @@ const { receiveOnlineSnapshot, resetRemoteSnapshots } = new Function(
 receiveOnlineSnapshot(remote.id, codec.toSnapshot(buffer));
 assert.strictEqual(snapshots.count, 1);
 assert.strictEqual(remote.lastPacket, 1000);
+assert.strictEqual(remote.disconnected,false,'fresh data clears stale state before another frame');
+assert.strictEqual(marker.visible,false);
 assertFloats(Array.from(snapshots.values.slice(0, 9)), expected, 'receiver ring stored snapshot');
 assert.strictEqual(names[0].laps, 2);
 assert.strictEqual(names[0].idx, 613);
 
 now = 1100;
+remote.disconnected=marker.visible=true;
 const old = codec.createPacket(); codec.encodeInto(old, 26, 1, 2, 3, 4, 5, 6, 7, 8);
 receiveOnlineSnapshot(remote.id, old);
 assert.strictEqual(snapshots.count, 1, 'old sequence is discarded');
@@ -90,6 +93,9 @@ assert.strictEqual(snapshots.count, 1, 'duplicate sequence is discarded');
 const invalid = codec.createPacket(); codec.encodeInto(invalid, 28, 1, 2, NaN, 4, 5, 6, 7, 8);
 receiveOnlineSnapshot(remote.id, invalid);
 assert.strictEqual(snapshots.count, 1, 'non-finite data is discarded');
+assert.strictEqual(remote.disconnected,true,'invalid and duplicate data cannot clear stale state');
+assert.strictEqual(marker.visible,true);
+assert.strictEqual(remote.lastPacket,1000);
 
 // Reconnect sequence reset allows reconnected player starting at seq=0 to resume immediately
 now = 5000;
@@ -101,6 +107,10 @@ codec.encodeInto(reconnectedPkt, 0, 14, 0, -2, 0.5, 30, 0, 2, 620);
 receiveOnlineSnapshot(remote.id, reconnectedPkt);
 assert.strictEqual(snapshots.count, 1, 'reconnected snapshot seq=0 accepted after reset');
 assert.strictEqual(names[0].idx, 620);
+resetRemoteSnapshots(remote.id,true);
+assert(remote.linkLost&&remote.disconnected&&marker.visible);
+receiveOnlineSnapshot(remote.id,reconnectedPkt);
+assert(!remote.linkLost&&!remote.disconnected&&!marker.visible);
 
 // 4. Ten-sample ring interpolation, wrapped yaw interpolation, capped extrapolation and hold
 const ring = codec.createSnapshotBuffer(10);
@@ -344,6 +354,55 @@ const roster = [
 const expectedSlots = ['b-user', 'a-user', 'c-user'];
 assert.deepStrictEqual(sortRoomPlayers(roster).map(player => player.user_id), expectedSlots);
 assert.deepStrictEqual(sortRoomPlayers([roster[1], roster[2], roster[0]]).map(player => player.user_id), expectedSlots);
+
+// An incoming channel can open before its roster row reaches the lobby.
+// Bind it after the fact and exercise late notifications from the old link.
+{
+  const {EventEmitter}=require('node:events');
+  const connection=open=>Object.assign(new EventEmitter(),{open,label:'fast',close(){this.open=false;this.emit('close')}});
+  const fixture=new Function(['bindPeerConnection','peerLinkFor','clearEntryTimers','schedulePeerRetry','resetStalledConnection']
+    .map(name=>extractFunction(lobby,name)).join('\n')+`
+    const activeRoomCode='room', currentUser={id:'a'}, peerLinks=new Map(), onlineRaceActive=true;
+    const window={APEX_MULTIPLAYER_NET:{links:new Map()}}, console={info(){}};
+    const events=[], gameUI={resetRemoteSnapshots(){events.push('reset')},publishOnlinePause(){events.push('pause')}};
+    const setTimeout=(fn,ms)=>({fn,ms}),clearTimeout=id=>{id.cancelled=true};
+    function watchIceConnectionState(){}
+    function refreshConnectionDots(){}
+    function debugRemote(){}
+    function updateDebugIce(){return Promise.resolve()}
+    function clearDisconnectTimer(){events.push('clear')}
+    function clearPlayerDisconnected(){events.push('report');return Promise.resolve()}
+    function scheduleRaceDisconnectDnf(){events.push('waiting')}
+    return {bind:c=>bindPeerConnection('b','remote',c),entry:()=>peerLinks.get('b'),events};
+  `)();
+  const pending=connection(true);
+  fixture.bind(pending);
+  assert.deepStrictEqual(fixture.events,['clear','report','reset','pause'],'open before roster was missed');
+  fixture.bind(pending);
+  pending.emit('open');
+  assert.strictEqual(fixture.events.length,4,'late open cannot wipe fresh snapshots');
+  pending.close();
+  const entry=fixture.entry();
+  assert(entry.fastRetryTimer.ms<600,'established race link can retry promptly');
+  const fresh=connection(false);
+  fixture.bind(fresh);
+  const opening=entry.openTimer;
+  assert.strictEqual(opening.ms,2500);
+  pending.emit('open');pending.emit('close');
+  assert.strictEqual(entry.fast,fresh);
+  assert(!opening.cancelled);
+  fresh.open=true;fresh.emit('open');
+  assert(opening.cancelled);
+  assert.deepStrictEqual(fixture.events.slice(4),['waiting','clear','report','reset','pause']);
+  fresh.close();
+  fixture.bind(connection(false));
+  entry.openTimer.fn();
+  assert.strictEqual(entry.fastRetryTimer.ms,600);
+  fixture.bind(connection(false));
+  assert.strictEqual(entry.openTimer.ms,6000,'slow connections retain full negotiation time');
+  entry.openTimer.fn();
+  assert.strictEqual(entry.fastRetryTimer.ms,1200,'back off after a second failure');
+}
 
 const claimRaceStart = extractFunction(lobby, 'claimOnlineRaceStart');
 const guard = new Function(claimRaceStart + `

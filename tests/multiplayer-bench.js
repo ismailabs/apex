@@ -35,6 +35,17 @@ const MIME = {
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Optional focused runs on low-memory hosts. Each driver still has a
+// separate browser context, simulation, PeerJS identity and WebRTC mesh.
+const counts = (process.env.APEX_BENCH_PLAYERS || '2,4,6,8').split(',').map(Number);
+if (!counts.every(n => [2,4,6,8].includes(n))) throw new Error('Expected 2,4,6,8 players');
+const focused = process.env.APEX_BENCH_FOCUSED === '1';
+const reconnects = Number(process.env.APEX_BENCH_RECONNECTS || 1);
+if (!Number.isInteger(reconnects) || reconnects < 1 || reconnects > 10) throw new Error('Expected 1 to 10 reconnects');
+let disconnectStarted = 0;
+// Optional control to isolate CPU contention from running eight independent
+// Web Audio graphs on one computer. Normal measurements keep audio active.
+const noAudio = process.env.APEX_BENCH_NO_AUDIO === '1';
 
 function createSupabaseCoordinator() {
   const rooms = new Map();
@@ -246,7 +257,7 @@ function buildBenchShimScript(baseUrl) {
           if (!dc || dc.__benchDcWrapped) return dc;
           dc.__benchDcWrapped = true;
           const origSend = dc.send.bind(dc);
-          let tokenBucketBytes = 0;
+          let tokenBucketBytes = 0, lastProfile;
           let lastBucketRefill = performance.now();
           let queuedBytes = 0;
           const origDesc = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'bufferedAmount');
@@ -303,19 +314,27 @@ function buildBenchShimScript(baseUrl) {
               return;
             }
             let extraDelay = 0;
+            if (prof !== lastProfile) {
+              lastProfile = prof;
+              lastBucketRefill = now;
+              tokenBucketBytes = 0;
+              queuedBytes = 0;
+            }
             if (prof.maxKBps > 0) {
               const elapsed = Math.max(0, (now - lastBucketRefill) / 1000);
               lastBucketRefill = now;
               tokenBucketBytes = Math.min(prof.maxKBps * 1024 * 0.25, tokenBucketBytes + elapsed * prof.maxKBps * 1024);
               const wireBytes = len + 64;
-              if (tokenBucketBytes < wireBytes) {
-                const deficit = wireBytes - tokenBucketBytes;
-                extraDelay = (deficit / (prof.maxKBps * 1024)) * 1000;
-                queuedBytes += wireBytes;
+              // Every datagram consumes capacity, including those queued
+              // behind earlier traffic. bufferedAmount counts payload bytes.
+              tokenBucketBytes -= wireBytes;
+              if (tokenBucketBytes < 0) {
+                extraDelay = (-tokenBucketBytes / (prof.maxKBps * 1024)) * 1000;
+                queuedBytes += len;
                 bench.simMaxBuffered = Math.max(bench.simMaxBuffered, queuedBytes);
-                setTimeout(() => { queuedBytes = Math.max(0, queuedBytes - wireBytes); }, Math.max(1, extraDelay));
-              } else {
-                tokenBucketBytes -= wireBytes;
+                setTimeout(() => {
+                  if (prof === lastProfile) queuedBytes = Math.max(0, queuedBytes - len);
+                }, Math.max(1, extraDelay));
               }
             }
             const delay = Math.max(0, prof.oneWayMs + (prof.jitterMs > 0 ? Math.random() * prof.jitterMs * 2 : 0) + extraDelay);
@@ -325,7 +344,7 @@ function buildBenchShimScript(baseUrl) {
             } else {
               const copy = data instanceof ArrayBuffer ? data.slice(0) : data;
               setTimeout(() => {
-                if (dc.readyState === 'open') {
+                if (bench.profile === prof && dc.readyState === 'open') {
                   try { origSend(copy); } catch (_) {}
                 }
               }, delay);
@@ -502,11 +521,10 @@ async function launchBrowser() {
     '--window-size=400,225',
     '--enable-webgl',
     '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
+    ...(process.env.APEX_GPU ? [] : ['--use-angle=swiftshader','--enable-unsafe-swiftshader']),
     `--user-data-dir=${userDataDir}`,
     'about:blank',
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  ], { windowsHide:true, stdio: ['ignore', 'pipe', 'pipe'] });
 
   const wsUrl = await new Promise((resolve, reject) => {
     let buf = '';
@@ -559,6 +577,12 @@ async function createPage(cdp, shimScript, label) {
     if (msg.sessionId === sessionId && msg.method === 'Runtime.exceptionThrown') {
       console.error(`[${label} pageerror]`, msg.params.exceptionDetails?.exception?.description || msg.params.exceptionDetails?.text);
     }
+    if (disconnectStarted && msg.sessionId === sessionId && msg.method === 'Runtime.consoleAPICalled') {
+      const [event,,state] = msg.params.args;
+      if (event?.value?.startsWith?.('[conn]') || event?.value === '[peer] iceConnectionState') {
+        console.log(`  [${label} +${Date.now()-disconnectStarted}ms] ${event.value} ${state?.value || ''}`);
+      }
+    }
   });
 
   const evalFn = async expr => {
@@ -594,10 +618,12 @@ async function setupMeshAndStartRace(pages, baseUrl) {
     const batch = pages.slice(i, i + 2);
     await Promise.all(batch.map(async p => {
       await p.navigate(`${baseUrl}/?debug=1`);
-      await waitFor(() => p.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET)'), 30000, `${p.label} boot`);
+      await waitFor(() => p.evalFn('Boolean(window.APEX_MULTIPLAYER && window.APEX_MULTIPLAYER_NET && !Loading.active)'), 45000, `${p.label} boot`);
       await p.evalFn(`
+        if (${noAudio}) aud = function() {};
         if (typeof renderer !== 'undefined') {
           renderer.shadowMap.enabled = false;
+          renderer.compile = function() {};
           renderer.render = function() {};
           renderer.setRenderTarget = function() {};
         }
@@ -661,26 +687,34 @@ async function setupMeshAndStartRace(pages, baseUrl) {
     window.__BENCH_USER_ID__ = ${JSON.stringify(`00000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`)};
     window.__BENCH_DC_RX__ = [];
     window.__BENCH_PROBE__ = {
-      active: false, maxJump: 0, jumps: [], lastVis: new Map(),
+      active: false, maxJump: 0, jumps: [], lastVis: new Map(), gaps: [],
       wrap() {
         if (this.wrapped) return;
         this.wrapped = true;
         setInterval(() => {
           if (!this.active) return;
+          const now=performance.now();
+          this.gaps.push(now-this.prev);
+          this.prev=now;
           for (const r of onlineRemoteCars) {
             if (!r.hasSnapshot) continue;
             const prev = this.lastVis.get(r.id);
             if (prev) {
               const d = Math.hypot(r.visX - prev.x, r.visZ - prev.z);
               this.jumps.push(d);
-              if (d > this.maxJump) this.maxJump = d;
+              if (d > this.maxJump) {
+                this.maxJump = d;
+                this.jumpAfterMs = now - prev.changed;
+              }
+              if (!d) continue;
             }
-            this.lastVis.set(r.id, { x: r.visX, z: r.visZ });
+            this.lastVis.set(r.id, { x: r.visX, z: r.visZ, changed:now });
           }
         }, 16);
       },
       reset() {
         this.maxJump = 0; this.jumps.length = 0; this.lastVis.clear();
+        this.jumpAfterMs=0; this.prev=performance.now(); this.gaps.length=0;
         window.__BENCH_DC_RX__.length = 0;
         if (window.__APEX_BENCH_SENT_TIMES__) window.__APEX_BENCH_SENT_TIMES__.clear();
         this.active = true;
@@ -711,6 +745,7 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
     }
     window.__BENCH_START__ = {
       t: performance.now(),
+      timing: {...onlineTiming},
       sent: APEX_MULTIPLAYER_DEBUG.packetsSent,
       rec: APEX_MULTIPLAYER_DEBUG.packetsReceived,
       drop: APEX_MULTIPLAYER_DEBUG.packetsDropped || 0,
@@ -724,6 +759,12 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
   const perPage = await Promise.all(pages.map(p => p.evalFn(`(() => {
     window.__BENCH_PROBE__.active = false;
     const now = performance.now();
+    if (RaceHealth.blocked || S !== 'race' || onlineRemoteCars.length !== ${pages.length-1} ||
+        onlineRemoteCars.some(r=>!r.hasSnapshot || r.disconnected || !Number.isFinite(r.visX+r.visZ)))
+      throw Error('Invalid race state '+JSON.stringify({S,blocked:RaceHealth.blocked,
+        fault:APEX_DIAGNOSTICS().lastFault,timing:onlineTiming,
+        peers:onlineRemoteCars.map(r=>({slot:r.slot,ready:r.hasSnapshot,stale:r.disconnected,lost:r.linkLost,
+          age:Math.round(now-r.lastPacket),finite:Number.isFinite(r.visX+r.visZ)}))}));
     const s = window.__BENCH_START__;
     const secs = (now - s.t) / 1000;
     const sent = APEX_MULTIPLAYER_DEBUG.packetsSent - s.sent;
@@ -744,7 +785,9 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
         buf: dr.bufferedAmount || 0,
       };
     });
-    const jumps = window.__BENCH_PROBE__.jumps;
+    const {jumps,gaps,prev,jumpAfterMs} = window.__BENCH_PROBE__;
+    gaps.push(now-prev);
+    gaps.sort((a,b)=>a-b);
     const meanJump = jumps.length ? jumps.reduce((a, b) => a + b, 0) / jumps.length : 0;
     const heapMB = performance.memory ? (performance.memory.usedJSHeapSize / 1048576) : null;
     return {
@@ -761,6 +804,12 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
       fps: APEX_MULTIPLAYER_DEBUG.fps || 0,
       heapMB,
       maxJump: window.__BENCH_PROBE__.maxJump,
+      jumpAfterMs,
+      timerP95Ms: gaps[Math.ceil(.95*gaps.length)-1],
+      timerWorstMs: gaps[gaps.length-1],
+      simulationHz: (onlineTiming.steps-s.timing.steps)/secs,
+      mixing: AC?.state==='running',
+      discardedMs: onlineTiming.discardedMs-s.timing.discardedMs,
       meanJump,
       remotes,
     };
@@ -780,7 +829,7 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
       const txMs = sMap ? sMap.get(receiver.uid + ':' + seq) : undefined;
       if (txMs !== undefined) {
         const lat = rxMs - txMs;
-        if (lat >= 0 && lat < 2000) latencies.push(lat);
+        if (lat >= 0) latencies.push(lat);
       }
     }
   }
@@ -788,8 +837,10 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
   const pct = p => latencies.length ? Number(latencies[Math.min(latencies.length - 1, Math.ceil(p * latencies.length) - 1)].toFixed(2)) : null;
   const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
   const allRemotes = perPage.flatMap(x => x.remotes);
+  const jump = perPage.reduce((a,b)=>a.maxJump>=b.maxJump?a:b);
   return {
     players: pages.length,
+    mixers: perPage.filter(p=>p.mixing).length,
     rateMode,
     txHzLink: Number(avg(perPage.map(x => x.txHzPerLink)).toFixed(1)),
     rxHzLink: Number(avg(perPage.map(x => x.rxHzPerLink)).toFixed(1)),
@@ -809,7 +860,14 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
     cpuStepMs: Number(avg(perPage.map(x => x.cpuStepMs)).toFixed(2)),
     fps: Math.round(avg(perPage.map(x => x.fps))),
     heapMB: perPage[0].heapMB ? Number(avg(perPage.map(x => x.heapMB)).toFixed(1)) : null,
-    maxJumpM: Number(Math.max(...perPage.map(x => x.maxJump)).toFixed(3)),
+    maxJumpM: Number(jump.maxJump.toFixed(3)),
+    jumpAfterMs: Number(jump.jumpAfterMs.toFixed(1)),
+    // Duration of local 16 ms probes. Browser dispatch contributes to the
+    // sender-to-receiver measurement and can stall on the same host.
+    scheduling: perPage.map(p=>({
+      p95Ms: Number(p.timerP95Ms.toFixed(1)), worstMs: Number(p.timerWorstMs.toFixed(1)),
+      tickHz: Number(p.simulationHz.toFixed(1)), discardedMs: Number(p.discardedMs.toFixed(1))
+    })),
     latSamples: latencies.length,
   };
 }
@@ -867,9 +925,9 @@ async function runBench() {
   try {
     // Part A: Scaling Matrix (2, 4, 6, 8 players at 30 Hz, 60 Hz, 120 Hz)
     // Uses 1 dedicated Edge process per player up to 4P, and up to 4 Edge processes (2 isolated BrowserContexts each) for 6P/8P
-    for (const playerCount of [2, 4, 6, 8]) {
+    for (const playerCount of counts) {
       console.log(`\n=== Setting up ${playerCount}-player full mesh ===`);
-      const browserCount = Math.min(playerCount, 4);
+      const browserCount = Math.min(playerCount, focused ? 1 : 4);
       const browsers = [];
       for (let i = 0; i < browserCount; i += 2) {
         const batchCount = Math.min(2, browserCount - i);
@@ -885,7 +943,7 @@ async function runBench() {
       }
       await setupMeshAndStartRace(pages, baseUrl);
       const healthy = { oneWayMs: 0, jitterMs: 0, lossPct: 0, maxKBps: 0, isRelay: false };
-      for (const mode of [30, 60, 120, 'adaptive']) {
+      for (const mode of (focused ? ['adaptive'] : [30, 60, 120, 'adaptive'])) {
         const row = await measureWindow(pages, mode, healthy, 3500);
         row.scenario = 'Healthy LAN';
         results.push(row);
@@ -900,10 +958,11 @@ async function runBench() {
           { name: 'High Jitter (±40ms)', prof: { oneWayMs: 20, jitterMs: 40, lossPct: 1, maxKBps: 0, isRelay: false } },
           { name: 'Packet Loss (8%)', prof: { oneWayMs: 15, jitterMs: 5, lossPct: 8, maxKBps: 0, isRelay: false } },
           { name: 'BW Cap (15 KB/s)', prof: { oneWayMs: 15, jitterMs: 5, lossPct: 0, maxKBps: 15, isRelay: false } },
+          { name: 'Constrained uplink (4 KB/s)', prof: { oneWayMs: 15, jitterMs: 5, lossPct: 0, maxKBps: 4, isRelay: false } },
           { name: 'TURN Relay', prof: { oneWayMs: 75, jitterMs: 15, lossPct: 2, maxKBps: 0, isRelay: true } },
         ];
         for (const imp of impairments) {
-          for (const mode of [120, 'adaptive']) {
+          for (const mode of (focused ? ['adaptive'] : [120, 'adaptive'])) {
             const row = await measureWindow(pages, mode, imp.prof, 4000);
             row.scenario = imp.name;
             results.push(row);
@@ -913,11 +972,21 @@ async function runBench() {
       }
 
       // Clean up pages, room, and processes before next player count
-      if (playerCount === 2) {
-        const tDisc = Date.now();
-        await pages[1].evalFn(`window.APEX_MULTIPLAYER_NET.links.get('00000000-0000-4000-8000-000000000001')?.fast?.close()`);
-        await waitFor(() => pages[0].evalFn(`window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1`), 15000, '2P reconnect');
-        const reconnMs = Date.now() - tDisc;
+      for (let trial=0; playerCount===2 && trial<reconnects; trial++) {
+        await Promise.all(pages.map(p=>p.evalFn(`
+          window.__oldLink=Array.from(APEX_MULTIPLAYER_NET.links.values())[0].fast;
+          window.__oldPacket=onlineRemoteCars[0].lastPacket;
+          if(!__oldLink.open)throw Error('Channel was already closed');
+        `)));
+        disconnectStarted = Date.now();
+        await pages[1-trial%2].evalFn('window.__oldLink.close()');
+        await Promise.all(pages.map(p=>waitFor(()=>p.evalFn(`(()=>{
+          const fast=Array.from(APEX_MULTIPLAYER_NET.links.values())[0]?.fast;
+          const r=onlineRemoteCars[0];
+          return fast!==__oldLink&&fast?.open&&r.hasSnapshot&&!r.linkLost&&r.lastPacket>__oldPacket;
+        })()`),15000,'2P reconnect with a new channel and fresh state')));
+        const reconnMs = Date.now() - disconnectStarted;
+        disconnectStarted = 0;
         console.log(`  [2P | Reconnect] Mid-race DataChannel drop recovered in ${reconnMs} ms`);
       }
       await Promise.all(pages.map(p => p.evalFn(`window.APEX_MULTIPLAYER_NET.leaveAndClose()`).catch(() => {})));
@@ -926,6 +995,10 @@ async function runBench() {
       activeBrowsers.length = 0;
     }
 
+    if (focused) {
+      console.log('Network-only run complete. Rendering disabled.',JSON.stringify(results));
+      return;
+    }
     // Part C: Peer-Loopback Latency & Jitter Precision Test (30 vs 60 vs 120 Hz, 5s each)
     console.log('\n=== Running PeerJS Loopback Latency & Jitter Comparison (30 vs 60 vs 120 Hz) ===');
     const lbBrowser = await launchBrowser();

@@ -26,7 +26,7 @@ import {
   startRace,
   subscribeRoom,
   updateMe,
-} from './net.js';
+} from './net.js?v=42';
 
 const $ = id => document.getElementById(id);
 const onlineButton = $('onlineBtn');
@@ -100,7 +100,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex17';
+const SIM_VERSION = 'apex18';
 let conditionPending = false, mapPending = false, lapsPending = false;
 let carSync = null;
 const settingsPending = () => Boolean(carSync || mapPending || conditionPending || lapsPending);
@@ -203,6 +203,7 @@ async function updateDebugIce(userId, connection) {
   }
   try {
     const stats = await pc.getStats();
+    if (peerLinks.get(userId)?.fast !== connection) return;
     let selected = null;
     for (const report of stats.values()) {
       if (report.type === 'transport' && report.selectedCandidatePairId) {
@@ -527,7 +528,7 @@ function peerLinkFor(userId, peerId) {
   }
   if (!entry) {
     entry = {
-      peerId, fast: null, fastRetries: 0, fastRetryTimer: null, openTimer: null,
+      peerId, fast: null, hasOpened: false, fastRetries: 0, fastRetryTimer: null, openTimer: null,
       candidateLabel: '—', isRelay: false, rttMs: null,
     };
     peerLinks.set(userId, entry);
@@ -540,7 +541,11 @@ function schedulePeerRetry(userId) {
   const entry = peerLinks.get(userId);
   if (!entry || entry.fast?.open || entry.fastRetryTimer !== null) return;
   const retryNumber = ++entry.fastRetries;
-  const delayMs = Math.min(10000, 600 * (2 ** Math.min(retryNumber - 1, 4)));
+  // Give an established race link one prompt retry. If the path stays
+  // down, resume the normal exponential backoff from 600 ms.
+  const recovery = onlineRaceActive && entry.hasOpened;
+  const attempt = recovery ? retryNumber - 1 : retryNumber;
+  const delayMs = attempt === 0 ? 100 : Math.min(10000, 600 * (2 ** Math.min(attempt - 1, 4)));
   entry.fastRetryTimer = setTimeout(() => {
     entry.fastRetryTimer = null;
     const player = roomPlayers.find(item => item.user_id === userId);
@@ -559,27 +564,33 @@ function bindPeerConnection(userId, peerId, connection) {
     return;
   }
   const entry = peerLinkFor(userId, peerId);
-  if (entry.fast && entry.fast !== connection) {
+  if (entry.fast === connection) return;
+  if (entry.fast) {
     if (entry.fast.open) {
       connection.close();
       return;
     }
     clearEntryTimers(entry);
-    try { entry.fast.close(); } catch (_) {}
+    const superseded = entry.fast;
     entry.fast = null;
+    try { superseded.close(); } catch (_) {}
   }
   entry.fast = connection;
   window.APEX_MULTIPLAYER_NET?.links.set(userId, entry);
 
   if (!connection.open) {
     clearEntryTimers(entry);
+    // Only the dialler retries. A stalled first replacement should not
+    // leave the car missing for six seconds. Keep the full window for
+    // initial negotiation, inbound channels and subsequent slow attempts.
+    const firstReplacement = onlineRaceActive && entry.hasOpened && entry.fastRetries === 1 && currentUser.id < userId;
     entry.openTimer = setTimeout(() => {
       entry.openTimer = null;
       if (peerLinks.get(userId) === entry && entry.fast === connection && !connection.open) {
         console.info('[conn] open timeout', connection.peer);
         resetStalledConnection(userId, entry, connection);
       }
-    }, 6000);
+    }, firstReplacement ? 2500 : 6000);
   }
 
   connection.on('data', data => {
@@ -604,8 +615,10 @@ function bindPeerConnection(userId, peerId, connection) {
     gameUI.receiveSnapshot(userId, f32);
   });
   watchIceConnectionState(userId, entry, connection);
-  connection.on('open', () => {
-    if (peerLinks.get(userId) !== entry || entry.fast !== connection) return;
+  let opened = false;
+  const onOpen = () => {
+    if (opened || peerLinks.get(userId) !== entry || entry.fast !== connection) return;
+    opened = entry.hasOpened = true;
     console.info('[conn] open', connection.peer, 'fast');
     clearEntryTimers(entry);
     const remote = debugRemote(userId);
@@ -616,9 +629,12 @@ function bindPeerConnection(userId, peerId, connection) {
     gameUI.resetRemoteSnapshots?.(userId);
     watchIceConnectionState(userId, entry, connection);
     void updateDebugIce(userId, connection).then(() => refreshConnectionDots());
-    if (document.hidden) window.APEX_MULTIPLAYER_NET?.sendPaused(true);
+    if (onlineRaceActive) gameUI.publishOnlinePause();
     refreshConnectionDots();
-  });
+  };
+  connection.on('open', onOpen);
+  // The roster may have arrived after PeerJS emitted open.
+  if (connection.open) onOpen();
   connection.on('close', () => {
     if (peerLinks.get(userId) !== entry || entry.fast !== connection) return;
     console.info('[conn] close', connection.peer, 'fast');
@@ -819,7 +835,9 @@ async function ensurePeer() {
       const instance = new window.Peer(SIM_VERSION + '-' + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-'), {
         config: {
           iceServers,
-          iceCandidatePoolSize: 2,
+          // Gather for the actual offer. Pre-gathering two sets per link
+          // produced intermittent stalls during repeated race reconnects.
+          iceCandidatePoolSize: 0,
         },
       });
       peer = instance;
@@ -1194,9 +1212,15 @@ function handleRoomBroadcast(payload) {
     return;
   }
   if (payload.t === 'paused' && payload.userId && typeof payload.paused === 'boolean') {
+    const epoch = onlineRaceActive ? onlineRaceEpoch : Math.max(0, latestRoomEpoch);
+    if (currentRoomStatus !== 'racing' || payload.epoch !== epoch ||
+        !roomPlayers.some(p => p.user_id === payload.userId)) return;
     gameUI.setRemotePaused(payload.userId, payload.paused);
     const remote = debugRemote(payload.userId);
     if (remote) remote.paused = payload.paused;
+    // The room does not replay events lost while disconnected. Only the
+    // recovering client requests a reply, so responses never echo.
+    if (payload.request === true && onlineRaceActive) gameUI.publishOnlinePause();
     return;
   }
   if (payload.t === 'finish' && payload.userId && Number.isFinite(payload.time)) {
@@ -1284,6 +1308,7 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
     onlineRaceActive = Boolean(started);
     if (onlineRaceActive) {
       startProgressSaver(code);
+      gameUI.publishOnlinePause(isReconnect);
       if (isReconnect) {
         if (realtimeSubscribed) broadcastRoomControl({ t: 'reconnect_claim' });
         else pendingReconnectClaim = true;
@@ -1430,7 +1455,9 @@ function renderRoomState(code, state, error) {
   $('roomOutline').src = 'assets/' + room.map_id + '.svg';
   $('roomCircuit').disabled = !isLeader || room.status !== 'lobby' || mapPending;
   $('roomCircuit').title = isLeader ? 'Choose circuit' : 'The host chooses the circuit';
-  renderPlayers(room, players);
+  // The live race HUD has its own standings. Rebuilding the hidden garage
+  // allocates up to eight canvas previews on every room notification.
+  if (!onlineRaceActive || room.status !== 'racing') renderPlayers(room, players);
 
   if (firstRoomUpdate) {
     const me = players.find(player => player.user_id === currentUser?.id);
@@ -1504,6 +1531,7 @@ async function openRoom(code) {
       if (realtimeSubscribed) {
         roofRoster = '';
         stopLobbyPolling();
+        if (onlineRaceActive && activeRoomCode === roomCode) gameUI.publishOnlinePause(true);
         if (pendingReconnectClaim && onlineRaceActive && activeRoomCode === roomCode) {
           pendingReconnectClaim = false;
           broadcastRoomControl({ t: 'reconnect_claim' });
@@ -1777,7 +1805,7 @@ $('readyBtn').addEventListener('click', async () => {
     if (nextReady && lastMapSent) {
       const code = activeRoomCode;
       const map = lastMapSent, condition = $('roomCondition').value;
-      await gameUI.prepareOnlineMap(map);
+      await gameUI.prepareOnlineMap(map,roomPlayers);
       if (code !== activeRoomCode || currentRoomStatus !== 'lobby') return;
       if (map !== lastMapSent || condition !== $('roomCondition').value) {
         setRoomMessage('Race settings changed. Check the new settings and ready up again.');
@@ -1906,5 +1934,5 @@ $('roomLapCount').addEventListener('change', async event => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (activeRoomCode) window.APEX_MULTIPLAYER_NET?.sendPaused(document.hidden);
+  if (activeRoomCode) gameUI.publishOnlinePause();
 });

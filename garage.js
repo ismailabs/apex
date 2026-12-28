@@ -1,26 +1,40 @@
 // The studio shares the WebGL context and paint environment with the circuit.
 window.Garage=(()=>{
   const room=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.1,50);
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
-  canvas.width=1920;canvas.height=1080;
-  const wall=g.createLinearGradient(0,0,0,1080);
-  for(const [y,c] of [[0,'#060710'],[.16,'#111823'],[.5,'#46505d'],[.54,'#212932'],[.55,'#59616b'],[.7,'#272f39'],[1,'#07090e']])wall.addColorStop(y,c);
-  g.fillStyle=wall;g.fillRect(0,0,1920,1080);
-  const glow=g.createRadialGradient(1280,400,40,1280,400,750);
-  glow.addColorStop(0,'#afc3dc88');glow.addColorStop(1,'#7187a300');
-  g.fillStyle=glow;g.fillRect(0,0,1920,850);
-  g.fillStyle='#0003';
-  for(let i=-2;i<12;i++){
-    g.fillRect(186*i,0,2,589);g.fillRect(186*i+2,0,3,589);
-    g.beginPath();g.moveTo(186*i,595);g.lineTo(186*i+2,595);g.lineTo(186*i+(i-7)*260+4,1080);g.lineTo(186*i+(i-7)*260,1080);g.fill();
+  function createBackdrop(){
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+    canvas.width=1920;canvas.height=1080;
+    const wall=g.createLinearGradient(0,0,0,1080);
+    for(const [y,c] of [[0,'#060710'],[.16,'#111823'],[.5,'#46505d'],[.54,'#212932'],[.55,'#59616b'],[.7,'#272f39'],[1,'#07090e']])wall.addColorStop(y,c);
+    g.fillStyle=wall;g.fillRect(0,0,1920,1080);
+    const glow=g.createRadialGradient(1280,400,40,1280,400,750);
+    glow.addColorStop(0,'#afc3dc88');glow.addColorStop(1,'#7187a300');
+    g.fillStyle=glow;g.fillRect(0,0,1920,850);
+    g.fillStyle='#0003';
+    for(let i=-2;i<12;i++){
+      g.fillRect(186*i,0,2,589);g.fillRect(186*i+2,0,3,589);
+      g.beginPath();g.moveTo(186*i,595);g.lineTo(186*i+2,595);g.lineTo(186*i+(i-7)*260+4,1080);g.lineTo(186*i+(i-7)*260,1080);g.fill();
+    }
+    for(let i=0;i<12;i++)g.fillRect(0,595+i*i*7,1920,2);
+    for(const [y,c] of [[185,'#dcecff'],[517,'#ff263b']]){
+      g.shadowColor=c;g.shadowBlur=26;g.fillStyle=c;
+      for(let i=0;i<8;i++){g.fillRect(i*275,y,266,5);g.fillRect(i*275,y,266,2)}
+      g.shadowBlur=0;
+    }
+    room.background=new THREE.CanvasTexture(canvas);
+    dirty=true;
   }
-  for(let i=0;i<12;i++)g.fillRect(0,595+i*i*7,1920,2);
-  for(const [y,c] of [[185,'#dcecff'],[517,'#ff263b']]){
-    g.shadowColor=c;g.shadowBlur=26;g.fillStyle=c;
-    for(let i=0;i<8;i++){g.fillRect(i*275,y,266,5);g.fillRect(i*275,y,266,2)}
-    g.shadowBlur=0;
+  // Keep the model cache, but release the menu-only 1080p texture, mipmaps
+  // and canvas while the circuit is active. Rebuild only on a visible frame.
+  function park(){
+    const backdrop=room.background;
+    if(!backdrop)return;
+    room.background=null;
+    backdrop.dispose();
+    backdrop.image.width=backdrop.image.height=1;
+    thumbnails.clear();
+    thumbsDirty=true;
   }
-  room.background=new THREE.CanvasTexture(canvas);
   room.add(new THREE.HemisphereLight(0xeaf4ff,0x958275,.61));
   for(const [x,y,z,col,intensity] of [[5,5,-2,0xeaf4ff,.86],[-4,3,3,0xb6daff,.9],[-1,1,-6,0xffbba0,.33]]){
     const light=new THREE.DirectionalLight(col,intensity);light.position.set(x,y,z);room.add(light);
@@ -63,82 +77,124 @@ window.Garage=(()=>{
     setHardtop(model,open);
   }
   const zone=$('spinZone'),picker=$('picker');
-  const shop=$('paintShop'),swatches=$('swatches');
-  let paintSlot=0;
-  const paintIndex=()=>paintSlot?selectedP2:selected;
-  const bindings=$('bindings');
-  const panelOpen=()=>bindings.open?bindings:!shop.hidden?shop:window.Paddock?.active?$('driverPage'):null;
+  const shop=$('paintShop'),bindings=$('bindings');
+  let current,focus,dirty=true,lastDraw=0,secondIndex=-1;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const views=[0,1].map(slot=>({slot,angle:0,idleAt:0,pointer:null,x:0}));
+  const carIndex=slot=>slot?selectedP2:selected;
+  // Single player and online keep the full-screen shop. In split mode each
+  // tray is independent, even when both drivers share one preview mesh.
+  function paintTray(panel,slot,label){
+    const original=panel.querySelector('.factoryPaint'),swatches=panel.querySelector('.bodyColours');
+    const options=[original];
+    for(const [n,name] of ApexDriver.names.entries()){
+      const b=document.createElement('button');
+      b.type='button';b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--colour',ApexDriver.colours[n]);
+      swatches.append(b);options.push(b);
+    }
+    options.forEach((b,i)=>b.onclick=()=>{
+      if(panel.hidden)return;
+      // WebKit can leave focus outside a clicked button. Keep the next
+      // arrow key or Escape in the tray that owns this colour.
+      b.focus({preventScroll:true});
+      Driver.setPaint(slot,CARS[carIndex(slot)].id,i?i-1:null);
+    });
+    function sync(){
+      const car=CARS[carIndex(slot)],n=Driver.paint(slot,car.id),index=(n??-1)+1;
+      original.style.setProperty('--factory',car.liv.m);
+      label.textContent=ApexDriver.names[n]||'Original';
+      options.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+      dirty=true;
+      return index;
+    }
+    return {panel,slot,options,sync};
+  }
+  const fullPaint=paintTray(shop,0,$('paintName'));
+  $('paintBack').onclick=()=>finishPaint(fullPaint,true);
+  const bays=views.map(({slot})=>{
+    const owner=$(slot?'splitSetup':'machine'),button=$(slot?'paintP2':'carLabel');
+    const panel=$('splitPaintTemplate').content.firstElementChild.cloneNode(true);
+    panel.id='splitPaint'+(slot+1);panel.setAttribute('aria-label','Player '+(slot+1)+' body colour');
+    owner.after(panel);
+    const tray=paintTray(panel,slot,panel.querySelector('strong'));
+    panel.querySelector('.paintHeading button').onclick=()=>finishPaint(tray,true);
+    button.onclick=()=>customise(slot);
+    return Object.assign(tray,{owner,button,index:-1});
+  });
+  function finishPaint(tray,restoreFocus){
+    if(tray.panel.hidden)return;
+    tray.panel.hidden=true;dirty=true;
+    if(tray===fullPaint){
+      $('online').inert=false;document.body.classList.remove('painting');
+      refresh();
+    }else{
+      tray.owner.querySelector('.arrows').hidden=false;
+      tray.button.setAttribute('aria-expanded','false');
+    }
+    if(restoreFocus)bays[tray.slot].button.focus({preventScroll:true});
+  }
+  function closeSplitPaint(){
+    for(const tray of bays)finishPaint(tray,false);
+  }
+  function activePaint(){
+    if(!shop.hidden)return fullPaint;
+    if(!splitMode||!picker.hidden||bindings.open||window.Paddock?.active||!$('settingsPanel').hidden)return null;
+    return bays.find(t=>!t.panel.hidden&&t.panel.contains(document.activeElement));
+  }
+  const panelOpen=()=>bindings.open?bindings:window.Paddock?.active?$('driverPage'):activePaint()?.panel;
   function closePanel(){
     if(bindings.open){bindings.close();return}
-    if(shop.hidden){window.Paddock?.close();return}
-    shop.hidden=true;$('online').inert=false;
-    document.body.classList.remove('painting');
-    refresh();
-    $(paintSlot?'paintP2':'carLabel').focus({preventScroll:true});
-  }
-  function showColour(number){
-    $('paintName').textContent=ApexDriver.names[number]||'Original';
-    $('originalPaint').setAttribute('aria-pressed',number===null);
-    for(const [i,b] of [...swatches.children].entries())b.setAttribute('aria-pressed',i===number);
-    applyBodyPaint(previews[paintIndex()],number);dirty=true;
-  }
-  $('originalPaint').onclick=()=>{
-    Driver.setPaint(paintSlot,CARS[paintIndex()].id,null);
-    showColour(null);
-  };
-  for(const [n,name] of ApexDriver.names.entries()){
-    const b=document.createElement('button');
-    b.setAttribute('aria-label',name);b.title=name;b.style.setProperty('--colour',ApexDriver.colours[n]);
-    b.onclick=()=>{
-      Driver.setPaint(paintSlot,CARS[paintIndex()].id,n);
-      showColour(n);
-    };
-    swatches.append(b);
+    const tray=activePaint();
+    if(tray)finishPaint(tray,true);
+    else window.Paddock?.close();
   }
   function customise(slot){
-    paintSlot=slot;
-    const i=paintIndex(),car=CARS[i];
+    const i=carIndex(slot),car=CARS[i],view=views[slot];
     if(!ApexDriver.paintable.has(car.id))return;
     hideInstallNotice();
-    if(me)inspect(me);
-    $('online').inert=true;
-    shop.hidden=false;document.body.classList.add('painting');
-    useCar(i);preparePreview(i,openRoofs[slot]);
-    angle=.18;idleAt=performance.now()+2100;
-    $('paintModel').textContent=(splitMode?'P'+(slot+1)+'  /  ':'')+car.name;
-    const n=Driver.paint(slot,car.id);
-    $('originalPaint').style.setProperty('--factory',car.liv.m);
-    showColour(n);(swatches.children[n]||$('originalPaint')).focus({preventScroll:true});
+    const tray=splitMode?bays[slot]:fullPaint;
+    if(splitMode){
+      tray.index=i;tray.owner.querySelector('.arrows').hidden=true;
+      tray.button.setAttribute('aria-expanded','true');
+    }else{
+      if(me)inspect(me);
+      $('online').inert=true;document.body.classList.add('painting');
+      $('paintModel').textContent=car.name;
+      view.angle=.18;
+    }
+    view.idleAt=performance.now()+2100;
+    tray.panel.hidden=false;
+    tray.options[tray.sync()].focus({preventScroll:true});
   }
-  $('paintBack').onclick=closePanel;
-  $('carLabel').onclick=()=>customise(0);
-  $('paintP2').onclick=()=>customise(1);
-  function paintControl(id,i){
-    const b=$(id),locked=!ApexDriver.paintable.has(CARS[i].id);
+  function paintControl(slot){
+    const {button:b,panel}=bays[slot],car=CARS[carIndex(slot)],locked=!ApexDriver.paintable.has(car.id);
     b.disabled=locked;b.title=locked?'This car has a fixed racing livery':'Choose a body colour';
     b.textContent='Customise';
-    const n=Driver.paint(id==='paintP2'?1:0,CARS[i].id);
-    b.style.setProperty('--finish',ApexDriver.colours[n]||'transparent');
+    b.setAttribute('aria-controls',splitMode?panel.id:shop.id);
+    if(splitMode)b.setAttribute('aria-expanded',!panel.hidden);
+    else b.removeAttribute('aria-expanded');
+    b.style.setProperty('--finish',ApexDriver.colours[Driver.paint(slot,car.id)]||'transparent');
   }
   addEventListener('apex-driver',()=>{
-    if(!shop.hidden)showColour(Driver.paint(paintSlot,CARS[paintIndex()].id));
+    if(!shop.hidden)fullPaint.sync();
     else if(S==='menu')refresh();
   });
-  let current,angle=0,drag=null,focus,dirty=true,idleAt=0,lastDraw=0;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let angle2=0,secondIndex=-1;
   zone.onpointerdown=e=>{
+    const view=views[splitMode&&e.clientX>=Math.floor(W/2)?1:0];
+    if(view.pointer!==null)return;
     zone.setPointerCapture(e.pointerId);
-    drag={x:e.clientX,second:shop.hidden&&splitMode&&e.clientX>W/2};
+    view.pointer=e.pointerId;view.x=e.clientX;
+    if(!bays[view.slot].panel.hidden)e.preventDefault();
   };
   zone.onpointermove=e=>{
-    if(!drag)return;
-    const turn=(e.clientX-drag.x)*.011;
-    if(drag.second)angle2+=turn;else angle+=turn;
-    drag.x=e.clientX;dirty=true;
+    const view=views.find(v=>v.pointer===e.pointerId);
+    if(!view)return;
+    view.angle+=(e.clientX-view.x)*.011;
+    view.x=e.clientX;dirty=true;
   };
-  zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=()=>{
-    drag=null;idleAt=performance.now()+2000;
+  zone.onlostpointercapture=zone.onpointercancel=zone.onpointerup=e=>{
+    const view=views.find(v=>v.pointer===e.pointerId);
+    if(view){view.pointer=null;view.idleAt=performance.now()+2000}
   };
   const titles=['','2'].map(suffix=>{
     const model=$('model'+suffix);
@@ -167,13 +223,15 @@ window.Garage=(()=>{
     current=cache[i];room.add(current);
   }
   function refresh(){
-    if(!shop.hidden){
-      if(paintSlot&&!splitMode)closePanel();
-      return;
+    if(!shop.hidden)return;
+    for(const tray of bays){
+      if(tray.panel.hidden)continue;
+      if(!splitMode||tray.index!==carIndex(tray.slot))finishPaint(tray,false);
+      else tray.sync();
     }
     const car=CARS[selected],map=APEX_MAPS.LIST[selectedMap];
     if(current!==cache[selected]||!current){
-      useCar(selected);angle=0;idleAt=performance.now()+2000;
+      useCar(selected);views[0].angle=0;views[0].idleAt=performance.now()+2000;
     }
     dirty=true;
     updateRoof(0);updateRoof(1);
@@ -183,15 +241,16 @@ window.Garage=(()=>{
     describe(0,me&&inspectId!==me&&previewIndex>=0?previewIndex:selected);
     if(splitMode){
       describe(1,selectedP2);
-      if(secondIndex!==selectedP2){secondIndex=selectedP2;angle2=0}
+      if(secondIndex!==selectedP2){secondIndex=selectedP2;views[1].angle=0}
     }
     $('garageIndex').textContent='Garage   /   '+String(garageOrder.indexOf(selected)+1).padStart(2,'0')+'   —   '+CARS.length;
-    paintControl('carLabel',selected);paintControl('paintP2',selectedP2);
+    paintControl(0);paintControl(1);
     $('outline').src='assets/'+map.id+'.svg';
     $('circuit').textContent=map.name.split(',')[0];
     $('chooseMap').setAttribute('aria-label',map.name+' · '+circuitDistances[selectedMap]);
     $('chooseMap').querySelector('small').innerHTML=circuitFlag(map.id)+circuitDistances[selectedMap];
-    $('rivalGlyph').innerHTML=raceIcon(rivalIcons[rivals.value]);
+    const rivals=$(splitMode?'splitRivals':'opponents');
+    if(richSelect)rivals.previousElementSibling.innerHTML=raceIcon(rivalIcons[rivals.value]);
     $('diffLabel').innerHTML='<small>AI difficulty</small><strong>'+raceIcon(difficultyIcons[selectedDiff])+DIFFS[selectedDiff].name+'</strong>';
     $('diffLabel').style.setProperty('--c',selectedDiff===3?'#ff544a':DIFFS[selectedDiff].col);
     $('start').classList.toggle('splitMenu',splitMode);
@@ -320,19 +379,21 @@ window.Garage=(()=>{
   }
   let lastHeight=0;
   function render(){
-    if($('start').hidden||shop.hidden&&panelOpen())return;
+    if($('start').hidden||bindings.open||window.Paddock?.active)return;
+    if(!room.background)createBackdrop();
     const painting=!shop.hidden,online=!$('online').hidden&&!painting;
     const lobby=online&&!$('roomLobby').hidden;
     if(lobby&&(previewDirty||thumbsDirty))drawLobby();
     const aspect=W/H,now=performance.now();
-    const spin=!lobby&&drag===null&&now>=idleAt&&!reduced.matches&&!document.hidden&&
+    const spin=!lobby&&!reduced.matches&&!document.hidden&&
       picker.hidden&&$('settingsPanel').hidden&&!Loading.active;
     if(spin){
       if(!dirty&&now-lastDraw<1000/30-1)return;
       const step=Math.min(100,now-lastDraw)*.00018;
-      angle=(angle+step)%(2*Math.PI);
-      angle2=(angle2+step)%(2*Math.PI);
-      dirty=true;
+      for(const view of views){
+        if(view.slot&&!splitMode||view.pointer!==null||now<view.idleAt)continue;
+        view.angle=(view.angle+step)%(2*Math.PI);dirty=true;
+      }
     }
     lastDraw=now;
     if(!dirty&&cam.userData.w===W&&lastHeight===H)return;
@@ -342,8 +403,11 @@ window.Garage=(()=>{
     if(splitMode&&!painting&&!online){
       renderer.setScissorTest(true);
       const half=Math.floor(W/2);
-      draw(selected,angle,openRoofs[0],Driver.paint(0,CARS[selected].id),0,half,.335,.34,0,-.068);
-      draw(selectedP2,angle2,openRoofs[1],Driver.paint(1,CARS[selectedP2].id),half,W-half,.335,.34,0,-.068);
+      for(const {slot,angle} of views){
+        const i=carIndex(slot);
+        draw(i,angle,openRoofs[slot],Driver.paint(slot,CARS[i].id),slot?half:0,slot?W-half:half,
+          .335,.34,0,bays[slot].panel.hidden?-.068:.041);
+      }
       renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);useCar(selected);
       return;
     }
@@ -353,8 +417,7 @@ window.Garage=(()=>{
         portrait?.32:.62,portrait?.14:.26,portrait?0:W<=850?.175:.117,portrait?.153:-.002);
       return;
     }
-    const i=painting?paintIndex():selected,slot=painting?paintSlot:0;
-    draw(i,angle,openRoofs[slot],Driver.paint(slot,CARS[i].id),0,W,
+    draw(selected,views[0].angle,openRoofs[0],Driver.paint(0,CARS[selected].id),0,W,
       painting?.344:portrait?.31:.463,painting?.214:.26,painting||portrait?0:-.187,painting?.082:portrait?-.06:.027);
   }
   function online(enabled){
@@ -427,15 +490,16 @@ window.Garage=(()=>{
   $('prevP2').onclick=()=>cycleGarage(-1,1);
   $('nextP2').onclick=()=>cycleGarage(1,1);
   document.addEventListener('keydown',e=>{
-    if(!shop.hidden){
+    const tray=activePaint();
+    if(tray){
       e.stopPropagation();
-      if(e.key==='Escape'){e.preventDefault();closePanel()}
+      if(e.key==='Escape'){e.preventDefault();finishPaint(tray,true)}
       if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
         e.preventDefault();
-        const options=[$('originalPaint'),...swatches.children];
-        const n=(Driver.paint(paintSlot,CARS[paintIndex()].id)??-1)+1;
+        const {options,slot}=tray;
+        const n=(Driver.paint(slot,CARS[carIndex(slot)].id)??-1)+1;
         const button=options[(n+options.length+(e.key==='ArrowRight'?1:-1))%options.length];
-        button.focus();button.click();
+        button.click();
       }
       return;
     }
@@ -586,6 +650,15 @@ window.Garage=(()=>{
   chooseInput(mobileUI?'tiltSection':'keyboardSection');
   $('startGyroBtn').addEventListener('click',()=>chooseInput('tiltSection'));
   tab('Graphics');reflect();
-  return {panelOpen,closePanel,syncKeys,online,refresh,render,tab,refreshRoof,updateLobby,clearLobby,inspect,invalidate:()=>dirty=true};
+  function gpuRoots(){
+    const roots=[room];
+    // Include parked previews without invoking lazy constructors during a reset.
+    for(let i=0;i<cache.length;i++){
+      const group=Object.getOwnPropertyDescriptor(cache,i).value;
+      if(group)roots.push(group);
+    }
+    return roots;
+  }
+  return {panelOpen,closePanel,closeSplitPaint,syncKeys,online,refresh,render,park,tab,refreshRoof,updateLobby,clearLobby,inspect,gpuRoots,invalidate:()=>dirty=true};
 })();
 Garage.refresh();

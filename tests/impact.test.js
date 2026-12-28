@@ -12,7 +12,11 @@ const noise=Float32Array.from({length:96000},()=>{
 });
 const clip={getChannelData:()=>noise};
 function mixer(){
-  const param=()=>({value:0,setTargetAtTime(n){this.value=n},cancelScheduledValues(){}});
+  const param=()=>({
+    get value(){return this.v??0},
+    set value(n){assert(Number.isFinite(n),'Web Audio requires a finite AudioParam');this.v=n},
+    setTargetAtTime(n){this.value=n},cancelScheduledValues(){}
+  });
   const node=()=>({connect(dest){this.to=dest},disconnect(){}});
   const voices=[];
   const ac={
@@ -29,6 +33,24 @@ function mixer(){
   return {ac,voices,audio:ctx.createContactAudio(ac,{},clip)};
 }
 const car={gear:1,st:0,playerIdx:0,spd:12,spec:{gears:[80,150,210,260,310]}};
+
+test('Every gearbox, including the single-speed Terzo, can hit and scrape walls and cars',()=>{
+  const {profiles}=require('../dynamics');
+  const {audio,ac,voices}=mixer();
+  for(const spec of Object.values(profiles))for(const gear of new Set([1,spec.gears.length])){
+    for(const distance of [0,8]){
+      const c={...car,spec,gear,playerIdx:distance?-1:1};
+      for(const kind of ['wall','car']){
+        const count=voices.length;
+        audio.play(c,kind,14,26,.6,true,false,distance);
+        assert.equal(voices.length,count+2,spec.id);
+        const [hit,rub]=voices.slice(-2);
+        assert(hit.playbackRate.value>0&&rub.playbackRate.value>0&&rub.to.frequency.value>0,spec.id);
+        ac.currentTime+=.5;
+      }
+    }
+  }
+});
 
 test('Traffic contacts fall off with distance',()=>{
   const sample=d=>{

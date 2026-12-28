@@ -408,28 +408,27 @@ body.split.mobile .dial{bottom:4px}
 #start #diffList small{font-size:clamp(12px,1.35vw,19px)}
 #start #picker #diffList button:focus-visible{outline:2px solid white;outline-offset:2px}
 #start #picker #diffList .on{box-shadow:inset 0 -3px var(--c)}
-#start #opponents::picker(select){grid-template-columns:1fr 1fr;width:min(220px,88vw)}
-#start #opponents selectedcontent svg{width:1.25em;height:1.25em}
+#start .opponentSetting select::picker(select){grid-template-columns:1fr 1fr;width:min(220px,88vw)}
 /* Native condition picker with illustrated options where supported. */
 #start #gridSetup [for=condition]{flex:1.04}
 @supports (appearance:base-select){
- :is(#condition,#roomCondition,#opponents),:is(#condition,#roomCondition,#opponents)::picker(select){appearance:base-select}
- :is(#condition,#roomCondition,#opponents) selectedcontent{display:flex;align-items:center;gap:.28em}
- :is(#condition,#roomCondition,#opponents) svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
- :is(#condition,#roomCondition,#opponents) selectedcontent small{display:none}
- :is(#condition,#roomCondition,#opponents)::picker(select){
+ :is(#condition,#roomCondition,#opponents,#splitRivals),:is(#condition,#roomCondition,#opponents,#splitRivals)::picker(select){appearance:base-select}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) selectedcontent{display:flex;align-items:center;gap:.28em}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) selectedcontent small{display:none}
+ :is(#condition,#roomCondition,#opponents,#splitRivals)::picker(select){
   width:min(410px,94vw);max-height:88dvh;overflow:auto;padding:8px;
   grid-template-columns:repeat(3,1fr);gap:6px;background:#101620;color:#fff;
   border:1px solid #495363;border-radius:8px;box-shadow:0 10px 35px #0009;
   font:700 18px "Barlow Condensed",sans-serif;
  }
- :is(#condition,#roomCondition,#opponents):open::picker(select){display:grid}
- :is(#condition,#roomCondition,#opponents) option{display:grid;justify-items:center;gap:3px;padding:9px;background:#202936;border:1px solid #ffffff20;border-radius:5px}
- :is(#condition,#roomCondition,#opponents) option::checkmark{display:none}
- :is(#condition,#roomCondition,#opponents) option svg{width:26px;height:26px}
- :is(#condition,#roomCondition,#opponents) option small{font-size:13px;color:#c6d0dc}
- :is(#condition,#roomCondition,#opponents) option:checked{background:#24384e;border-color:#78c7ff;color:#8dd4ff}
- :is(#condition,#roomCondition,#opponents) option:is(:hover,:focus-visible){background:#394859}
+ :is(#condition,#roomCondition,#opponents,#splitRivals):open::picker(select){display:grid}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) option{display:grid;justify-items:center;gap:3px;padding:9px;background:#202936;border:1px solid #ffffff20;border-radius:5px}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) option::checkmark{display:none}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) option svg{width:26px;height:26px}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) option small{font-size:13px;color:#c6d0dc}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) option:checked{background:#24384e;border-color:#78c7ff;color:#8dd4ff}
+ :is(#condition,#roomCondition,#opponents,#splitRivals) option:is(:hover,:focus-visible){background:#394859}
 }
 
 /* Size instruments against the available view, leaving space for touch pedals. */
@@ -441,17 +440,18 @@ body.mobile.racing:not(.split) #map{width:clamp(125px,32vh,214px);height:clamp(9
 body.mobile.racing:not(.split) .dial{font-size:clamp(12px,3.15vh,19px)}
 #start #gridSetup .opponentSetting{flex:.82;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center;gap:.5vh .35vw}
 .opponentSetting>span:first-child{grid-column:1/-1}
-#rivalGlyph{color:#e6edf7;display:flex}
-#rivalGlyph svg,#diffLabel svg{width:1.1em;height:1.1em;flex:none}
-#rivalGlyph svg{font-size:clamp(14px,1.58vw,30px)}
-#gridSetup #opponents selectedcontent svg{display:none}
+.rivalGlyph[hidden]+select{grid-column:1/-1}
+.rivalGlyph{color:#e6edf7;display:flex}
+.rivalGlyph svg,#diffLabel svg{width:1.1em;height:1.1em;flex:none}
+.rivalGlyph svg{font-size:clamp(14px,1.58vw,30px)}
+#gridSetup .opponentSetting select selectedcontent svg{display:none}
 #start #gridSetup #diffLabel{flex:1.17}
 #diffLabel strong{display:flex;align-items:center;gap:.32em;font-size:clamp(14px,1.63vw,30px)}
 #diffLabel svg{color:var(--c)}
 #chooseMap small{display:flex;align-items:center;gap:.2em;white-space:nowrap}
 #start #gridSetup [for=condition]{flex:1.24}
-#start #gridSetup :is(#condition,#opponents){font-size:clamp(13px,1.58vw,30px);letter-spacing:0;padding-inline:0}
-:is(#condition,#roomCondition,#opponents) selectedcontent{white-space:nowrap}
+#start #gridSetup :is(#condition,#opponents,#splitRivals){font-size:clamp(13px,1.58vw,30px);letter-spacing:0;padding-inline:0}
+:is(#condition,#roomCondition,#opponents,#splitRivals) selectedcontent{white-space:nowrap}
 @media(max-width:900px){
  #start #gridSetup #condition selectedcontent svg{display:none}
  #start #gridSetup>*{padding-inline:.7vw}
@@ -483,14 +483,14 @@ body.painting #start #spinZone{inset:0}
 #paintTray>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:10px;text-shadow:0 2px 9px #000;margin-bottom:1.5vh}
 #paintName{font-size:clamp(24px,4.5vh,56px);line-height:1}
 #paintModel{font-size:clamp(14px,2.35vh,28px);color:#d4deed}
-#swatches,#badgeColours,#badgeIcons{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(5px,.72vw,11px)}
-#paintOptions{display:grid;grid-template-columns:minmax(78px,1.85fr) 10fr;gap:clamp(8px,1vw,16px)}
-#start #originalPaint{position:relative;display:flex;align-items:center;justify-content:center;gap:.4em;background:#192535;border:1px solid #667280;border-radius:5px;font-size:clamp(14px,1.32vw,20px);padding:0 4px}
-#start #originalPaint:before{content:"";background:linear-gradient(155deg,#fff6,transparent 50%,#0003),var(--factory);height:1.12em;width:1.12em;border:1px solid #ffffff60;border-radius:50%}
-#start #originalPaint[aria-pressed=true]{color:#fff;outline:2px solid white;outline-offset:2px}
-#start #swatches button,#badgeColours button{padding:0;min-width:0;aspect-ratio:1;background:linear-gradient(160deg,#fff4,transparent 45%,#0002),var(--colour);border:1px solid #ffffff47;border-radius:6px;position:relative}
-#start #swatches button[aria-pressed=true],#badgeColours button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
-:is(#swatches,#badgeColours) [aria-pressed=true]:after{content:'✓';display:grid;place-content:center;background:#080e19cf;color:white;font:bold 13px/1 Arial;position:absolute;inset:0;margin:auto;width:1.5em;height:1.5em;border-radius:50%}
+.bodyColours,#badgeColours,#badgeIcons{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(5px,.72vw,11px)}
+#paintOptions,.paintChoices{display:grid;grid-template-columns:minmax(78px,1.85fr) 10fr;gap:clamp(8px,1vw,16px)}
+#start .factoryPaint{position:relative;display:flex;align-items:center;justify-content:center;gap:.4em;background:#192535;border:1px solid #667280;border-radius:5px;font-size:clamp(14px,1.32vw,20px);padding:0 4px}
+#start .factoryPaint:before{content:"";background:linear-gradient(155deg,#fff6,transparent 50%,#0003),var(--factory);height:1.12em;width:1.12em;border:1px solid #ffffff60;border-radius:50%}
+#start .factoryPaint[aria-pressed=true]{color:#fff;outline:2px solid white;outline-offset:2px}
+#start .bodyColours button,#badgeColours button{padding:0;min-width:0;aspect-ratio:1;background:linear-gradient(160deg,#fff4,transparent 45%,#0002),var(--colour);border:1px solid #ffffff47;border-radius:6px;position:relative}
+#start .bodyColours button[aria-pressed=true],#badgeColours button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+:is(.bodyColours,#badgeColours) [aria-pressed=true]:after{content:'✓';display:grid;place-content:center;background:#080e19cf;color:white;font:bold 13px/1 Arial;position:absolute;inset:0;margin:auto;width:1.5em;height:1.5em;border-radius:50%}
 #start.showDriver{background:#080c13}
 #start.showDriver>:not(.pitHeader),#start[hidden]+.driverPage{display:none!important}
 .driverPage{--muted:#adbed3;position:absolute;inset:var(--header) 0 0;display:grid;grid-template-rows:auto minmax(0,1fr);background:#0d141f;color:white;overflow:hidden}
@@ -712,10 +712,10 @@ body.painting #start #spinZone{inset:0}
 #start #picker :is(#carList,#carListP2) button{line-height:1.1;overflow-wrap:anywhere}
 #start #machine{width:36%}
 .driverInput{display:none}
-#start.splitMenu{background:linear-gradient(#060b14 0%,#080d17bc 23%,transparent 51%,transparent 66%,#050910 94%)}
-#start.splitMenu #spinZone{inset:var(--header) 0 20.5%}
+#start.splitMenu{--bay-top:var(--header);--bay-bottom:calc(8vh + clamp(61px,12.5vh,144px));background:linear-gradient(#060b14 0%,#080d17bc 23%,transparent 51%,transparent 66%,#050910 94%)}
+#start.splitMenu #spinZone{inset:var(--bay-top) 0 var(--bay-bottom)}
 #start.splitMenu #spinZone:after{content:'';position:absolute;inset:0 auto 0 50%;width:1px;background:#cfe1fc59}
-#start.splitMenu :is(#machine,#splitSetup){--team:#ff5362;position:absolute;top:calc(var(--header) + 2vh);transform:none;left:0;width:50%;max-width:none;display:flex;flex-direction:column;align-items:center;margin:0;pointer-events:none}
+#start.splitMenu :is(#machine,#splitSetup){--team:#ff5362;position:absolute;top:calc(var(--bay-top) + 2vh);transform:none;left:0;width:50%;max-width:none;display:flex;flex-direction:column;align-items:center;margin:0;pointer-events:none}
 #start.splitMenu #splitSetup{--team:#61caff;left:50%}
 .splitMenu .driverInput{display:flex;align-items:center;gap:0;pointer-events:auto;background:#0b111cbd;border:1px solid #ffffff38;border-radius:4px;font-size:clamp(14px,1.28vw,22px);margin-bottom:1.45vh}
 .driverInput b{color:var(--team);text-transform:uppercase;letter-spacing:.06em}
@@ -729,13 +729,29 @@ body.painting #start #spinZone{inset:0}
 #start.splitMenu :is(#model,#model2) span{flex:none;white-space:nowrap;transform-origin:center}
 #start.splitMenu .arrows button{height:clamp(32px,5.8vh,60px);min-width:32px;font-size:clamp(15px,1.3vw,22px)}
 #start.splitMenu :is(#roof1,#roof2){position:absolute;top:0;left:auto;right:2vw;pointer-events:auto;margin:0;padding:.5em .65em;font-size:clamp(13px,1.1vw,20px)}
-#start #gridSetup [for=splitRivals]{flex:.88}
-#gridSetup #splitRivals{font-size:clamp(15px,1.6vw,27px);padding:0}
 #start.splitMenu #loginPrompt{top:auto;bottom:1vh;background:transparent;border:none;box-shadow:none}
 #start.splitMenu #loginPrompt button{min-height:28px;padding:.4em .65em}
 #start.splitMenu footer #garageIndex{visibility:hidden}
 #start.splitMenu footer{justify-content:space-between}
 #start.splitMenu #spinHint{margin-left:auto}
+.splitPaint{position:absolute;bottom:var(--bay-bottom);left:0;width:50%;padding:8vh 0 2.7vh;pointer-events:none;
+ background:linear-gradient(transparent,#070c15cb 53%,#070c15)}
+#splitPaint2{left:50%}
+.splitPaint button{pointer-events:auto}
+.splitPaint .paintHeading,.splitPaint .paintChoices{width:min(43vw,78vh,780px);margin-inline:auto}
+.paintHeading{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.3vh}
+.paintHeading strong{font-size:clamp(20px,3.5vh,38px);line-height:1}
+#start .paintHeading button{padding:.34em 1.3em;background:#edf2f6;color:#0c1119;font-size:clamp(15px,min(1.35vw,2.4vh),22px)}
+.splitPaint .bodyColours{gap:clamp(6px,min(.59vw,1.1vh),12px)}
+#start .splitPaint .factoryPaint{font-size:clamp(14px,min(1.2vw,2.2vh),20px)}
+#start .splitPaint button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media(orientation:portrait){
+ /* Portrait navigation and the race settings each wrap onto a second row. */
+ #start.splitMenu{--bay-top:calc(var(--header) + 40px);--bay-bottom:27vh}
+}
+@media(max-width:1080px) and (max-height:610px){
+ #start.splitMenu #gridSetup .go{font-size:1.9vw}
+}
 
 /* Online uses the same header, car controls, paint shop and live renderer. */
 #online{display:block;background:none;pointer-events:none;padding:0;--dock:clamp(54px,11vh,132px);--bottom:5vh}

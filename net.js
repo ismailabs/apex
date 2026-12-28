@@ -275,7 +275,7 @@ const sendPool = Array.from({ length: 8 }, () => new Uint8Array(snapshotBytes));
 let sendPoolIdx = 0, sourceBytes;
 let fallbackSendTick = 0;
 const rateController = window.APEX_NET_CODEC?.createAdaptiveRateController
-  ? window.APEX_NET_CODEC.createAdaptiveRateController({ bufferDropBytes: 4096, bufferWarnBytes: 1536 })
+  ? window.APEX_NET_CODEC.createAdaptiveRateController({ bufferDropBytes: snapshotBytes*8, bufferWarnBytes: snapshotBytes*4 })
   : null;
 
 function copySnapshotToPool(buffer) {
@@ -297,9 +297,14 @@ const fastSend = (userId, packetBuffer, now) => {
   const dc = connection?.dataChannel;
   if (!connection?.open || !dc || dc.readyState !== 'open') return;
   const buffered = dc.bufferedAmount || 0;
-  const dropLimit = rateController ? rateController.bufferDropBytes : 4096;
   const debug = window.APEX_MULTIPLAYER_DEBUG;
-  if (buffered > dropLimit) {
+  // This channel carries only fixed-size raw snapshots. Limit the unsent
+  // history to 8, 4 or 2 positions (about 67 ms at the selected cadence).
+  // Never wait for a slow peer. The next eligible tick has fresher data.
+  const dropLimit = buffered && rateController
+    ? Math.min(rateController.bufferDropBytes, snapshotBytes*Math.ceil(rateController.getEffectiveHz(userId)/15))
+    : snapshotBytes*8;
+  if (buffered + snapshotBytes > dropLimit) {
     rateController?.recordDrop(userId, now, buffered);
     if (debug) {
       debug.packetsDropped = (debug.packetsDropped || 0) + 1;
@@ -376,8 +381,8 @@ window.APEX_MULTIPLAYER_NET = {
       fastSend(id, pooled, now);
     }
   },
-  sendPaused(paused) {
-    broadcastRoomControl({ t: 'paused', paused: !!paused });
+  sendPaused(paused, epoch, request = false) {
+    broadcastRoomControl({ t: 'paused', paused: !!paused, epoch, request });
   },
   sendFinish(time) {
     broadcastRoomControl({ t: 'finish', time });
@@ -446,7 +451,7 @@ export function subscribeRoom(code, cb, onBroadcast = null, onStatus = null) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, refetch)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_players', filter: `room_code=eq.${code}` }, refetch)
       .on('broadcast', { event: 'ctrl' }, ({ payload }) => {
-        if (!closed && payload) onBroadcast?.(payload);
+        if (!closed && generation === channelGeneration && payload) onBroadcast?.(payload);
       })
       .subscribe((status) => {
         console.info('[net] realtime', status);

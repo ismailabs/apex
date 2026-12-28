@@ -180,19 +180,30 @@ const RaceEnvironment=(()=>{
    let frame=uniforms.frame.value;
    if(!frame||frame.image.width!==w||frame.image.height!==h){
     frame?.dispose();
+    // The main canvas has no alpha channel.
     frame=uniforms.frame.value=new THREE.DataTexture(null,w,h,THREE.RGBFormat);
     frame.magFilter=frame.minFilter=THREE.LinearFilter;
     frame.needsUpdate=true;
     uniforms.px.value.set(1/w,1/h);
    }
-   renderer.copyFramebufferToTexture(origin,frame);
+   // r128 copyFramebufferToTexture redefines storage with copyTexImage2D.
+   // Allocate once, then update the same RGB pixels across both views.
+   const gl=renderer.getContext(),handle=renderer.properties.get(frame).__webglTexture;
+   if(!handle)renderer.copyFramebufferToTexture(origin,frame);
+   else{
+    const state=renderer.state;
+    state.activeTexture(gl.TEXTURE0);
+    state.bindTexture(gl.TEXTURE_2D,handle);
+    try{gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)}
+    finally{state.unbindTexture()}
+   }
    uniforms.split.value=+!!b;
    geometry.instanceCount=b?2*limit:[170,235,320,375,limit][Graphics.level()];
    const auto=renderer.autoClear;
    renderer.autoClear=false;
    try{renderer.render(layer,camera)}finally{renderer.autoClear=auto}
   }
-  return {draw,dispose};
+  return {draw,dispose,layer};
  }
  function create(){
   const storm=createStorm(matchMedia('(prefers-reduced-motion: reduce)').matches),lens=createLens(covered);
@@ -425,7 +436,7 @@ const RaceEnvironment=(()=>{
    cam.updateMatrixWorld();
    const view=cam.matrixWorldInverse.elements;
    function add(c){
-    if(c.dnf||!c.m.group.visible||count>=cap||Math.hypot(c.x-driver.x,c.z-driver.z)>42||!sameDeck(driver,c))return;
+    if(c.dnf||!c.m.group.visible||count>=cap||(c.x-driver.x)**2+(c.z-driver.z)**2>42*42||!sameDeck(driver,c))return;
     const group=c.m.group,g=!compact&&Graphics.level()>=2&&count<2?c.m.midCar.geometry:c.m.distant.children[0].geometry;
     const p=group.position;
     // Don't spend a reflection slot on a car behind this camera.
@@ -616,7 +627,8 @@ const RaceEnvironment=(()=>{
    hemiLight.color.setHex(p.sky);hemiLight.groundColor.setHex(p.ground);hemiLight.intensity=p.hemi;
    ambLight.intensity=p.ambient;sun.color.setHex(p.sun);sun.intensity=p.power;
   }
-  const api={sky,road,covered,wetness,surface,update,set,storm,reflect,collectScenery,lens,settings:presets.sunny};
+  const api={sky,road,covered,wetness,surface,update,set,storm,reflect,collectScenery,lens,settings:presets.sunny,
+   gpuResources:()=>[reflectionScene,lens.layer,field,boltMap,target]};
   return api;
  }
  return {create,presets,waterAt,createStorm};

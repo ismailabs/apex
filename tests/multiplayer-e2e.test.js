@@ -1155,16 +1155,20 @@ async function runTests() {
       return pl.x===x && pl.z===z;
     })()`),'stale peer cannot push player before render');
     // Hold steering and throttle across the shared flash. This recorder runs
-    // on the simulation clock, including frames skipped by the GPU.
+    // on the simulation clock, including frames skipped by the GPU. A slow
+    // setup can straddle a strike, leaving its 1.6 s tail on just one peer.
+    // Arm both for the first future strike after the same race time.
+    const flashAfter=1+Math.max(...await Promise.all([host,guest].map(peer=>peer.evalFn('raceT'))));
     await Promise.all([host,guest].map(peer=>peer.evalFn(`(()=>{
       K.KeyW=K.KeyD=1;
       const original=weather.storm.step;
       window.stormSample=null;
       weather.storm.step=t=>{
         original(t);
-        if(weather.storm.flash>0){
+        if(weather.storm.flash>0&&weather.storm.at>=${flashAfter}){
+          const at=weather.storm.at;
           weather.storm.step=original;
-          queueMicrotask(()=>{window.stormSample={at:weather.storm.at,th:pl.thr,st:pl.st,penalty:[pl,...onlineRemoteCars].some(c=>c.stunned||c.struckUntil)}});
+          queueMicrotask(()=>{window.stormSample={at,th:pl.thr,st:pl.st,penalty:[pl,...onlineRemoteCars].some(c=>c.stunned||c.struckUntil)}});
         }
       };
       MIR.pref='auto';MIR.single=true;setCam(2);
@@ -1173,6 +1177,7 @@ async function runTests() {
     const flashes=[];
     for(const peer of [host,guest]){
       const sample=await peer.evalFn('window.stormSample');
+      assert(sample.at>=flashAfter,'observed a future strike');
       assert(sample.th>0&&sample.st>0&&!sample.penalty,JSON.stringify(sample));
       // The simulation can record lightning between GPU frames. Wait for the
       // first completed cockpit render before checking the mirror target.
@@ -1181,9 +1186,25 @@ async function runTests() {
       await peer.evalFn('K.KeyD=K.KeyW=0;setCam(0)');
     }
     assert.equal(flashes[0],flashes[1]);console.log('  -> Shared ambient flash with steering and throttle',flashes);
-    // Test temporary Realtime CHANNEL_ERROR recovery mid-race
+    // Lose the resume broadcast in both directions during a Realtime
+    // outage. WebRTC snapshots keep flowing independently of the room.
+    const clients=[host,guest];
+    await Promise.all(clients.map(p=>p.evalFn('toggleSettings(true)')));
+    for(const p of clients)await waitFor(()=>p.evalFn('onlineRemoteCars[0].paused&&onlineInputPaused'),5000,'remote settings pause');
+    for(const p of clients)assert.equal(await p.evalFn(`(()=>{
+      const ch=window.__APEX_TEST_SUPA__.channels.get('room:'+ ${JSON.stringify(roomCode)});
+      const send=ch.send;let dropped=0;
+      ch.send=function(msg){
+        if(msg.payload.t==='paused'&&!msg.payload.paused){dropped++;return Promise.resolve()}
+        return send.call(this,msg);
+      };
+      try{toggleSettings(false)}finally{ch.send=send}
+      return !onlineInputPaused&&dropped===1;
+    })()`),true,'one resume lost');
     await host.evalFn(`window.__APEX_TEST_SUPA__.simulateChannelError(${JSON.stringify(roomCode)})`);
-    await sleep(200);
+    for(const p of clients)await waitFor(()=>p.evalFn(`window.APEX_MULTIPLAYER_DEBUG?.realtime==='SUBSCRIBED'&&
+      !onlineRemoteCars[0].paused&&onlineRemoteCars[0].hasSnapshot`),10000,'pause state restored after room reconnect');
+    console.log('  -> Realtime resubscription restored missed resume messages on both peers.');
 
     // Test temporary PeerJS link disconnect & automatic recovery mid-race
     await guest.evalFn(`window.APEX_MULTIPLAYER_NET.links.get('00000000-0000-4000-8000-000000000001')?.fast?.close()`);

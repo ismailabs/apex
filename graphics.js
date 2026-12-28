@@ -20,10 +20,10 @@ const Graphics=(()=>{
     if(ext&&/Intel.*UHD|SwiftShader/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))auto=0;
   }
   let current=-1,frames=[],elapsed=0,good=0,bad=0,scale=1,initial=true;
-  const stats={pressure:0,calls:0,triangles:0,geometries:0,textures:0,fps:0,p95:0,load:0,target:60};
-  let fallbackMs=0;
+  const stats={pressure:0,calls:0,triangles:0,geometries:0,textures:0,fps:0,p50:0,p75:0,p95:0,p99:0,worst:0,load:0,target:60};
+  let fallbackMs=0,headroom=0,quickFrames=0;
   function fallback(duration=0){
-    fallbackMs=duration;
+    fallbackMs=duration;headroom=quickFrames=0;
     stats.target=duration>0?30:60;
   }
   const level=()=>prefs.quality==='Auto'?auto:presets.indexOf(prefs.quality);
@@ -66,14 +66,16 @@ const Graphics=(()=>{
     fallback();
     stats.pressure=0;scale=1;good=bad=0;current=-1;
   }
+  function tierRatio(tier){
+    return Math.min(devicePixelRatio||1,[.82,1,1.25,1.6,2][tier])*(splitRace&&tier===0?.82:1);
+  }
   function pixelRatio(){
     // The showroom caps idle redraws separately. Preserve clean edges
     // even when the driving renderer needs a smaller buffer.
     if(S==='menu')return Math.min(devicePixelRatio||1,1.5);
-    const tier=level();
-    return Math.min(devicePixelRatio||1,[.82,1,1.25,1.6,2][tier])*scale*(splitRace&&tier===0?.82:1);
+    return tierRatio(level())*scale;
   }
-  function sample(ms){
+  function sample(ms,workMs){
     const info=renderer.info;
     stats.calls=info.render.calls;stats.triangles=info.render.triangles;
     stats.geometries=info.memory.geometries;stats.textures=info.memory.textures;
@@ -85,11 +87,14 @@ const Graphics=(()=>{
     if(document.hidden||ms<=0||!Number.isFinite(ms))return;
     // Limit how quickly a stall can trigger adaptation. The HUD still reports real frame times.
     elapsed+=Math.min(ms,500);frames.push(ms);
+    if(fallbackMs>0&&workMs>0&&workMs<=14)quickFrames++;
     if(elapsed<(initial?1400:2400))return;
     frames.sort((a,b)=>a-b);
     stats.fps=Math.round(1000*frames.length/frames.reduce((total,time)=>total+time,0));
-    stats.p95=+frames[Math.floor(.95*frames.length)].toFixed(1);
-    frames=[];elapsed=0;
+    const pct=q=>+frames[Math.ceil(q*frames.length)-1].toFixed(1);
+    stats.p50=pct(.5);stats.p75=pct(.75);stats.p95=pct(.95);stats.p99=pct(.99);stats.worst=pct(1);
+    const quick=quickFrames>=frames.length*.9;
+    frames.length=0;elapsed=quickFrames=0;
     const out=document.getElementById('perf');
     if(out){out.hidden=!prefs.fps;out.textContent=stats.fps+' fps · '+presets[level()]+' · '+stats.p95+' ms p95'}
     if(prefs.quality==='Ultra'){
@@ -108,22 +113,37 @@ const Graphics=(()=>{
       // can skip frames, but input, simulation and WebRTC must keep ticking.
       if(fallbackMs>0){
         fallbackMs-=2400;
-        if(stats.fps<27&&scale>.68){scale=Math.max(.68,scale-.12);W=0}
-        if(fallbackMs<=0){fallback();initial=true}
+        // Probe full refresh earlier when 90% of complete CPU submissions
+        // fit in 14 ms and presentation is steady for two sample windows.
+        // GPU-bound clients still have to pass the normal 60 Hz check.
+        headroom=quick&&stats.fps>=29&&stats.p95<=34?headroom+1:0;
+        if(stats.fps<27&&stats.p75>35&&scale>.68){scale=Math.max(.68,scale-.12);W=0}
+        if(fallbackMs<=0||headroom>=2){fallback();initial=true}
         return;
       }
-      bad=stats.fps<49?bad+1:0;
+      // Reallocating the canvas and wet lens is itself expensive. One
+      // unusually long frame can lower the average even with steady draws.
+      bad=stats.fps<49&&stats.p75>19?bad+1:0;
       good=stats.fps>=58&&stats.p95<19?good+1:0;
       if(bad>=(initial?1:2)){
-        if(auto>0)auto=initial&&stats.fps<30?0:auto-1;
+        if(auto>0){auto=initial&&stats.fps<30?0:auto-1;scale=1}
         else{
           if(scale>.68){scale=Math.max(.68,scale-.12);W=0}
-          if(stats.fps<42)fallback(14400);
+          // Give the new resolution a chance before capping the first race
+          // window. A very slow device still gets an immediate fallback.
+          if(stats.fps<42&&(!initial||stats.fps<28))fallback(14400);
         }
         bad=0;
-      }else if(good>=5){
+      }else if(good>=(auto>0&&scale<1?2:5)){
         if(scale<1){scale=Math.min(1,scale+.1);W=0}
-        else if(auto<4)auto++;
+        else if(auto<4){
+          // A split Low to Medium jump used to more than double the pixels
+          // on the very frame that enabled shadows. Increase resolution
+          // in stages, retaining the new tier's lighting, geometry and LOD.
+          const previous=tierRatio(auto);
+          auto++;
+          scale=Math.min(1,previous*1.2/tierRatio(auto));
+        }
         good=0;
       }
     }
@@ -131,62 +151,181 @@ const Graphics=(()=>{
 
   }
   // Divide repeaters into spatial cells with explicit r128 bounding spheres.
-  const scenery=[];
-  function batches(geo,mat,list,shadow){
-    const cells=new Map(),size=300;
+  const scenery=[],repeaters=[];
+  function batches(geo,mat,list,shadow,cellSize=0,structure=false){
+    const cells=new Map(),size=cellSize||300;
     for(const o of list){
-      const key=list.length>180?Math.floor(o.x/size)+','+Math.floor(o.z/size):'one';
+      const key=cellSize||list.length>180?Math.floor(o.x/size)+','+Math.floor(o.z/size):'one';
       if(!cells.has(key))cells.set(key,[]);
       cells.get(key).push(o);
     }
     let first;
+    const compatible=new Map();
     geo.computeBoundingSphere();
     for(const items of cells.values()){
       const g=cells.size===1?geo:geo.clone(),m=new THREE.InstancedMesh(g,mat,items.length);
-      const bounds=new THREE.Box3(),sphere=new THREE.Sphere();
+      const bounds=new THREE.Box3(),sphere=new THREE.Sphere(),corner=new THREE.Vector3(),color=new THREE.Color();
       items.forEach((it,i)=>{
         dummy.position.set(it.x,it.y,it.z);dummy.rotation.set(0,it.r||0,0);
         dummy.scale.set(it.sx||it.s||1,it.sy||it.s||1,it.sz||it.s||1);dummy.updateMatrix();
         m.setMatrixAt(i,dummy.matrix);
-        if(it.c!==undefined)m.setColorAt(i,new THREE.Color(it.c));
+        if(it.c!==undefined)m.setColorAt(i,color.set(it.c));
         sphere.copy(geo.boundingSphere).applyMatrix4(dummy.matrix);
-        bounds.expandByPoint(sphere.center.clone().addScalar(sphere.radius));
-        bounds.expandByPoint(sphere.center.clone().addScalar(-sphere.radius));
+        bounds.expandByPoint(corner.copy(sphere.center).addScalar(sphere.radius));
+        bounds.expandByPoint(corner.copy(sphere.center).addScalar(-sphere.radius));
       });
       g.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
-      m.frustumCulled=true;m.castShadow=!!shadow;m.matrixAutoUpdate=false;
+      m.frustumCulled=true;m.castShadow=!!shadow;m.receiveShadow=structure&&!!shadow;m.matrixAutoUpdate=false;
       // Keep tall landmarks and structural meshes. Small props and crowds
       // use a tighter budget than road ribbons and barriers.
-      if(items.length>8&&geo.boundingSphere.radius<6&&items.every(o=>Math.max(o.s||1,o.sy||1)<3)){
+      if(!structure&&items.length>8&&geo.boundingSphere.radius<6&&items.every(o=>Math.max(o.s||1,o.sy||1)<3)){
         m.layers.set(1);
         scenery.push(m);
       }
       mapGroup.add(m);disposeList.push(g,mat,m);first=first||m;
+      // Only cells from this exact source can share geometry and material.
+      // Preserve the detail layer and whether the shader uses instance tint.
+      if(cells.size>=3&&!mat.transparent){
+        const key=m.layers.mask*2+Number(!!m.instanceColor);
+        if(!compatible.has(key))compatible.set(key,[]);
+        compatible.get(key).push(m);
+      }
+    }
+    // Each bit represents one cell. Long circuits use multiple groups.
+    for(const group of compatible.values()){
+      for(let i=0;i+2<group.length;i+=32){
+        const parts=group.slice(i,i+32);
+        repeaters.push({parts,capacity:parts.reduce((n,m)=>n+m.count,0),views:[]});
+      }
     }
     if(cells.size!==1)geo.dispose();
     return first||new THREE.Group();
+  }
+  let frustum,clip;
+  const hiddenCells=[],activeBatches=[];
+  function drawCells(group,mask,view){
+    const {parts,capacity,views}=group,first=parts[0];
+    let mesh=views[view];
+    if(!mesh){
+      mesh=views[view]=new THREE.InstancedMesh(first.geometry,first.material,capacity);
+      mesh.layers.mask=first.layers.mask;mesh.receiveShadow=first.receiveShadow;
+      mesh.visible=mesh.matrixAutoUpdate=mesh.frustumCulled=false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if(first.instanceColor)mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(THREE.DynamicDrawUsage);
+      mapGroup.add(mesh);disposeList.push(mesh);
+    }
+    const changed=mesh.userData.mask!==mask;
+    const matrix=mesh.instanceMatrix,tint=mesh.instanceColor;
+    let n=0;
+    for(let i=0;i<parts.length;i++)if(mask&(1<<i)){
+      const cell=parts[i];
+      hiddenCells.push(cell);cell.visible=false;
+      if(changed){
+        matrix.array.set(cell.instanceMatrix.array,n*16);
+        if(tint)tint.array.set(cell.instanceColor.array,n*3);
+        n+=cell.count;
+      }
+    }
+    if(changed){
+      matrix.updateRange.count=n*16;matrix.needsUpdate=true;
+      if(tint){tint.updateRange.count=n*3;tint.needsUpdate=true}
+      mesh.count=n;mesh.userData.mask=mask;
+    }
+    activeBatches.push(mesh);mesh.visible=true;
+  }
+  function renderScene(cam,view=0){
+    if(!repeaters.length)return renderer.render(scene,cam);
+    frustum??=new THREE.Frustum();clip??=new THREE.Matrix4();
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    const shadow=renderer.shadowMap,casting=shadow.enabled&&(shadow.autoUpdate||shadow.needsUpdate);
+    try{
+      for(const group of repeaters){
+        const {parts}=group,first=parts[0];
+        // The sun can see casters outside the driver's frustum.
+        if(!cam.layers.test(first.layers)||first.castShadow&&casting)continue;
+        let mask=0;
+        for(let i=0;i<parts.length;i++){
+          const cell=parts[i];
+          if(cell.visible&&frustum.intersectsSphere(cell.geometry.boundingSphere))mask|=1<<i;
+        }
+        // A single visible cell already takes just one draw.
+        if(mask&(mask-1))drawCells(group,mask,view);
+      }
+      renderer.render(scene,cam);
+    }finally{
+      for(const cell of hiddenCells)cell.visible=true;
+      for(const mesh of activeBatches)mesh.visible=false;
+      hiddenCells.length=activeBatches.length=0;
+    }
+  }
+  // Static Monaco masonry, domes and trim use the same opaque Lambert
+  // shading. Bake their rigid transforms and tints by neighbourhood. Keep
+  // windows, emissive surfaces, signs and other materials independent.
+  function batchLandmarks({groups,material}){
+    const cells=new Map();
+    for(const root of groups){
+      const key=Math.floor(root.position.x/240)+','+Math.floor(root.position.z/240);
+      for(const part of root.children){
+        const m=part.material;
+        if(!m?.isMeshLambertMaterial||m.map||m.transparent||m.emissive.getHex()||m.side!==THREE.FrontSide||
+           part.castShadow||part.receiveShadow||!part.geometry.attributes.normal)continue;
+        if(!cells.has(key))cells.set(key,[]);
+        cells.get(key).push(part);
+      }
+    }
+    const v=new THREE.Vector3();
+    for(const parts of cells.values()){
+      if(parts.length<2)continue;
+      const pos=[],normal=[],color=[],indices=[];
+      for(const part of parts){
+        const {attributes:a,index}=part.geometry,tint=part.material.color;
+        const base=pos.length/3,n=a.position.count;
+        for(let i=0;i<n;i++){
+          v.fromBufferAttribute(a.position,i).applyMatrix4(part.matrixWorld);
+          pos.push(v.x,v.y,v.z);
+          v.fromBufferAttribute(a.normal,i).transformDirection(part.matrixWorld);
+          normal.push(v.x,v.y,v.z);
+          if(a.color)color.push(a.color.getX(i)*tint.r,a.color.getY(i)*tint.g,a.color.getZ(i)*tint.b);
+          else color.push(tint.r,tint.g,tint.b);
+        }
+        if(index)for(let i=0;i<index.count;i++)indices.push(base+index.getX(i));
+        else for(let i=0;i<n;i++)indices.push(base+i);
+        part.parent.remove(part);
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
+      geo.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));
+      geo.setIndex(indices);geo.computeBoundingSphere();
+      const mesh=new THREE.Mesh(geo,material);
+      mesh.matrixAutoUpdate=false;mesh.name='Monaco masonry';
+      mapGroup.add(mesh);disposeList.push(geo);
+    }
   }
   // Cull continuous meshes by spatial chunks without splitting a ribbon into
   // hundreds of draws. Update only when the car crosses a 32 m grid line.
   const surfaces=[];
   let lastCell='';
   function surface(g){
-    const p=g.attributes.position;
-    if(p.count<900)return;
+    const p=g.attributes.position,source=g.index?.array;
+    const count=source?source.length:p.count;
+    if(count<900)return;
     const Index=p.count>65535?Uint32Array:Uint16Array;
-    const chunks=[],ib=new THREE.BufferAttribute(new Index(p.count),1);
-    for(let start=0;start<p.count;start+=96){
-      const end=Math.min(start+96,p.count);
+    const chunks=[],ib=new THREE.BufferAttribute(new Index(count),1);
+    for(let start=0;start<count;start+=96){
+      const end=Math.min(start+96,count);
       let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
       for(let i=start;i<end;i++){
-        const x=p.getX(i),z=p.getZ(i);
+        const v=source?source[i]:i,x=p.getX(v),z=p.getZ(v);
         l=Math.min(l,x);r=Math.max(r,x);b=Math.min(b,z);t=Math.max(t,z);
+        ib.array[i]=v;
       }
-      chunks.push({l,r,b,t,start,end});
+      chunks.push({l,r,b,t,start,end,active:true});
     }
     ib.setUsage(THREE.DynamicDrawUsage);
-    for(let i=0;i<p.count;i++)ib.array[i]=i;
-    g.setIndex(ib);surfaces.push({g,ib,chunks});lastCell='';
+    g.setIndex(ib);g.setDrawRange(0,count);
+    surfaces.push({g,ib,chunks,source});lastCell='';
   }
   function cull(a,b){
     // Ground strips beyond the far fog plane are fully opaque fog.
@@ -195,7 +334,7 @@ const Graphics=(()=>{
     // Preload small props only in the forward corridor. Quantize heading
     // with a wide margin so a small steering correction cannot reveal a cell.
     const sector=c=>cell(c)+':'+Math.round(c.a*4);
-    const key=distance+':'+sector(a)+(b?'/'+sector(b):'');
+    const key=level()+':'+distance+':'+sector(a)+(b?'/'+sector(b):'');
     if(key===lastCell)return;
     lastCell=key;
     const detail=Math.min(distance,[350,520,820,1200,1650][level()]);
@@ -215,26 +354,67 @@ const Graphics=(()=>{
       const dx=Math.max(0,k.l-c.x,c.x-k.r),dz=Math.max(0,k.b-c.z,c.z-k.t);
       return dx*dx+dz*dz<range*range;
     };
-    for(const {g,ib,chunks} of surfaces){
+    for(const {g,ib,chunks,source} of surfaces){
+      // Turning changes prop visibility, but usually leaves every road
+      // sector in range. Only resubmit a strip when its membership changes.
+      let changed=false;
+      for(const k of chunks){
+        const active=visible(a,k)||!!(b&&visible(b,k));
+        if(active!==k.active){k.active=active;changed=true}
+      }
+      if(!changed)continue;
       let n=0;
-      for(const k of chunks)if(visible(a,k)||(b&&visible(b,k))){
-        for(let i=k.start;i<k.end;i++)ib.array[n++]=i;
+      for(const k of chunks)if(k.active){
+        for(let i=k.start;i<k.end;i++)ib.array[n++]=source?source[i]:i;
       }
       if(n){ib.updateRange.count=n;ib.needsUpdate=true}
       g.setDrawRange(0,n);
     }
   }
-  function dispose(root,owned){
-    scenery.length=surfaces.length=0;lastCell='';
-    const resources=new Set(owned);
+  function collect(root,resources,reset=false){
+    if(root.background?.isTexture)resources.add(root.background);
     root.traverse(o=>{
-      if(o.geometry)resources.add(o.geometry);
+      if(o.geometry){
+        resources.add(o.geometry);
+        if(reset){
+          const alternate=baseGeometry.get(o.geometry)||refinedGeometry.get(o.geometry);
+          if(alternate)resources.add(alternate);
+        }
+      }
       if(o.isInstancedMesh)resources.add(o);
       if(o.material)for(const m of [].concat(o.material)){
+        if(resources.has(m)&&reset)continue;
         resources.add(m);
         for(const v of Object.values(m))if(v?.isTexture)resources.add(v);
+        if(reset&&m.uniforms)for(const u of Object.values(m.uniforms))if(u.value?.isTexture)resources.add(u.value);
       }
     });
+  }
+  // Three r128 recreates its renderer caches on restoration. Release the old
+  // listeners while their context is lost, otherwise a later track change
+  // tries to delete the old buffers and VAOs in the replacement context.
+  function releaseContext(){
+    const resources=new Set([sun.shadow.map,paintTarget,...Object.values(MIR.rt)]);
+    for(const item of [scene,MIR.scene,...Garage.gpuRoots(),...weather.gpuResources()]){
+      if(item?.isObject3D)collect(item,resources,true);
+      else if(item)resources.add(item);
+    }
+    for(const item of resources)item?.dispose?.();
+    // Retain the CPU geometry and canvas pixels for lazy re-upload.
+  }
+  function restoreContext(){
+    if(!reflection)return;
+    // A generated environment map has no CPU pixels to re-upload.
+    const old=reflection;
+    buildPaintEnvironment();
+    for(const root of [scene,...Garage.gpuRoots()])root.traverse(o=>{
+      if(o.material)for(const m of [].concat(o.material))if(m.envMap===old)m.envMap=reflection;
+    });
+  }
+  function dispose(root,owned){
+    scenery.length=surfaces.length=repeaters.length=0;lastCell='';
+    const resources=new Set(owned);
+    collect(root,resources);
     for(const o of resources){
       o?.dispose?.();
       // Release backing stores now, including textures never uploaded to GL.
@@ -242,5 +422,5 @@ const Graphics=(()=>{
     }
     root.clear();
   }
-  return {presets,prefs,defaults,level,detect,view,begin,surface,cull,stats,save,apply,sample,pixelRatio,batches,dispose};
+  return {presets,prefs,defaults,level,detect,view,begin,surface,cull,stats,save,apply,sample,pixelRatio,batches,renderScene,batchLandmarks,dispose,releaseContext,restoreContext};
 })();

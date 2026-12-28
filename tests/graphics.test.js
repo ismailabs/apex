@@ -67,4 +67,71 @@ assert(!('map' in legacy.prefs||'timing' in legacy.prefs));
 legacy.prefs.mapView='follow';legacy.save('mapView');
 assert.equal(boot().prefs.mapView,'follow');
 assert.equal(boot().prefs.quality,'Auto');
+const recovery=boot();
+for(let i=0;i<140;i++)recovery.sample(50,35);
+assert.equal(recovery.stats.target,30);
+for(let i=0;i<100;i++)recovery.sample(1000/30,11);
+assert.equal(recovery.stats.target,30,'one fast sample does not release the cap');
+for(let i=0;i<120;i++)recovery.sample(1000/30,11);
+assert.equal(recovery.stats.target,60,'two steady samples with headroom permit an earlier 60 Hz probe');
+assert.equal(recovery.level(),0,'refresh recovery keeps the current detail tier');
+ctx.navigator.deviceMemory=4;
+const cold=boot();
+const hitch=boot(),initialRatio=hitch.pixelRatio();
+hitch.sample(480);
+for(let i=0;i<56;i++)hitch.sample(1000/60);
+assert.equal(hitch.stats.worst,480);
+assert.equal(hitch.stats.p75,16.7);
+assert.equal(hitch.pixelRatio(),initialRatio,'a single stall must not force a drawing buffer reallocation');
+for(let i=0;i<43;i++)cold.sample(33.34);
+assert.equal(cold.stats.target,60,'check the first resolution adjustment before locking the grid to 30');
+for(let i=0;i<150;i++)cold.sample(33.34);
+assert.equal(cold.stats.target,30,'sustained overload still enables the fallback');
+ctx.splitRace=true;
+const splitAuto=boot(),base=splitAuto.pixelRatio();
+for(let i=0;i<700&&splitAuto.level()===0;i++)splitAuto.sample(1000/60,10);
+assert.equal(splitAuto.level(),1);
+assert(splitAuto.pixelRatio()>base&&splitAuto.pixelRatio()<=base*1.2,'stage the first split resolution increase');
+for(let i=0;i<600;i++)splitAuto.sample(1000/60,10);
+assert.equal(splitAuto.pixelRatio(),1,'steady headroom restores full Medium resolution');
+for(let i=0;i<155;i++)splitAuto.sample(1000/30,27);
+assert.equal(splitAuto.level(),0);
+assert.equal(splitAuto.pixelRatio(),base,'one demotion must not compound two resolution reductions');
+splitAuto.prefs.quality='Medium';splitAuto.save('quality');
+assert.equal(splitAuto.pixelRatio(),1,'manual choices always get their requested resolution');
+// Two separated drivers must see the union of both sets of track sectors.
+// Include reversed triangle winding in a wall and a non-indexed road.
+ctx.THREE.BufferAttribute=class{
+  constructor(array){this.array=array;this.updateRange={};this.version=0}
+  setUsage(){}
+  set needsUpdate(value){if(value)this.version++}
+};
+ctx.scene.fog.far=200;
+const strips=boot();
+function strip(indexed){
+  const stride=indexed?64:96;
+  const src=[];
+  if(indexed)for(let i=0;i<16*stride;i+=4)src.push(i,i+2,i+1,i,i+3,i+2);
+  const geo={attributes:{position:{count:16*stride,getX:i=>Math.floor(i/stride)*1000,getZ:()=>0}},
+    index:indexed?{array:new Uint16Array(src)}:null,
+    setIndex(ib){this.index=ib},setDrawRange(start,count){this.count=count}};
+  strips.surface(geo);
+  return {geo,expected:indexed?src:Array.from({length:16*stride},(_,i)=>i)};
+}
+const pair=[strip(true),strip(false)];
+function sectors(a,b,expected){
+  const car=i=>({x:i*1000,z:0,a:0});
+  strips.cull(car(a),b==null?null:car(b));
+  for(const {geo,expected:src} of pair){
+    assert.deepEqual(Array.from(geo.index.array.slice(0,geo.count)),expected.flatMap(i=>src.slice(96*i,96*i+96)));
+  }
+}
+sectors(0,15,[0,15]);
+const versions=pair.map(p=>p.geo.index.version);
+strips.cull({x:34,z:0,a:.5},{x:15000,z:0,a:1});
+assert.deepEqual(pair.map(p=>p.geo.index.version),versions,'unchanged strips must not upload again');
+sectors(7,3,[3,7]);
+sectors(19,null,[]);
+sectors(3,null,[3]);
+sectors(15,0,[0,15]);
 console.log('Adaptive graphics and persistence passed');

@@ -104,8 +104,8 @@ const {database,id}=require('./driver-db-qa');
     await click('#bindSave');await p.reload({waitUntil:'domcontentloaded'});await ready();
     await click('#modeSplitBtn');
     assert.deepEqual(await p.evaluate(()=>splitKeys.map(k=>k.gas)),['KeyI','KeyK']);
-    for(const [button,name] of [['#carLabel','Red'],['#paintP2','Blue']]){
-      await click(button);await click('#swatches [aria-label="'+name+'"]');await p.keyboard.press('Escape');
+    for(const [button,panel,name] of [['#carLabel','#splitPaint1','Red'],['#paintP2','#splitPaint2','Blue']]){
+      await click(button);await click(panel+' [aria-label="'+name+'"]');await p.keyboard.press('Escape');
     }
     await snap('two-paints');
     await p.evaluate(()=>{

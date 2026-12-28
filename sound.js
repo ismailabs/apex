@@ -1,8 +1,9 @@
 // Original four-stroke pulse synthesis. RPM comes from the gearbox, not the HUD.
-let AC=null,master,muted=false,mix;
+let AC=null,master,muted=false,mix,audioRetryAt=0;
 try{muted=localStorage.getItem('apexMute')==='1'}catch{}
 function aud(){
  if(AC&&AC.state!=='closed'){resumeAudio();return}
+ audioRetryAt=0;
  try{
    AC=new(window.AudioContext||window.webkitAudioContext)();
    const limiter=AC.createDynamicsCompressor();
@@ -10,14 +11,28 @@ function aud(){
    master=AC.createGain();master.gain.value=muted?0:.8;master.connect(limiter);
    mix=createMix(AC,master);
    resumeAudio();
- }catch{AC=null}
+ }catch{
+   if(AC&&AC.state!=='closed')AC.close().catch(()=>{});
+   AC=master=mix=null;
+ }
+}
+// Collision and countdown sounds run inside a physics tick. Discard a
+// broken graph and wait for input to rebuild it outside the simulation.
+function audioFault(error){
+ const failed=AC;
+ AC=master=mix=null;
+ if(!failed)return;
+ if(failed.state!=='closed')failed.close().catch(()=>{});
+ audioRetryAt=performance.now()+1000;
+ RaceHealth.audioFault(error);
 }
 function resumeAudio(){
  if(!document.hidden&&!paused&&AC.state!=='running')AC.resume().catch(()=>{});
 }
 // A saved room can reopen before the browser grants audio playback.
 function retryAudio(event){
- if(event.isTrusted&&AC&&AC.state!=='running'&&!paused&&!document.hidden)aud();
+ if((!AC&&!audioRetryAt)||!event.isTrusted||paused||document.hidden||RaceHealth.blocked)return;
+ if((AC&&AC.state!=='running')||(audioRetryAt&&performance.now()>=audioRetryAt))aud();
 }
 for(const type of ['pointerdown','touchend','keydown'])
  document.addEventListener(type,retryAudio,{capture:true,passive:true});
@@ -92,7 +107,10 @@ function createContactAudio(ac,output,noise){
  function play(c,kind,normal,slide,side,split,shared,distance=0){
    const t=ac.currentTime,second=c.playerIdx===1,state=drivers[distance?2:second?1:0];
    const gain=distance?.43/(1+distance*.16):1;
-   const wall=kind==='wall',gear=((c.gear||1)-1)/(c.spec.gears.length-1);
+   // A single-speed motor has no gear-dependent pitch shift. Web Audio
+   // throws on a non-finite parameter inside the collision physics step.
+   const shifts=c.spec.gears.length-1;
+   const wall=kind==='wall',gear=shifts>0?((c.gear||1)-1)/shifts:0;
    const turn=Math.abs(c.st||0),speed=Math.min(1,(c.spd||0)/90);
    const pan=shared?0:split?(second?.36:-.36)+side*.30:side*.69;
    const force=Math.min(1,normal/34);
@@ -135,12 +153,23 @@ function contactSound(c,kind,normal,slide,nx,nz,shared=false){
  if(distance>47)return;
  const side=c.isP?Math.cos(c.a)*nz-Math.sin(c.a)*nx:
    ((c.z-pl.z)*Math.cos(pl.a)-(c.x-pl.x)*Math.sin(pl.a))/(1+distance);
- mix.contacts.play(c,kind,normal,slide,Math.max(-1,Math.min(1,side)),splitRace,shared,distance);
+ try{mix.contacts.play(c,kind,normal,slide,Math.max(-1,Math.min(1,side)),splitRace,shared,distance)}
+ catch(error){audioFault(error)}
 }
 
 function createMix(ac,output){
  const gain=(dest,v=0)=>{const g=ac.createGain();g.gain.value=v;g.connect(dest);return g};
- const set=(p,v,s=.028)=>p.setTargetAtTime(v,ac.currentTime,s);
+ // Reissuing the same target with the same time constant continues the
+ // same exponential curve. Leave it running instead of queuing another
+ // event every frame. The master also receives direct mute commands.
+ const targets=new WeakMap();
+ function set(p,v,s=.028){
+   const prev=targets.get(p);
+   if(prev&&prev.v===v&&prev.s===s&&p!==output.gain)return;
+   p.setTargetAtTime(v,ac.currentTime,s);
+   if(prev){prev.v=v;prev.s=s}
+   else targets.set(p,{v,s});
+ }
  const buses={};
  for(const [name,volume] of Object.entries({engine:.88,opponents:.40,wind:.15,tyres:.42,environment:.55}))
    buses[name]=gain(output,volume);
@@ -311,6 +340,7 @@ function createMix(ac,output){
          const t=ac.currentTime,force=c.firePower*strength*(cabin?.58:1);
          for(const param of [snap,thump]){
            const base=param===snap?(m.turbo?.37:.26):1.12;
+           targets.delete(param);
            param.cancelScheduledValues(t);param.setValueAtTime(.0001,t);
            for(let j=0;j<(c.fireLift?2:1);j++){
              const at=t+j*(.071+.002*m.cyl);
@@ -330,6 +360,9 @@ function createMix(ac,output){
  const driver=voice(buses.engine,true),pass=Array.from({length:3},()=>voice(buses.opponents,false));
  // Both drivers keep their own harmonic and gear state, even far apart.
  let second;
+ // Only three pass-by voices play at once. Keep their nearest drivers in
+ // distance order without allocating and sorting a full grid every frame.
+ const nearby=new Array(pass.length),distances=new Float64Array(pass.length);
  function update(live,p,others,count,inTunnel,tier,p2=null){
    if(!live)contacts.clear();
    if(p2&&!second)second=voice(buses.engine,true);
@@ -361,26 +394,40 @@ function createMix(ac,output){
    tyreA(live?p:null,p2?-.39:0,p2?.78:1);
    tyreB(live?p2:null,.39,.78);
    set(ground,live&&(!p.onTrack||p.onCurb)?Math.min(.6,p.spd/70):0);
-   const near=live?others.filter(c=>c!==p&&c!==p2&&c.spec&&!c.dnf&&!c.disconnected)
-    .map(c=>({c,d:Math.hypot(c.x-p.x,c.z-p.z)})).filter(v=>v.d<75).sort((a,b)=>a.d-b.d):[];
-   const skid=near.find(({c})=>c.tyreSlip>.1);
-   tyrePass(skid?.c,skid?Math.max(-1,Math.min(1,((skid.c.z-p.z)*Math.cos(p.a)-(skid.c.x-p.x)*Math.sin(p.a))/(skid.d+1))):0,
-     skid?.54/(1+skid.d*.16):0);
-   pass.forEach((v,i)=>{
-     const item=near[i];
-     if(!item||i>tier)return v(null);
-     const {c,d}=item;
-     v(c,((c.z-p.z)*Math.cos(p.a)-(c.x-p.x)*Math.sin(p.a))/(d+1),.8/(1+d*.12),count);
-   });
+   nearby.fill(null);distances.fill(75*75);
+   let skid=null,skidSq=75*75;
+   if(live)for(const c of others){
+     if(c===p||c===p2||!c.spec||c.dnf||c.disconnected)continue;
+     const sq=(c.x-p.x)**2+(c.z-p.z)**2;
+     if(c.tyreSlip>.1&&sq<skidSq){skid=c;skidSq=sq}
+     let i=pass.length-1;
+     if(!(sq<distances[i]))continue;
+     while(i>0&&sq<distances[i-1]){
+       nearby[i]=nearby[i-1];distances[i]=distances[i-1];i--;
+     }
+     nearby[i]=c;distances[i]=sq;
+   }
+   const cos=live?Math.cos(p.a):0,sin=live?Math.sin(p.a):0,dSkid=Math.sqrt(skidSq);
+   tyrePass(skid,skid?Math.max(-1,Math.min(1,((skid.z-p.z)*cos-(skid.x-p.x)*sin)/(dSkid+1))):0,
+     skid?.54/(1+dSkid*.16):0);
+   for(let i=0;i<pass.length;i++){
+     const c=nearby[i],v=pass[i];
+     if(!c||i>tier){v(null);continue}
+     const d=Math.sqrt(distances[i]);
+     v(c,((c.z-p.z)*cos-(c.x-p.x)*sin)/(d+1),.8/(1+d*.12),count);
+   }
  }
  update.contacts=contacts;
  return update;
 }
 function beep(f,d,t0=0,v=.14,type='sine',dest=master){
  if(!AC)return;
- const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;
- o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
- o.connect(g);g.connect(dest);o.start(t);o.stop(t+d);
+ try{
+   const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;
+   o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+   o.onended=()=>{o.disconnect();g.disconnect()};
+   o.connect(g);g.connect(dest);o.start(t);o.stop(t+d);
+ }catch(error){audioFault(error)}
 }
 function setMute(m){
  if(m)mix?.contacts.clear();
@@ -391,5 +438,6 @@ function setMute(m){
 }
 function updateAudio(){
  if(!AC||!mix)return;
- mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',!!pl&&weather.covered(pl),Graphics.level(),splitRace?pl2:null);
+ try{mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',!!pl&&weather.covered(pl),Graphics.level(),splitRace?pl2:null)}
+ catch(error){audioFault(error)}
 }

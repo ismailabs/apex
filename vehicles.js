@@ -2912,9 +2912,8 @@ const CARS=LINEUP.map(id=>{const d=HC.DEFS.find(q=>q.id===id);return{id,name:d.n
  build:()=>tagCar(HC.mergeCar(d.build(d.liv)),id)}});
 
 // An original strip-light panorama supplies clear-coat and windscreen highlights.
-let reflection;
-function paint(color){
-  if(!reflection){
+let reflection,paintTarget;
+function buildPaintEnvironment(){
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
     const g=canvas.getContext('2d'),grad=g.createLinearGradient(0,0,0,256);
     for(const [h,c] of [[0,'#6e8296'],[.41,'#dce8f2'],[.5,'#84909b'],[.51,'#141820'],[1,'#333942']])grad.addColorStop(h,c);
@@ -2927,8 +2926,13 @@ function paint(color){
     }
     const t=new THREE.CanvasTexture(canvas);t.mapping=THREE.EquirectangularReflectionMapping;
     const gen=new THREE.PMREMGenerator(renderer);
-    reflection=gen.fromEquirectangular(t).texture;gen.dispose();t.dispose();
-  }
+    try{
+      paintTarget=gen.fromEquirectangular(t);
+      reflection=paintTarget.texture;
+    }finally{gen.dispose();t.dispose()}
+}
+function paint(color){
+  if(!reflection)buildPaintEnvironment();
   return new THREE.MeshPhysicalMaterial({color,metalness:.42,roughness:.218,clearcoat:1,clearcoatRoughness:.185,
     envMap:reflection,envMapIntensity:.46,side:THREE.DoubleSide});
 }
@@ -3035,7 +3039,7 @@ function refineVehicle(m,id){
   }
   const shadow=new THREE.Mesh(new THREE.PlaneGeometry(size.x*1.45,size.z*1.55),
     new THREE.MeshBasicMaterial({map:contactTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-8}));
-  shadow.rotation.x=-Math.PI/2;shadow.position.y=.06;root.add(shadow);
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=.06;root.add(shadow);m.contact=shadow;
   const distant=new THREE.Group();
   // Low-detail profile preserves each car's nose, roof and spoiler proportions.
   const palette=CARS.find(c=>c.id===id).liv;
@@ -3248,7 +3252,8 @@ function secondLivery(source,original,alternate){
     geo.setAttribute('color',colors);objects.get(mesh).geometry=geo;
   }
   const copy={group,midCar,outlets:source.outlets,lampCenters:source.lampCenters,carId:source.carId,tcam:source.tcam,rain:materials.get(source.rain)||source.rain.clone()};
-  for(const key of ['body','shell','flap','helmet','visor','distant'])copy[key]=objects.get(source[key]);
+  for(const key of ['body','shell','flap','helmet','visor','distant','contact'])copy[key]=objects.get(source[key]);
+  copy.contact.visible=true;
   for(const key of ['wheels','pivots','detail','glass','cockpitHide'])copy[key]=source[key].map(o=>objects.get(o)).filter(Boolean);
   // A pooled car may already have been driven or have a first-person rig.
   if(source.cockpit)copy.body.remove(objects.get(source.cockpit.root));
@@ -3303,7 +3308,8 @@ function applyBodyPaint(model,number,base,restoreOriginal=false){
   }
   model.finish=colour;
 }
-function disposeRemoteModel(model){
+function disposeRemoteGrid(remotes){
+  if(!remotes.length)return;
   // Pool resources (including the shared contact shadow) outlive remote drivers.
   const shared=new Set();
   for(const m of builtModels)m.group.traverse(o=>{
@@ -3312,12 +3318,14 @@ function disposeRemoteModel(model){
     if(o.material?.map)shared.add(o.material.map);
   });
   const owned=new Set();
-  model.group.traverse(o=>{
-    if(o.geometry&&!baseGeometry.has(o.geometry)&&!refinedGeometry.has(o.geometry))owned.add(o.geometry);
-    if(o.material)owned.add(o.material);
-    if(o.material?.map)owned.add(o.material.map);
-  });
-  scene.remove(model.group);
+  for(const {model} of remotes){
+    model.group.traverse(o=>{
+      if(o.geometry&&!baseGeometry.has(o.geometry)&&!refinedGeometry.has(o.geometry))owned.add(o.geometry);
+      if(o.material)owned.add(o.material);
+      if(o.material?.map)owned.add(o.material.map);
+    });
+    scene.remove(model.group);
+  }
   for(const resource of owned)if(!shared.has(resource))resource.dispose();
 }
 // Smooth the indexed close meshes once, on demand. Project the edge midpoint

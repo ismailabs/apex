@@ -105,12 +105,10 @@ const APEX_MAPS = (() => {
     const gGeo = new THREE.PlaneGeometry(4400, 4400);
     const ground = new THREE.Mesh(gGeo, gMat);
     ground.rotation.x = -Math.PI / 2; ground.position.y = opts.groundY !== undefined ? opts.groundY : -0.06; ground.receiveShadow = true;
-    if(mapDef.profile){
-      // The distant floor only fills gaps behind the banks. Draw it last
-      // so the road and cars reject hidden pixels before texture sampling.
-      ground.renderOrder=4;
-      ground.receiveShadow=false;
-    }
+    // Draw the floor after the opaque road and vehicles to reject covered
+    // pixels before sampling the ground texture and Classic's shadows.
+    ground.renderOrder=4;
+    if(mapDef.profile)ground.receiveShadow=false;
     scene.add(ground);
     disposeList.push(gGeo, gMat);
 
@@ -198,25 +196,28 @@ const APEX_MAPS = (() => {
 
     // Grandstands with instanced crowd
     const crowd = [], colors = [0xe33b3b, 0xffc83d, 0x3d7bff, 0xffffff, 0x2fc28a, 0xff8000, 0x9b6bff, 0x20242c];
-    const base = lam(0x8c929c), roof = lam(0xd8262f), post = lam(0x3a3f47), placed = [];
+    const stands = [], placed = [];
     for (const [idx, side] of [[6, 1], [18, 1], [N - 12, 1], [6, -1], [N - 12, -1], [30, 1], [Math.floor(N * 0.17), -1], [Math.floor(N * 0.33), -1], [Math.floor(N * 0.5), 1], [Math.floor(N * 0.66), 1], [Math.floor(N * 0.82), -1]]) {
       const i = ((idx % N) + N) % N, c = at(i, side * (WALL + 8.5)), a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
       let ok = true;
       for (let u = -20; u <= 20; u += 5) for (let v = -4.5; v <= 4.5; v += 4.5) if (clearOf(c[0] + fx * u * 0.5 + nx * v, c[1] + fz * u * 0.5 + nz * v) < WALL + 2.5) ok = false;
       if (!ok || placed.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < 22)) continue;
       placed.push(c);
-      const g = new THREE.Group(); g.position.set(c[0], 0, c[1]); g.rotation.y = -a; scene.add(g); added.push(g);
+      const part=(sx,sy,sz,color,u,y,v)=>stands.push({
+        x:c[0]+fx*u-fz*v,y,z:c[1]+fz*u+fx*v,r:-a,sx,sy,sz,c:color
+      });
       for (let r = 0; r < 5; r++) {
-        box(20, 0.8 + r * 0.9, 1.5, base, 0, (0.8 + r * 0.9) / 2, side * (-3.2 + r * 1.5), g);
+        part(20, 0.8 + r * 0.9, 1.5, 0x8c929c, 0, (0.8 + r * 0.9) / 2, side * (-3.2 + r * 1.5));
         for (let k = 0; k < 26; k++) {
           if (rand() < 0.14) continue;
           const u = -9.6 + k * 0.77 + rand() * 0.2, v = -3.2 + r * 1.5, y = 0.8 + r * 0.9 + 0.38;
           crowd.push({ x: c[0] + fx * u + nx * v, y, z: c[1] + fz * u + nz * v, r: -a, c: colors[Math.floor(rand() * colors.length)] });
         }
       }
-      for (const u of [-9.6, 0, 9.6]) box(0.25, 8, 0.25, post, u, 4, side * 4.4, g);
-      box(21, 0.3, 9, roof, 0, 8, side * 0.5, g);
+      for (const u of [-9.6, 0, 9.6]) part(0.25, 8, 0.25, 0x3a3f47, u, 4, side * 4.4);
+      part(21, 0.3, 9, 0xd8262f, 0, 8, side * 0.5);
     }
+    if(stands.length)added.push(instanced(new THREE.BoxGeometry(),lam(0xffffff),stands,true,128,true));
     added.push(instanced(new THREE.BoxGeometry(0.45, 0.75, 0.45), lam(0xffffff), crowd, false));
 
     // Light poles
@@ -353,26 +354,24 @@ const APEX_MAPS = (() => {
     return distance;
   }
   function addStands(ctx, added, spots, o = {}) {
-    const { THREE, scene, track, instanced, lam, rand } = ctx;
+    const { THREE, track, instanced, lam, rand } = ctx;
     const { N, T, NR, WALL, Y, at, clearOf } = track;
     const len = o.len || 20, rows = o.rows || 5, step = o.step || 22;
     const colors = [0xe33b3b, 0xffc83d, 0x3d7bff, 0xffffff, 0x2fc28a, 0xff8000, 0x9b6bff, 0x20242c];
-    const base = lam(o.base || 0x8c929c), roof = lam(o.roof || 0xd8262f), post = lam(0x3a3f47);
-    const crowd = [], placed = [];
-    const mk = (w, h, d, mat, x, y, z, g) => {
-      const geo = new THREE.BoxGeometry(w, h, d), m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z); g.add(m); ctx.disposeList.push(geo); return m;
-    };
+    const base = o.base || 0x8c929c, roof = o.roof || 0xd8262f;
+    const stands = [], crowd = [], placed = [];
     for (const [idx, side] of spots) {
       const i = ((idx % N) + N) % N, c = at(i, side * (standRail(track,i,side,len) + 8.5)), a = T[i], fx = Math.cos(a), fz = Math.sin(a), nx = NR[i][0] * side, nz = NR[i][1] * side;
       let ok = true;
       for (let u = -len; u <= len; u += 5) for (let v = -4.5; v <= 4.5; v += 4.5) if (clearOf(c[0] + fx * u * 0.5 + nx * v, c[1] + fz * u * 0.5 + nz * v) < WALL + 2.5) ok = false;
       if (!ok || placed.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < step)) continue;
       placed.push(c);
-      const g = new THREE.Group(); g.position.set(c[0], Y[i], c[1]); g.rotation.y = -a; scene.add(g); added.push(g);
+      const part=(sx,sy,sz,color,u,y,v)=>stands.push({
+        x:c[0]+fx*u-fz*v,y:Y[i]+y,z:c[1]+fz*u+fx*v,r:-a,sx,sy,sz,c:color
+      });
       for (let r = 0; r < rows; r++) {
         const h = 0.8 + r * 0.9;
-        mk(len, h, 1.5, base, 0, h / 2, side * (-3.2 + r * 1.5), g);
+        part(len, h, 1.5, base, 0, h / 2, side * (-3.2 + r * 1.5));
         for (let k = 0; k < len * 1.3; k++) {
           if (rand() < 0.14) continue;
           const u = -len / 2 + 0.4 + k * 0.77 + rand() * 0.2, v = -3.2 + r * 1.5;
@@ -380,9 +379,10 @@ const APEX_MAPS = (() => {
           crowd.push({ x: c[0] + fx * u + nx * v, y: Y[i] + h + 0.38, z: c[1] + fz * u + nz * v, r: -a, c: colors[Math.floor(rand() * colors.length)] });
         }
       }
-      for (const u of [-len / 2 + 0.4, 0, len / 2 - 0.4]) mk(0.25, 8, 0.25, post, u, 4, side * 4.4, g);
-      mk(len + 1, 0.3, 9, roof, 0, 8, side * 0.5, g);
+      for (const u of [-len / 2 + 0.4, 0, len / 2 - 0.4]) part(0.25, 8, 0.25, 0x3a3f47, u, 4, side * 4.4);
+      part(len + 1, 0.3, 9, roof, 0, 8, side * 0.5);
     }
+    if(stands.length)added.push(instanced(new THREE.BoxGeometry(),lam(0xffffff),stands,false,128,true));
     if (crowd.length) added.push(instanced(new THREE.BoxGeometry(0.45, 0.75, 0.45), lam(0xffffff), crowd, false));
   }
 
@@ -390,10 +390,43 @@ const APEX_MAPS = (() => {
   // Needs the existing shared helpers makeNearest, mergeBoxes, svgIdx, addStands, addBoostPad, buildCommonTrack.
   const sepSS = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 
-  // Height-field terrain that follows the road (E2): level with the road near the track, flat zones (flatEx) under the
-  // stands and pits, gentle rolling tropical hills further out, a low grassy berm behind the mown strip, and an edge that
-  // fades down to the ground plane (floorY) so no seam shows. One mesh, vertex colours, built once.
-  // o: { near, flatEx (Float32Array per sample, extra width kept level), relief, cell, margin, floorY }
+  // Preserve the original triangle winding, UVs and smooth boundary normals.
+  // In rain the far plane is much closer than the full height field. Share
+  // the vertex buffers and give each region an independent frustum test.
+  function terrainMesh(ctx, geo, mat, nx, nz, cell) {
+    const {THREE, scene, disposeList} = ctx;
+    disposeList.push(geo,mat);
+    if (!(ctx.mapDef.sky?.far<=450)) {
+      const mesh=new THREE.Mesh(geo,mat);
+      mesh.receiveShadow=true;scene.add(mesh);return mesh;
+    }
+    const root=new THREE.Group(),span=Math.ceil(460/cell);
+    root.name='Terrain';
+    const src=geo.index.array,p=geo.attributes.position,v=new THREE.Vector3();
+    for(let row=0;row<nz;row+=span)for(let col=0;col<nx;col+=span){
+      const height=Math.min(span,nz-row),width=Math.min(span,nx-col);
+      const tile=new THREE.BufferGeometry(),indices=new src.constructor(width*height*6);
+      const bounds=new THREE.Box3();
+      for(let j=0;j<=height;j++){
+        if(j<height){
+          const start=((row+j)*nx+col)*6;
+          indices.set(src.subarray(start,start+width*6),j*width*6);
+        }
+        const start=(row+j)*(nx+1)+col;
+        for(let k=0;k<=width;k++)bounds.expandByPoint(v.fromBufferAttribute(p,start+k));
+      }
+      for(const [name,attribute] of Object.entries(geo.attributes))tile.setAttribute(name,attribute);
+      tile.setIndex(new THREE.BufferAttribute(indices,1));
+      tile.boundingBox=bounds;
+      tile.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
+      const mesh=new THREE.Mesh(tile,mat);mesh.receiveShadow=true;
+      mesh.renderOrder=3;root.add(mesh);
+    }
+    scene.add(root);return root;
+  }
+  // Level with the road near the track, flat zones (flatEx) under the stands
+  // and pits, rolling hills further out, and a smooth edge at the ground plane.
+  // o: { near, flatEx (extra width kept level), relief, cell, margin, floorY }
   // Returns { mesh, heightAt, surfaceAt, near }.
   function addSepangTerrain(ctx, o = {}) {
     const { THREE, scene, track, tex, speckle, disposeList } = ctx;
@@ -455,8 +488,7 @@ const APEX_MAPS = (() => {
     geo.setIndex(idx); geo.computeVertexNormals();
     const detail = tex(256, 256, speckle('#e8e8e8', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
     const mat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-    scene.add(mesh); disposeList.push(geo, mat);
+    const mesh=terrainMesh(ctx,geo,mat,nx,nz,cell);
     const surfaceAt = (x, z) => {            // rendered (triangulated) surface height, same split as the index buffer
       const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
       const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j));
@@ -688,14 +720,21 @@ const APEX_MAPS = (() => {
     const g = new THREE.Group(); g.position.set(c[0], Y[idx], c[1]); g.rotation.y = -T[idx]; scene.add(g); added.push(g);
     const face = side < 0 ? 4 : 5;
     const bm = col => { const m = new THREE.MeshLambertMaterial({ color: col }); disposeList.push(m); return m; };
-    const faceMats = (faceMat, base) => { const a = []; for (let k = 0; k < 6; k++) a.push(k === face ? faceMat : base); return a; };
+    // Keep the UVs of the featured face and draw the five plain sides together.
+    function pitBox(geo, special, mat) {
+      const indices = Array.from(geo.index.array);
+      const detail = indices.splice(special * 6, 6);
+      geo.setIndex(indices.concat(detail));
+      geo.clearGroups(); geo.addGroup(0, 30, 0); geo.addGroup(30, 6, 1);
+      return new THREE.Mesh(geo, [white, mat]);
+    }
     const white = bm(0xeef2f3), dark = bm(0x232a31);
     const gMat = new THREE.MeshLambertMaterial({ map: T0.garage(L / 12) }), uMat = new THREE.MeshLambertMaterial({ map: T0.glass(L / 12) }); disposeList.push(gMat, uMat);
     const lo = new THREE.BoxGeometry(L, 4.4, 11), up = new THREE.BoxGeometry(L, 4.2, 11), roof = new THREE.BoxGeometry(L + 4, 0.5, 22), fas = new THREE.BoxGeometry(L + 4, 0.7, 0.6);
     disposeList.push(lo, up, roof, fas);
-    const m1 = new THREE.Mesh(lo, faceMats(gMat, white)); m1.position.set(0, 2.2, 0); g.add(m1);
-    const m2 = new THREE.Mesh(up, faceMats(uMat, white)); m2.position.set(0, 6.5, 0); g.add(m2);
-    const m3 = new THREE.Mesh(roof, [white, white, white, dark, white, white]); m3.position.set(0, 9.0, -side * 5); m3.castShadow = true; g.add(m3);
+    const m1 = pitBox(lo, face, gMat); m1.position.set(0, 2.2, 0); g.add(m1);
+    const m2 = pitBox(up, face, uMat); m2.position.set(0, 6.5, 0); g.add(m2);
+    const m3 = pitBox(roof, 3, dark); m3.position.set(0, 9.0, -side * 5); m3.castShadow = true; g.add(m3);
     const m4 = new THREE.Mesh(fas, bm(0x00a99d)); m4.position.set(0, 9.1, -side * 16); g.add(m4);
     // control tower
     const tg = mergeBoxes(THREE, [[95, 11, 0, 9, 22, 9], [95, 23.6, 0, 11, 3.4, 11], [95, 25.6, 0, 12, 0.6, 12]]), tm = new THREE.Mesh(tg, bm(0xeef3f5)); tm.castShadow = true; g.add(tm); disposeList.push(tg);
@@ -1069,8 +1108,7 @@ function mcPrism(THREE, w, h, d) {
         geo.setIndex(idx); geo.computeVertexNormals();
         const detail = tex(256, 256, speckle('#e8e8e8', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
         const mat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
-        const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-        scene.add(mesh); added.push(mesh); disposeList.push(geo, mat);
+        added.push(terrainMesh(ctx,geo,mat,nx,nz,cell));
       }
       const surfaceAt = (x, z) => {
         const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
@@ -1129,16 +1167,26 @@ function mcPrism(THREE, w, h, d) {
       const yawToRoad = (x, z, nn) => Math.atan2(P[nn.i][0] - x, P[nn.i][1] - z);
       const gardenSpots = [];                                        // palms / pines planted at landmark gardens
 
-      // Group builder: boxes are merged per colour (few draw calls per landmark); extra meshes via add()
+      // Keep the original parts through reflection collection. Their source
+      // dimensions are used for the wet road's building silhouettes.
+      const masonry = new THREE.MeshLambertMaterial({vertexColors:true});
+      const landmarks = [];
+      ctx.landmarks = {groups:landmarks,material:masonry};
+      disposeList.push(masonry);
       const newLM = (x, y, z, yaw) => {
         const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; scene.add(g); added.push(g);
-        const groups = new Map(), c = Math.cos(yaw), s = Math.sin(yaw);
+        landmarks.push(g);
+        const boxes = [], c = Math.cos(yaw), s = Math.sin(yaw);
         return {
           g,
-          box(col, cx, cy, cz, sx, sy, sz) { let a = groups.get(col); if (!a) groups.set(col, a = []); a.push([cx, cy, cz, sx, sy, sz]); },
+          box(col, cx, cy, cz, sx, sy, sz) { boxes.push([cx, cy, cz, sx, sy, sz, 0, col]); },
           add(geo, mat, px, py, pz, rx, ry, rz) { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; g.add(m); disposeList.push(geo); return m; },
           toW(lx, lz) { return [x + lx * c + lz * s, z - lx * s + lz * c]; },
-          done() { for (const [col, arr] of groups) { const geo = mergeBoxes(THREE, arr); g.add(new THREE.Mesh(geo, L(col))); disposeList.push(geo); } }
+          done() {
+            if (!boxes.length) return;
+            const geo = mergeBoxes(THREE, boxes, true);
+            g.add(new THREE.Mesh(geo, masonry)); disposeList.push(geo);
+          }
         };
       };
       const landmark = (px, py, r, build) => tryPlace(px, py, r, (x, z, nn, lo, hi) => {
@@ -1698,18 +1746,22 @@ function mcPrism(THREE, w, h, d) {
   }
 
   // Merge axis-aligned boxes [cx, cy, cz, sx, sy, sz, rotZ?] into one BufferGeometry (flat normals): one draw call.
-  function mergeBoxes(THREE, boxes) {
+  function mergeBoxes(THREE, boxes, coloured = false) {
     const F = [
       [[1, 0, 0], [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]], [[-1, 0, 0], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]]],
       [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]], [[0, -1, 0], [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]]],
       [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]]
     ];
-    const pos = [], nor = [];
-    for (const [cx, cy, cz, sx, sy, sz, rz = 0] of boxes) {
+    const pos = [], nor = [], indices = [], rgb = [], color = coloured && new THREE.Color();
+    for (const [cx, cy, cz, sx, sy, sz, rz = 0, tint] of boxes) {
+      if (coloured) color.set(tint);
       const co = Math.cos(rz), si = Math.sin(rz);
       for (const [n, cs] of F) {
         const nn = [n[0] * co - n[1] * si, n[0] * si + n[1] * co, n[2]];
-        for (const k of [0, 1, 2, 0, 2, 3]) {
+        const i = pos.length / 3;
+        indices.push(i, i+1, i+2, i, i+2, i+3);
+        for (let k=0; k<4; k++) {
+          if (coloured) rgb.push(color.r, color.g, color.b);
           const x = cs[k][0] * sx / 2, y = cs[k][1] * sy / 2, z = cs[k][2] * sz / 2;
           pos.push(cx + x * co - y * si, cy + x * si + y * co, cz + z); nor.push(nn[0], nn[1], nn[2]);
         }
@@ -1718,6 +1770,8 @@ function mcPrism(THREE, w, h, d) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setIndex(indices);
+    if (coloured) g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
     return g;
   }
 
@@ -1767,8 +1821,7 @@ function mcPrism(THREE, w, h, d) {
     geo.setIndex(idx); geo.computeVertexNormals();
     const detail = tex(256, 256, speckle('#e8e8e8', 2600, 'rgba(255,255,255,.2)', 'rgba(0,0,0,.14)', 3), 150, 150);
     const mat = new THREE.MeshLambertMaterial({ map: detail, vertexColors: true });
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-    scene.add(mesh); disposeList.push(geo, mat);
+    const mesh=terrainMesh(ctx,geo,mat,nx,nz,cell);
     const surfaceAt = (x, z) => {           // height of the rendered (triangulated) surface, same split as the index buffer
       const fi = (x - x0) / cell, fj = (z - z0) / cell, i = Math.max(0, Math.min(nx - 1, Math.floor(fi))), j = Math.max(0, Math.min(nz - 1, Math.floor(fj)));
       const u = Math.max(0, Math.min(1, fi - i)), v = Math.max(0, Math.min(1, fj - j));
@@ -2076,8 +2129,7 @@ function mcPrism(THREE, w, h, d) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ map: o.map || null, vertexColors: true });
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-    scene.add(mesh); disposeList.push(geo, mat);
+    const mesh=terrainMesh(ctx,geo,mat,nx,nz,cell);
     return { mesh, heightAt, nearest };
   }
 

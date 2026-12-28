@@ -100,7 +100,17 @@ const assert=require('node:assert/strict'),path=require('node:path');
   });
   assert(gyro,'synthetic gyro input survives a camera change');
   console.log('Portrait pause, rotation recovery and gyro passed');
-  await p.evaluate(()=>quitToHome());
+  await p.evaluate(()=>{
+   const rig=pl.m.cockpit;
+   if(!rig?.compact)throw Error('Expected compact instrument pods');
+   const check=window.rigCheck={rig,disposed:0,shared:0};
+   rig.root.traverse(o=>{
+    if(o.material?.map?.isCanvasTexture&&o.material.isMeshBasicMaterial)
+     o.material.map.addEventListener('dispose',()=>check.disposed++);
+    if(o.name==='upper1')o.geometry.addEventListener('dispose',()=>check.shared++);
+   });
+   quitToHome();
+  });
   await p.setViewportSize({width:1024,height:560});
   await p.evaluate(()=>{setMode(true);pick(3);pickP2(3)});
   await shot('split-setup');
@@ -111,6 +121,10 @@ const assert=require('node:assert/strict'),path=require('node:path');
    const valid=()=>pl.m.roofParts.every(p=>!p.visible)&&pl2.m.roofParts.every(p=>p.visible);
    const independent=valid();
    renderer.info.reset();render(.016);
+   const {rig,disposed,shared}=window.rigCheck;
+   if(pl.m.cockpit.compact||rig.root.parent||!disposed||shared||
+      pl.m.body.children.filter(o=>o.name==='cockpitRig').length!==1)
+    throw Error('Stale cockpit layout or invalid resource disposal');
    const restored=valid();
    const count=cars.length,unique=new Set(cars.map(c=>c.m.group)).size;
    const ply=pl.m.ultra;
