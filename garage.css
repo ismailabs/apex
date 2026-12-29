@@ -462,8 +462,8 @@ body.mobile.racing:not(.split) .dial{font-size:clamp(12px,3.15vh,19px)}
 /* Navigation, paint bay and driver pages */
 #modeList{gap:clamp(8px,1.2vw,26px);left:48%}
 #start #modeList button{display:flex;align-items:center;font-size:clamp(14px,1.27vw,23px);letter-spacing:.035em}
-#modeList svg,.driverPage svg:not(.circuitFlag){width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#modeList svg,#modeList .badge{margin-right:.4em}
+#modeList svg,.driverPage svg:not(.circuitFlag),#roomPlayers .badge svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#modeList button>svg,#modeList button>.badge{margin-right:.4em}
 #loginPrompt{position:absolute;z-index:2;top:calc(var(--header) + 1.5vh);right:var(--edge);display:flex;align-items:center;background:#101723f5;border:1px solid #ffffff40;border-radius:6px;box-shadow:0 6px 25px #0003}
 #start.splitMenu #loginPrompt{right:50%;transform:translateX(50%)}
 #start #loginPrompt button{background:none;display:flex;align-items:center;padding:.56em .85em;gap:.65em;border:0;font-size:clamp(14px,1.2vw,20px);min-height:36px}
@@ -801,6 +801,8 @@ body.painting #start.network #spinZone{display:block}
 #roomPlayers li:not(.empty){max-height:22%;min-height:40px}
 #roomPlayers .previewCar{border:1px solid #ffffff40;background:#131c2a;padding:0;border-radius:3px;flex:none;overflow:hidden}
 #roomPlayers .previewCar[aria-pressed=true]{border-color:var(--acc)}
+#roomPlayers .badge{margin-left:.12em}
+#roomPlayers .badge.pending{background:#253140;color:#afbdce}
 .previewCar canvas{display:block;width:clamp(48px,5.5vw,110px);height:auto}
 #roomPlayers .driverInfo{flex:1;min-width:0;line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .driverInfo small{display:block;text-overflow:ellipsis;overflow:hidden;color:#b3becd;font-size:.79em}

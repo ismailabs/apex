@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
     }
     throw Error('Worker activation timed out, caches '+JSON.stringify(await caches.keys()));
    },version);
-   for(const file of ['index.html','garage.js?v=42','vehicles.js?v=42','lobby-ui.js?v=42','graphics.js?v=42','effects.js?v=40','sound.js?v=42','dynamics.js?v=40','garage.css?v=42','driver.js?v=40','paddock.js?v=41','maps.js?v=42','environment.js?v=42','net-codec.js?v=42','net.js?v=42']){
+   for(const file of ['index.html','garage.js?v=42','vehicles.js?v=43','lobby-ui.js?v=43','graphics.js?v=42','effects.js?v=40','sound.js?v=42','dynamics.js?v=40','garage.css?v=43','driver.js?v=40','paddock.js?v=43','maps.js?v=42','environment.js?v=42','net-codec.js?v=46','net.js?v=42']){
     assert(files.includes(origin+'/'+file),'uncached '+file);
    }
    assert(files.some(u=>u.endsWith('/three.min.js')),'missing cached Three.js');

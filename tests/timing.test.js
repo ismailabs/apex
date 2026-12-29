@@ -70,26 +70,44 @@ const section=(from,to)=>{
  assert(a>=0&&b>a,from);
  return html.slice(a,b);
 };
-function remoteView(){
- const r={snapshots:codec.createSnapshotBuffer(48,{tickMs:1000/120,minDelayMs:40,maxDelayMs:40}),
+function remoteView(delay={minDelayMs:40,maxDelayMs:40}){
+ const r={snapshots:codec.createSnapshotBuffer(48,{tickMs:1000/120,...delay}),
   renderData:codec.createPacket(),playoutDelayMs:40,model:{},marker:{}};
+ const calls={ground:0,driver:0,fx:0};
  const noop=()=>{};
  const context=vm.createContext({
   APEX_NET_CODEC:codec,onlineRemoteCars:[r],S:'race',raceT:1,activeMap:{crossover:true},N:900,
   clamp:(v,lo,hi)=>Math.max(lo,Math.min(v,hi)),damp:(k,dt)=>1-Math.exp(-k*dt),
-  dA:(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)),groundModel:()=>r.renderData[2],
-  Dynamics:{telemetry:noop},fx:noop,animateAero:noop,HC:{poseDriver:noop},WHEEL_LOCK:2,multiplayerDebug:null
+  dA:(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)),groundModel:()=>{calls.ground++;return r.renderData[2]},
+  Dynamics:{telemetry:noop},fx:()=>calls.fx++,animateAero:noop,HC:{poseDriver:()=>calls.driver++},WHEEL_LOCK:2,multiplayerDebug:null
  });
  const {draw,tick}=vm.runInContext(section('function remoteStale(', 'function sameDeck(')+
   ';({draw:updateOnlineRemoteCars,tick:syncOnlineRemoteCollisionState})',context);
  const p=codec.createPacket();
- function send(seq,x,z,vf,y=0,yaw=0){
+ function send(seq,x,z,vf,y=0,yaw=0,arrival=seq*1000/120){
   codec.encodeInto(p,seq,x,y,z,yaw,Math.abs(vf),0,0,2,{vf,onTrack:true});
-  r.lastPacket=seq*1000/120;
+  r.lastPacket=arrival;
   assert(r.snapshots.push(p,r.lastPacket));
  }
- return {draw,tick,r,send};
+ return {draw,tick,r,send,calls};
 }
+test('skipped draws preserve remote motion, spray, wheel travel and deck changes without fitting an invisible rig',()=>{
+ const every=remoteView(),capped=remoteView();
+ for(const {r} of [every,capped])r.model.wheels=[{userData:{r:.34},rotation:{z:0}}];
+ for(let i=1;i<=120;i++){
+  const t=i*1000/60;
+  for(const sample of [every,capped]){
+   sample.send(2*i,i*.5,0,30,i>=52?9:0);
+   sample.tick(t);
+   sample.draw(t,1/60,sample===every||i%2===0);
+  }
+  const {r}=capped;
+  for(const key of ['x','z','a','visX','visZ','visA','visualTime','playoutDelayMs'])assert.equal(r[key],every.r[key],key);
+  assert.equal(r.model.wheels[0].rotation.z,every.r.model.wheels[0].rotation.z);
+  if(i%2===0)assert.equal(r.visY,every.r.visY);
+ }
+ assert.deepEqual(capped.calls,{ground:60,driver:60,fx:120});
+});
 test('a steady rival stays aligned with buffered contact at different render and send rates',()=>{
  for(const fps of [60,30,120])for(const stride of [1,2,4])for(const speed of [80,-12]){
   const {r,draw,tick,send}=remoteView();
@@ -127,20 +145,23 @@ test('remote corrections still ease sideways, hold through packet loss and snap 
  assert.equal(r.visX,r.x,'first fresh pose after rejoin');
 });
 test('multiplayer FPS counts completed draws while the 30 Hz cap keeps servicing every callback',()=>{
- let ticks=0,draws=0;
+ let ticks=0,draws=0,updates=0,poses=0;
  const noop=()=>{};
  const ctx=vm.createContext({
   multiplayerDebug:{remotes:{},packetsReceived:0,packetsSent:0},debugOverlay:{},debugFrameCount:0,debugWindowStart:0,
   debugSentStart:0,debugReceivedStart:0,debugBytesSentStart:0,debugBytesReceivedStart:0,
   last:0,lastDraw:0,nextDraw:0,RaceHealth:{drawn:noop},performance:{now:()=>0},
   Graphics:{stats:{target:30},sample:noop},GAMEPAD:{poll:noop},paused:false,
-  onlineRaceMode:true,S:'race',onlineSpectating:false,runOnlineTick:()=>ticks++,updateOnlineRemoteCars:noop,
+  onlineRaceMode:true,S:'race',onlineSpectating:false,runOnlineTick:()=>ticks++,
+  updateOnlineRemoteCars:(now,dt,draw=true)=>{updates++;if(draw)poses++},
   renderer:{info:{reset:noop}},updateHUD:noop,updateAudio:noop,render:()=>draws++,cars:[]
  });
  const frame=vm.runInContext(section('function updateMultiplayerDebug(', 'function frame(')+
    section('function advanceFrame(', 'function syncSplitInputUI(')+';advanceFrame',ctx);
  for(let i=0;i<120;i++)frame(1000+i*1000/60);
  assert.equal(ticks,120);
+ assert.equal(updates,120);
+ assert.equal(poses,60);
  assert.equal(draws,60);
  assert.equal(ctx.multiplayerDebug.fps,30);
 });
@@ -258,6 +279,120 @@ test('a collision correction cannot launch a stationary peer during a packet gap
  ring.sample(dt+120,out);
  assert(Math.abs(out[1]-a.x)<1e-5,'expected '+a.x+' m, got '+out[1]+' m');
 });
+test('queued packets after a stall preserve the remote car timeline at 120, 60 and 30 Hz',()=>{
+ const dt=1000/120,speed=60,packet=codec.createPacket(),out=codec.createPacket();
+ // A 60 m/s car travels half a metre per simulation tick. Keep the target
+ // delay fixed to isolate the clock mapping from the renderer's delay slew.
+ for(const stride of [1,2,4])for(const hold of [20,32,44,48,72])for(const spacing of [0,.25]){
+  const ring=codec.createSnapshotBuffer(48,{tickMs:dt,minDelayMs:24});
+  const send=(seq,time)=>assert(ring.push(codec.encodeInto(packet,seq,seq*.5,0,0,0,speed,0,0,0),time));
+  for(let seq=stride;seq<=240;seq+=stride)send(seq,seq*dt);
+  const delay=ring.recommendedDelayMs,end=240+hold;
+  let last;
+  for(let seq=240+stride;seq<=end+24;seq+=stride){
+   const now=Math.max(seq*dt,end*dt+spacing*(seq-240)/stride);
+   send(seq,now);
+   if(seq<end)continue;
+   const target=now-delay;
+   assert(ring.sample(target,out));
+   const error=Math.abs(target*speed/1000-out[1]);
+   assert(error<.25,`${120/stride} Hz, ${hold} queued ticks, ${error} m error`);
+   if(last!==undefined){
+    assert(out[1]>=last,'remote car reversed during recovery');
+    assert(out[1]-last<=.55*stride,'remote car surged after the queue drained');
+   }
+   last=out[1];
+  }
+  assert.equal(ring.getStats().lostCount,0);
+ }
+});
+
+test('a draining packet queue keeps collisions and visible cars together with adaptive delay',()=>{
+ for(const fps of [30,60,120])for(const stride of [1,2,4])for(const frozen of [false,true])for(const release of [272,312]){
+  const {r,tick,draw,send}=remoteView({minDelayMs:24});
+  const dt=1000/120,step=120/fps;
+  let last;
+  for(let i=1;i<=480;i++){
+   const now=i*dt;
+   if(i===release){
+    for(let j=240+stride;j<=i;j+=stride)send(j,j*.5,0,60,0,0,now);
+   }else if(i>240&&i<release){
+    if(frozen)continue;
+   }else if(i%stride===0)send(i,i*.5,0,60);
+   tick(now);
+   if(i%step)continue;
+   const collision=r.x;
+   draw(now,frozen&&i===release?.1:1/fps);
+   if(i<release)continue;
+   assert(Math.abs(r.visX-collision)<.06,'chassis and contact positions diverged');
+   assert(Math.abs(r.visX-(now-r.playoutDelayMs)*.06)<.1,'stale position after draining');
+   // The first fresh pose must include the distance covered during the
+   // gap. Later frames should follow the car without another correction.
+   if(last!==undefined)assert(Math.abs(r.visX-last-step*.5)<.06,'post-recovery jump');
+   last=r.visX;
+  }
+ }
+});
+
+test('late brake lights and curved positions survive a minute of reordered arrivals',()=>{
+ const dt=1000/120,packet=codec.createPacket(),pose=codec.createPacket();
+ for(const [base,jitter,loss] of [[65,50,.04],[20,80,.01],[0,0,0]]){
+  let seed=418;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const events=[],xs=[],zs=[],ring=codec.createSnapshotBuffer(48,{tickMs:dt,minDelayMs:24});
+  let x=0,z=0,yaw=0;
+  for(let i=0;i<7200;i++){
+   if(random()>loss)events.push([i*dt+base+random()*jitter,i]);
+   // 32 m/s through a sequence of left and right turns. A constant
+   // climb gives an independent clock for the interpolated position.
+   yaw+=.009*Math.sin(i/67);
+   xs[i]=x+=Math.cos(yaw)*32/120;
+   zs[i]=z+=Math.sin(yaw)*32/120;
+  }
+  events.sort((a,b)=>a[0]-b[0]);
+  let e=0,delay=40,missed=0,latest=-1;
+  const errors=[];
+  for(let frame=1;frame<3600;frame++){
+   const now=frame*2*dt;
+   while(e<events.length&&events[e][0]<=now){
+    const [arrival,i]=events[e++];
+    ring.push(codec.encodeInto(packet,i,xs[i],i/256,zs[i],0,32,0,0,i,{onTrack:true,brake:i%120<18}),arrival);
+    latest=Math.max(latest,i);
+    assert.equal(ring.lastSeq,latest);
+    assert.equal(ring.latestIndex,latest);
+   }
+   delay+=Math.max(-.5,Math.min(.5,ring.recommendedDelayMs-delay));
+   if(frame<180)continue;
+   assert(ring.sample(now-delay,pose));
+   const s=pose[2]*256,k=Math.floor(s),f=s-k;
+   const at=v=>v[k]+f*(v[k+1]-v[k]);
+   errors.push(1000*Math.hypot(pose[1]-at(xs),pose[3]-at(zs)));
+   if(Math.abs(s-Math.round(s))>.001&&!!(ring.sampledEffects&1)!==(k%120<18))missed++;
+  }
+  errors.sort((a,b)=>a-b);
+  const p95=errors[Math.ceil(.95*errors.length)-1];
+  const {outOfOrderCount,backfilledCount}=ring.getStats();
+  assert.equal(errors.length,3420);
+  assert(Number.isFinite(errors.at(-1))&&p95<.5,'position error in mm '+p95);
+  assert(missed<=2,'wrong brake state on '+missed+' frames');
+  if(jitter)assert(backfilledCount>outOfOrderCount*.95&&outOfOrderCount>3000);
+  else assert.equal(backfilledCount,0);
+ }
+});
+
+test('a sustained clock slip is absorbed without crushing consecutive packet intervals',()=>{
+ const dt=1000/120,ring=codec.createSnapshotBuffer(48,{tickMs:dt}),packet=codec.createPacket();
+ let previous;
+ for(let seq=1;seq<=240;seq++){
+  const offset=seq<=60?0:220;
+  assert(ring.push(codec.encodeInto(packet,seq,seq*.5,0,0,0,60,0,0,0),seq*dt+offset));
+  const stamp=ring.times[(seq-1)%ring.capacity];
+  if(previous!==undefined)assert(Math.abs(stamp-previous-dt)<=dt*.251,'excessive clock correction');
+  previous=stamp;
+ }
+ assert(240*dt+220-previous<=120,'clock offset never followed the new baseline');
+});
+
 test('peer prediction respects speed while retaining the direction of reverse and lateral motion',()=>{
  const dt=1000/120,out=codec.createPacket();
  for(const [dx,dz,speed] of [[.6,.8,5],[-.1,0,12],[0,-.15,18],[.03,.04,6]]){

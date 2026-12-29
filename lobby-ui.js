@@ -1133,20 +1133,44 @@ function updateLobbyActionButtons() {
 let roofRoster = '';
 const paintOwners=new Map();
 const roofOwners = new Set();
+// The profile is independent of the selected car. Use the same roster
+// handshake as the other cosmetics, including on late joins and reconnect.
+const roomBadges = new Map();
+function driverBadge(player) {
+  const saved = roomBadges.get(player.user_id);
+  const profile = player.user_id === currentUser?.id ? Driver.profile :
+    saved?.peer === player.peer_id ? saved : undefined;
+  const icon = Paddock.badge(profile);
+  icon.classList.toggle('pending', !profile);
+  return icon;
+}
+function refreshDriverBadge(player) {
+  const row = Array.from($('roomPlayers').children).find(li => li.dataset.userId === player.user_id);
+  row?.querySelector('.badge')?.replaceWith(driverBadge(player));
+}
 function sendRoof(request = false) {
   if (!activeRoomCode || !realtimeSubscribed || !currentUser) return;
   const epoch = Math.max(0, latestRoomEpoch);
   const me = roomPlayers.find(p => p.user_id === currentUser.id);
   if (!me) return;
-  if (request) broadcastRoomControl({ t: 'roof_request', epoch, phase: currentRoomStatus });
+  // Attach the badge once, even when this car has both paint and roof options.
+  const { icon, colour } = Driver.profile;
+  let badge = currentRoomStatus === 'lobby' ? { peer: me.peer_id, icon, colour } : undefined;
+  function send(t, options) {
+    broadcastRoomControl({ t, epoch, phase: currentRoomStatus, badge, ...options });
+    badge = undefined;
+  }
+  if (request) send('roof_request');
   if (me.car_id === gameUI.getSelectedCarId() && ApexDriver.paintable.has(me.car_id)) {
-    broadcastRoomControl({t:'paint',epoch,phase:currentRoomStatus,car:me.car_id,paint:gameUI.getPaint()});
+    send('paint', { car: me.car_id, paint: gameUI.getPaint() });
   }
   if (me.car_id === 'jesko' && gameUI.getSelectedCarId() === 'jesko') {
-    broadcastRoomControl({ t: 'roof', epoch, phase: currentRoomStatus, car: 'jesko', open: gameUI.getOpenRoof() });
+    send('roof', { car: 'jesko', open: gameUI.getOpenRoof() });
   }
+  if (badge) send('badge');
 }
 function resetRoofs() {
+  roomBadges.clear();
   for (const id of paintOwners.keys()) gameUI.setRemotePaint(id,null);
   paintOwners.clear();
   for (const id of roofOwners) gameUI.setRemoteRoof(id, null);
@@ -1157,6 +1181,9 @@ function syncRoofs(players) {
   const signature = JSON.stringify([activeRoomCode, currentRoomStatus, latestRoomEpoch,
     ...players.map(p => [p.user_id, p.peer_id, p.car_id])]);
   if (signature === roofRoster) return;
+  for (const [id, badge] of roomBadges) {
+    if (!players.some(p => p.user_id === id && p.peer_id === badge.peer)) roomBadges.delete(id);
+  }
   for (const [id,car] of paintOwners) {
     if (!players.some(p=>p.user_id===id&&p.car_id===car)) {
       paintOwners.delete(id);gameUI.setRemotePaint(id,null);
@@ -1174,9 +1201,22 @@ function syncRoofs(players) {
 window.addEventListener('apex-roof', () => {
   if (currentRoomStatus === 'lobby') sendRoof();
 });
+function receiveBadge({ userId, badge, phase, epoch }) {
+  const { peer, icon, colour } = badge;
+  const player = roomPlayers.find(p => p.user_id === userId && p.peer_id === peer);
+  if (!player || currentRoomStatus !== 'lobby' || phase !== currentRoomStatus ||
+      epoch !== Math.max(0, latestRoomEpoch) || !Number.isInteger(icon) ||
+      icon < 0 || icon >= 20 || !ApexDriver.validPaint(colour)) return;
+  const previous = roomBadges.get(userId);
+  if (previous && previous.peer === peer && previous.icon === icon && previous.colour === colour) return;
+  roomBadges.set(userId, { peer, icon, colour });
+  refreshDriverBadge(player);
+}
 function handleRoomBroadcast(payload) {
   if (!payload || !activeRoomCode) return;
   if (payload.userId && payload.userId === currentUser?.id) return;
+  if (payload.badge) receiveBadge(payload);
+  if (payload.t === 'badge') return;
   if (payload.t === 'paint') {
     const player=roomPlayers.find(p=>p.user_id===payload.userId);
     if (player&&player.car_id===payload.car&&ApexDriver.paintable.has(payload.car)&&
@@ -1367,7 +1407,7 @@ function renderPlayers(room, players) {
       picture.dataset.carId = player.car_id;
       preview.append(picture);
       name.append(car);
-      row.append(dot, preview, name);
+      row.append(dot, preview, driverBadge(player), name);
       if (leaderId && player.user_id === leaderId) {
         const crown = document.createElement('span');
         crown.textContent = '♛';
@@ -1630,11 +1670,15 @@ Paddock.connect({signInGoogle,signOut,driverRpc});
 let lastIdentity='';
 window.addEventListener('apex-driver',()=>{
   if(!currentUser)return;
-  const key=[currentUser.id,gameUI.getSelectedCarId(),gameUI.getPaint(),playerName(currentUser)].join('/');
+  const key=[currentUser.id,gameUI.getSelectedCarId(),gameUI.getPaint(),Driver.profile.icon,Driver.profile.colour,playerName(currentUser)].join('/');
   if(lastIdentity===key)return;
   lastIdentity=key;
   updateSignedInBars(currentUser);
-  if(activeRoomCode)sendRoof();
+  if(activeRoomCode){
+    const me=roomPlayers.find(p=>p.user_id===currentUser.id);
+    if(me)refreshDriverBadge(me);
+    sendRoof();
+  }
 });
 onAuth((user, event, session) => {
   currentUser = user;

@@ -24,13 +24,15 @@ const assert=require('node:assert/strict');
   const track=process.env.APEX_TRACK||'singapore',condition=process.env.APEX_WEATHER||'nightRain';
   const quality=process.env.APEX_QUALITY||'Medium',frames=Number(process.env.APEX_FRAMES||240);
   const recover=process.env.APEX_RECOVER==='1';
+  const capped=process.env.APEX_CAP_TEST==='1';
+  if(capped)assert.notEqual(quality,'Auto','use a fixed preset to isolate the 30 Hz fallback');
   console.log(await page.evaluate(()=>{
    const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
    return gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER);
   }));
   for(const count of (process.env.APEX_PLAYERS||'2,4,6,8,8').split(',').map(Number)){
    assert(count>=2&&count<=8);
-   const result=await page.evaluate(async({count,track,condition,quality,frames,recover})=>{
+   const result=await page.evaluate(async({count,track,condition,quality,frames,recover,capped})=>{
     const net=APEX_MULTIPLAYER_NET,game=APEX_MULTIPLAYER,codec=APEX_NET_CODEC;
     Graphics.prefs.quality=quality;Graphics.save('quality');
     const roster=Array.from({length:count},(_,i)=>({
@@ -85,7 +87,27 @@ const assert=require('node:assert/strict');
      if(RaceHealth.blocked||S==='menu')throw Error('Race stopped '+JSON.stringify(APEX_DIAGNOSTICS().lastFault));
     };
     while(S==='count')await next();
+    if(capped)Graphics.stats.target=30;
     for(let i=0;i<35;i++)await next();
+    // Measure the cost of the remote vehicles alone. Keep local steering,
+    // 120 Hz collision sampling and the real data channels active.
+    const update=updateOnlineRemoteCars,ground=groundModel,pose=HC.poseDriver;
+    const work={callbacks:0,ground:0,pose:0,ms:0};
+    if(capped){
+     updateOnlineRemoteCars=function(...args){
+      const t=performance.now();
+      work.callbacks++;
+      try{return update(...args)}finally{work.ms+=performance.now()-t}
+     };
+     groundModel=function(...args){
+      if(args[0]!==pl.m)work.ground++;
+      return ground(...args);
+     };
+     HC.poseDriver=function(...args){
+      if(args[0]!==pl.m)work.pose++;
+      return pose(...args);
+     };
+    }
     const start=performance.now(),before=APEX_DIAGNOSTICS().timing,intervals=[],poseError=[];
     let lastTime=lastDraw,calls=0;
     tx=rx=roundTrips.length=0;
@@ -99,11 +121,15 @@ const assert=require('node:assert/strict');
       poseError.push(1000*Math.hypot(r.visX-r.x,r.visZ-r.z));
     }
     const elapsed=performance.now()-start;
+    if(capped){
+     updateOnlineRemoteCars=update;groundModel=ground;HC.poseDriver=pose;
+     work.ms=+work.ms.toFixed(2);
+    }
     const timing=APEX_DIAGNOSTICS().timing;
     const hz=n=>+(n*1000/elapsed).toFixed(1);
     const pct=(values,q)=>+values[Math.ceil(values.length*q)-1]?.toFixed(1);
     roundTrips.sort((a,b)=>a-b);intervals.sort((a,b)=>a-b);poseError.sort((a,b)=>a-b);
-    const sample={count,track,condition,quality,frames,fps:hz(frames),p50:pct(intervals,.5),p95:pct(intervals,.95),
+    const sample={count,track,condition,quality,frames,work:capped?work:undefined,fps:hz(frames),p50:pct(intervals,.5),p95:pct(intervals,.95),
      p99:pct(intervals,.99),max:pct(intervals,1),calls:Math.round(calls/frames),
      poseErrorMm:[.5,.95,.99].map(q=>pct(poseError,q)),
      tickHz:hz(timing.steps-before.steps),tx:hz(tx/(count-1)),rx:hz(rx/(count-1)),roundTrip95:pct(roundTrips,.95),
@@ -137,9 +163,13 @@ const assert=require('node:assert/strict');
     sample.released={...renderer.info.memory,programs:renderer.info.programs.length};
     if(onlineRemoteCars.length||onlineTickerActive||APEX_DIAGNOSTICS().lastFault||!Number.isFinite(pl.spd))throw Error('Bad state on exit');
     return sample;
-   },{count,track,condition,quality,frames,recover});
+   },{count,track,condition,quality,frames,recover,capped});
    console.log(JSON.stringify(result));
    assert.equal(result.visible,count-1);assert(result.rx>0&&result.tx>0);
+   if(capped){
+    assert.equal(result.work.ground,frames*(count-1),'one remote chassis fit per displayed frame');
+    assert.equal(result.work.pose,result.work.ground,'driver and chassis share the same draw');
+   }
    assert(result.poseErrorMm.every(Number.isFinite));
    assert.deepEqual(errors,[]);
   }

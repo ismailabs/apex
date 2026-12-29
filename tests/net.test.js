@@ -112,6 +112,47 @@ assert(remote.linkLost&&remote.disconnected&&marker.visible);
 receiveOnlineSnapshot(remote.id,reconnectedPkt);
 assert(!remote.linkLost&&!remote.disconnected&&!marker.visible);
 
+// A reordered packet may complete a future interpolation interval. It
+// must never replace the live lap, connection time or newest effect flags.
+{
+ const dt=1000/120,ring=remote.snapshots=codec.createSnapshotBuffer(5,{tickMs:dt});
+ const packet=(seq,brake=false,x=seq*.5)=>codec.encodeInto(codec.createPacket(),seq,x,0,0,0,60,0,
+   seq>=10?2:1,seq,{brake,onTrack:true});
+ const send=seq=>{now=1000+seq*dt;receiveOnlineSnapshot(remote.id,packet(seq))};
+ for(const seq of [1,2,3,4,6,10])send(seq);
+ const stamp=remote.lastPacket;
+ remote.disconnected=marker.visible=true;
+ now+=3;
+ receiveOnlineSnapshot(remote.id,packet(8,true));
+ receiveOnlineSnapshot(remote.id,packet(7));
+ assert.equal(ring.getStats().backfilledCount,2);
+ assert.equal(ring.getStats().receivedCount,8);
+ assert.equal(ring.count,5);
+ assert.equal(ring.lastSeq,10);assert.equal(ring.lastArrivalTime,stamp);
+ assert.equal(ring.latestEffects,0);assert.equal(ring.latestLap,2);
+ assert.equal(names[0].laps,2);assert.equal(names[0].idx,10);
+ assert.equal(remote.lastPacket,stamp);assert(remote.disconnected&&marker.visible);
+ const pose=codec.createPacket();
+ for(const seq of [4,6,7,8]){
+  assert(ring.sample(1000+(seq+.25)*dt,pose));
+  assert.equal(pose[0],seq);assert.equal(pose[8],seq);
+  assert.equal(ring.sampledEffects,seq===8?1:0);
+ }
+ assert(!ring.push(packet(8),now),'duplicate in history');
+ assert(!ring.push(packet(5),now),'already shown');
+ assert(!ring.push(packet(9,false,NaN),now),'invalid position');
+ send(13);
+ assert(!ring.push(packet(11,false,200),now),'invalid discontinuity');
+ assert(!ring.push(packet(12),now+500),'expired history');
+ assert(ring.push(packet(11),now+1));
+ assert(ring.sample(1000+11.5*dt,pose));
+ assert.equal(pose[0],11);
+ assert.equal(ring.getStats().backfilledCount,3);
+ ring.reset();
+ assert.equal(ring.getStats().backfilledCount,0);
+ assert(!ring.count);
+}
+
 // 4. Ten-sample ring interpolation, wrapped yaw interpolation, capped extrapolation and hold
 const ring = codec.createSnapshotBuffer(10);
 const sample = (seq, x, yaw, lap = 1, idx = 100) => {

@@ -134,6 +134,18 @@ const {database,id}=require('./driver-db-qa');
       pass(pl2,200.8);
       if(Driver.data.laps.sepang.ms!==100800)throw Error('P2 did not improve');
       if(pl.m.finish!==ApexDriver.colours[0]||pl2.m.finish!==ApexDriver.colours[4])throw Error('Shared paint');
+      const finish=pl.m.midCar.material;
+      if(pl.m.rain===pl2.m.rain||finish.color.getHex()!==0xd1d2d6)throw Error('Shared lights or tinted finish');
+      for(const {m} of [pl,pl2]){
+        const paint=new THREE.Color(m.finish);
+        for(const part of [m.midCar,m.distant.children[0]]){
+          const colours=part.geometry.attributes.color,entry=m.paintParts.buffers.find(b=>b.attribute===colours);
+          if(part.material!==finish||!entry?.indices.length)throw Error('Missing distance paint');
+          const pixel=new THREE.Color();
+          for(const i of entry.indices)if(pixel.fromBufferAttribute(colours,i).getHex()!==paint.getHex())
+            throw Error('Wrong distance colour for '+m.carId);
+        }
+      }
     });
     await p.evaluate(()=>{quitToHome();setMode(false)});
     await p.reload({waitUntil:'domcontentloaded'});await ready();await p.waitForSelector('#loginPrompt');
@@ -166,8 +178,15 @@ const {database,id}=require('./driver-db-qa');
       const values=await p.evaluate(sel=>[...document.querySelector(sel).children].map(el=>{el.click();return el.getAttribute('aria-pressed')}),selector);
       assert.equal(values.length,n);assert(values.every(x=>x==='true'));
     }
-    await click('#badgeIcons [aria-label="Helmet"]');await click('#badgeColours [aria-label="Blue"]');
+    await click('#badgeIcons [aria-label="Racing stripes"]');await click('#badgeColours [aria-label="Yellow"]');
     await click('#saveDriver');await saved();await snap('profile');
+    const centred=()=>p.evaluate(()=>{
+      const badge=document.querySelector('#profileBtn .badge');
+      const b=badge.getBoundingClientRect(),s=badge.querySelector('svg').getBoundingClientRect();
+      return s.width>0&&Math.abs(b.left+b.width/2-s.left-s.width/2)<.6&&Math.abs(b.top+b.height/2-s.top-s.height/2)<.6;
+    });
+    assert(await centred(),'navigation badge must centre the icon');
+    assert(await p.evaluate(()=>$('bigBadge').innerHTML===$('profileBtn').querySelector('.badge').outerHTML));
     assert(await p.isHidden('#editDriver'));await click('#editProfile');await p.evaluate(()=>{window.failSave=true});await p.fill('#driverName','Mika');await click('#saveDriver');
     await p.waitForSelector('#retryDriver');await p.evaluate(()=>{window.failSave=false});await click('#retryDriver');await saved();
     assert.equal(await p.evaluate(()=>Driver.profile.name),'Mika');
@@ -182,9 +201,14 @@ const {database,id}=require('./driver-db-qa');
     for(let i=0;i<8;i++){
       await p.locator('#trackRail button').nth(i).click();
       assert.equal(await p.locator('.medal').count(),3);
+      const winner=p.locator('.lapRow').first();
+      const name=await winner.locator('strong').textContent();
+      assert(name&&!(await p.locator('#trackRail').textContent()).includes(name));
+      assert.equal(await p.locator('#trackRail button').nth(i).locator('b').textContent(),await winner.locator('b').last().textContent());
     }
     await p.locator('#trackRail button').nth(1).click();await snap('leaderboard');
     await p.setViewportSize({width:640,height:360});await snap('small-board');
+    assert(await centred(),'compact navigation badge must centre the icon');
     await click('#backDriver');await click('#profileBtn');await snap('small-profile');
     await click('#driverOut');await p.waitForFunction(()=>!Driver.id);
     await click('#modeSingleBtn');

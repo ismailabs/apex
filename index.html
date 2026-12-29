@@ -259,7 +259,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 #recovery::backdrop{background:rgba(5,9,14,.86)}
 #recovery p{margin:0 0 16px}
 </style>
-<link href="garage.css?v=42" rel="stylesheet">
+<link href="garage.css?v=43" rel="stylesheet">
 </head>
 <body>
 <div id="loading">
@@ -292,6 +292,23 @@ const Loading=(()=>{
    screen.hidden=true;
   }
  }
+ // An animation callback can arrive while the GPU is still processing the
+ // starting grid. Wait asynchronously before starting the local clock.
+ // Online races already have a shared start time and must join immediately.
+ async function waitForGrid(id){
+  const gl=renderer.getContext(),info=renderer.info;
+  if(!renderer.capabilities.isWebGL2||gl.isContextLost())return;
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!sync)return;
+  const deadline=performance.now()+1500;
+  try{
+   gl.flush();
+   while(id===ticket&&!failed&&!gl.isContextLost()&&performance.now()<deadline){
+    await nextFrame();
+    if(renderer.info!==info||gl.isContextLost()||gl.clientWaitSync(sync,0,0)!==gl.TIMEOUT_EXPIRED)break;
+   }
+  }finally{if(renderer.info===info&&!gl.isContextLost())gl.deleteSync(sync)}
+ }
  // Units are completed tasks, never elapsed time or an estimated download speed.
  async function run(text,jobs,build){
   const id=++ticket,total=jobs.length+2;
@@ -301,7 +318,16 @@ const Loading=(()=>{
    let start=performance.now(),done=0;
    for(const job of jobs){
     if(id!==ticket)return false;
-    job();progress(++done,total);
+    const steps=job();
+    // Shader preparation yields completed fractions of one loading job.
+    // Check the clock between meshes, including in a single large circuit.
+    if(steps?.next)for(const fraction of steps){
+     if(performance.now()-start<8)continue;
+     progress(done+fraction,total);
+     await nextFrame();start=performance.now();
+     if(id!==ticket)return false;
+    }
+    progress(++done,total);
     if(performance.now()-start>=8){
      await nextFrame();start=performance.now();
     }
@@ -311,7 +337,10 @@ const Loading=(()=>{
    if(id!==ticket)return false;
    progress(++done,total);
    // Submit the first frame with the real race materials before uncovering it.
-   if(S!=='menu'){primeCockpitViews();renderer.info.reset();render(0)}
+   if(S!=='menu'){
+    primeCockpitViews();renderer.info.reset();render(0);
+    if(!onlineRaceMode)await waitForGrid(id);
+   }
    else Garage.render();
    await finish(id);
    return result;
@@ -621,7 +650,7 @@ const Loading=(()=>{
 <script src="environment.js?v=42"></script>
 <script src="trackside.js?v=35"></script>
 <script src="maps.js?v=42"></script>
-<script src="net-codec.js?v=42"></script>
+<script src="net-codec.js?v=46"></script>
 <script>
 'use strict';
 Loading.complete('routes');
@@ -952,7 +981,7 @@ function loadMap(i,condition){
 </script>
 <script>Loading.complete('renderer')</script>
 <script src="driver.js?v=40"></script>
-<script src="vehicles.js?v=42"></script>
+<script src="vehicles.js?v=43"></script>
 <script src="effects.js?v=40"></script>
 <script>
 // Presentation order is independent of the roster indices used for saved
@@ -1366,8 +1395,11 @@ function syncOnlineRemoteCollisionState(now){
   applyRemoteSample(r);
  }
 }
-function updateOnlineRemoteCars(now,dt=0){
- const maxDelaySlew=Math.max(.5,dt*15);
+function updateOnlineRemoteCars(now,dt=0,draw=true){
+ // Collision sampling used the previous delay. Keep the next correction
+ // within half a millisecond even after a stall, and at most 3% of elapsed
+ // time so high-refresh screens don't speed up or slow down remote cars.
+ const maxDelaySlew=Math.min(.5,dt*30);
  for(let ri=0;ri<onlineRemoteCars.length;ri++){const r=onlineRemoteCars[ri];
   const stale=!r.done&&!r.dnf&&remoteStale(r,now);
   if(stale!==r.disconnected){r.disconnected=stale;r.marker.visible=stale}
@@ -1398,7 +1430,9 @@ function updateOnlineRemoteCars(now,dt=0){
   }
   r.visualTime=sampleTime;
   r.idx=clamp(Math.round(r.renderData[8]),0,N-1);
-  r.visY=groundModel(r.model,r.visX,r.visZ,r.visA,r.idx);
+  // Keep interpolation and distance-based effects continuous between
+  // draws. Only a visible frame needs the four road samples and rig pose.
+  if(draw)r.visY=groundModel(r.model,r.visX,r.visZ,r.visA,r.idx);
 
   if(dt>0&&!stale&&!r.paused&&!r.dnf){
    const flags=r.snapshots.sampledEffects,before=r.vf||0;
@@ -1409,9 +1443,11 @@ function updateOnlineRemoteCars(now,dt=0){
   if(dt>0&&!stale&&!r.paused&&!r.dnf&&r.model.wheels){
    for(const w of r.model.wheels)if(!(r.hb&&w.userData.rear))w.rotation.z-=r.vf/w.userData.r*dt;
   }
-  if(r.model.pivots){const stA=-r.st*(.42-Math.min(r.spd,70)*.0032);for(const p of r.model.pivots)p.rotation.y=stA}
   animateAero(r.model,r.spd,r.brake,dt);
-  HC.poseDriver(r.model,r.st*WHEEL_LOCK,r.st,r.brake?-1:0);
+  if(draw){
+   if(r.model.pivots){const stA=-r.st*(.42-Math.min(r.spd,70)*.0032);for(const p of r.model.pivots)p.rotation.y=stA}
+   HC.poseDriver(r.model,r.st*WHEEL_LOCK,r.st,r.brake?-1:0);
+  }
   if(multiplayerDebug){
    const dr=multiplayerDebug.remotes[r.id];
    if(dr){dr.jitterMs=Number(r.snapshots.jitterMs.toFixed(1));dr.playoutDelayMs=Math.round(r.playoutDelayMs)}
@@ -1550,6 +1586,8 @@ function syncRoomFinishState(players,finishDeadlinePerf,forceEnd=false){
 function receiveOnlineSnapshot(userId,data){
  let r=null;for(let i=0;i<onlineRemoteCars.length;i++)if(onlineRemoteCars[i].id===userId){r=onlineRemoteCars[i];break}
  const arrivalTime=performance.now();if(!r||!data||!r.snapshots.push(data,arrivalTime)){if(multiplayerDebug){const stats=multiplayerDebug.remotes[userId]||(multiplayerDebug.remotes[userId]={sent:0,received:0,rejected:0,lastSnapshotAt:0,txPerSecond:0,rxPerSecond:0,rejectPerSecond:0});stats.rejected++;stats.lastReject=!r?'unknown userId':'invalid/old snapshot'}return}
+ // Filling an older interpolation gap doesn't establish a live connection.
+ if(data[0]!==r.snapshots.lastSeq)return;
  // The simulation can resume before another animation frame is scheduled.
  // Only an accepted snapshot clears the link warning.
  r.linkLost=false;r.lastPacket=arrivalTime;
@@ -3615,24 +3653,51 @@ $('gyroSens').oninput=e=>{GYRO.sens=Number(e.target.value);GYRO.savePrefs();GYRO
 $('gyroAssist').onchange=e=>{GYRO.assist=Number(e.target.value);GYRO.savePrefs();GYRO.syncUI()};
 $('gyroAuto').onchange=e=>{GYRO.autoGas=e.target.checked;GYRO.savePrefs();GYRO.syncUI()};
 
-// A rival can first enter the close view several seconds into a race.
-// Compile its materials behind the loader, including the hidden detail
-// meshes, with the actual light count, fog and shadow settings. This avoids
-// compiling the entire course, garage and unused cars for a small race.
-const warmedCars=new WeakMap();
+// r128 compile() misses the shadow pass. A wet or night race can start
+// without shadows and enable them during an Auto upgrade. Exercise both
+// depth shaders once per context while the loader is covering the screen.
+const warmedShadows=new WeakSet();
+function primeAutoShadows(){
+ const {info,shadowMap}=renderer;
+ if(Graphics.prefs.quality!=='Auto'||Graphics.level()!==0||!(weather.wet||weather.night)||
+    warmedShadows.has(info)||renderer.getContext().isContextLost())return;
+ const preview=new THREE.Scene(),light=new THREE.DirectionalLight();
+ light.position.set(0,0,3);light.castShadow=true;light.shadow.mapSize.set(4,4);
+ const plane=new THREE.PlaneGeometry(1,1),mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+ const single=new THREE.Mesh(plane,mat),instances=new THREE.InstancedMesh(plane,mat,1);
+ instances.setMatrixAt(0,single.matrix);instances.frustumCulled=true;
+ single.castShadow=instances.castShadow=true;
+ preview.add(light,single,instances);
+ // Only the light sees these planes. Leave the colour buffer untouched.
+ const eye=new THREE.OrthographicCamera(-1,1,1,-1,.1,1);eye.position.z=3;
+ const {enabled,autoUpdate}=shadowMap,{autoClear}=renderer,target=renderer.getRenderTarget();
+ try{
+  shadowMap.enabled=shadowMap.autoUpdate=true;renderer.autoClear=false;
+  renderer.render(preview,eye);
+  if(!renderer.getContext().isContextLost())warmedShadows.add(info);
+ }finally{
+  renderer.setRenderTarget(target);renderer.autoClear=autoClear;
+  shadowMap.enabled=enabled;shadowMap.autoUpdate=autoUpdate;
+  light.shadow.map?.dispose();instances.dispose();plane.dispose();mat.dispose();
+ }
+}
+// A rival or a trackside material can first enter a mirror several seconds
+// into a race. Prepare them with the actual lights, fog and shadow states.
+const warmedCars=new WeakMap(),warmedTracks=new WeakMap();
 function gridJobs(jobs,plan){
  const unique=new Map();
  plan.forEach(({pool,i})=>{
   if(Object.getOwnPropertyDescriptor(pool,i).get)jobs.push(()=>pool[i]);
   if(!unique.has(i))unique.set(i,pool);
  });
- if(!unique.size)return;
+ jobs.push(primeAutoShadows);
  let preview;
- for(const [i,pool] of unique)jobs.push(()=>{
+ function* compileGridObject(root,id,cache){
   if(renderer.getContext().isContextLost())return;
   // r128 replaces renderer.info when it recreates the GL caches.
-  let done=warmedCars.get(renderer.info);
-  if(!done){done=new Set();warmedCars.set(renderer.info,done)}
+  const info=renderer.info;
+  let done=cache.get(info);
+  if(!done){done=new Set();cache.set(info,done)}
   const shadows=renderer.shadowMap,{enabled,type}=shadows;
   // Auto can switch on sun shadows mid-lap in rain or at night. r128
   // needs different programs for these states, including in the mirrors.
@@ -3643,23 +3708,38 @@ function gridJobs(jobs,plan){
    if(Graphics.level()>=2)variants.push([true,type===THREE.PCFShadowMap?THREE.PCFSoftShadowMap:THREE.PCFShadowMap]);
   }
   variants.push([enabled,type]);
-  let changed=false;
-  try{
-   for(const [on,filter] of variants){
-    const key=i+':'+(on?filter:'off');
-    if(done.has(key)&&!changed)continue;
-    if(!preview){
-     preview=new THREE.Scene();preview.fog=scene.fog;
-     // compile() only traverses the references. Keep their real scene parents.
-     preview.children.push(hemiLight,ambLight,sun);
-    }
-    shadows.enabled=on;shadows.type=filter;
-    preview.children.push(pool[i].group);
-    try{renderer.compile(preview,camera);done.add(key);changed=true}
-    finally{preview.children.pop()}
+  let parts;
+  for(let i=0;i<variants.length;i++){
+   const [on,filter]=variants[i],key=id+':'+(on?filter:'off');
+   if(done.has(key)&&!parts)continue;
+   if(!preview){
+    preview=new THREE.Scene();preview.fog=scene.fog;
+    preview.children.push(hemiLight,ambLight,sun);
    }
-  }finally{shadows.enabled=enabled;shadows.type=type}
+   if(!parts){
+    parts=[];
+    root.traverse(o=>{if(o.material)parts.push(o)});
+   }
+   for(let j=0;j<parts.length;j++){
+    if(renderer.info!==info||renderer.getContext().isContextLost())return;
+    // Compile references without reparenting them. Restore the real shadow
+    // state before yielding to the loader, even on a compiler failure.
+    shadows.enabled=on;shadows.type=filter;
+    preview.children.push(parts[j]);
+    try{renderer.compile(preview,camera)}
+    finally{preview.children.pop();shadows.enabled=enabled;shadows.type=type}
+    yield (i+(j+1)/parts.length)/variants.length;
+   }
+   done.add(key);
+  }
+ }
+ jobs.push(()=>{
+  // Each circuit rebuild gets a new disposal list, including on weather changes.
+  let cache=warmedTracks.get(disposeList);
+  if(!cache){cache=new WeakMap();warmedTracks.set(disposeList,cache)}
+  return compileGridObject(mapGroup,'track',cache);
  });
+ for(const [i,pool] of unique)jobs.push(()=>compileGridObject(pool[i].group,i,warmedCars));
 }
 // Ask for motion access first: iOS only allows the prompt directly from a tap.
 function loadRace(){
@@ -3830,8 +3910,15 @@ function render(dt){
   const aTop=W/Math.max(1,hTop),aBot=W/Math.max(1,hBot);
   if(Math.abs(camera.aspect-aTop)>.001){camera.aspect=aTop;camera.updateProjectionMatrix()}
   if(Math.abs(camera2.aspect-aBot)>.001){camera2.aspect=aBot;camera2.updateProjectionMatrix()}
-  renderer.autoClear=false;renderer.setScissorTest(true);
-  renderer.setViewport(0,hBot,W,hTop);renderer.setScissor(0,hBot,W,hTop);renderer.clear();
+  // The views have disjoint colour and depth regions. Clear both at once
+  // before scissoring so the GPU can use its whole-buffer clear path.
+  renderer.autoClear=false;renderer.setScissorTest(false);renderer.clear();
+  renderer.setScissorTest(true);
+  // r128 floors each scaled viewport component. Give the top view every
+  // row left by the bottom one, aiming inside the final pixel when scaling
+  // back to logical units so floating-point rounding cannot drop a row.
+  const topRows=cv.height-Math.floor(hBot*pr),topViewport=(topRows+.5)/pr;
+  renderer.setViewport(0,hBot,W,topViewport);renderer.setScissor(0,hBot,W,topViewport);
 
   const cs=camStates[0];
   if(cs.target!==focus){restoreInterior(cs.target);cs.target=focus;cs.snap=true}
@@ -3841,7 +3928,7 @@ function render(dt){
   renderPrimary(camera);
   restoreInterior(pl);
   vehicleView(pl2,1,camera2);
-  renderer.setViewport(0,0,W,hBot);renderer.setScissor(0,0,W,hBot);renderer.clear();
+  renderer.setViewport(0,0,W,hBot);renderer.setScissor(0,0,W,hBot);
   updateCameraFor(dt,camera2,pl2,camStates[1]);
   // Both drivers see the same shadow map when they occupy its central area.
   const reuseShadow=Math.hypot(pl.x-pl2.x,pl.z-pl2.z)<22;
@@ -4015,13 +4102,16 @@ function advanceFrame(t){
   if(onlineRaceMode){
    // Also service due ticks before drawing if the browser delayed the timer.
    runOnlineTick();
-   updateOnlineRemoteCars(performance.now(),(S==='race'||S==='end')?dt:0);
-   if(onlineSpectating&&t-lastSpectateStandingsAt>=250)renderSpectateStandings();
   }else if(S!=='menu'){
    runLocalTicks(elapsed);
   }
   const capped=S!=='menu'&&Graphics.stats.target===30;
-  if(!capped||t>=nextDraw-1){
+  const draw=!capped||t>=nextDraw-1;
+  if(onlineRaceMode){
+   updateOnlineRemoteCars(performance.now(),(S==='race'||S==='end')?dt:0,draw);
+   if(onlineSpectating&&t-lastSpectateStandingsAt>=250)renderSpectateStandings();
+  }
+  if(draw){
    const renderMs=Math.max(0,t-lastDraw),renderDt=Math.min(.1,renderMs/1000);
    nextDraw=capped?(t-nextDraw>31?t:nextDraw)+1000/30:t;
    lastDraw=t;
@@ -4205,7 +4295,7 @@ if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);Loading.complete('controls');
 </script>
 <script src="garage.js?v=42"></script>
-<script src="paddock.js?v=41"></script>
+<script src="paddock.js?v=43"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -4269,7 +4359,7 @@ requestAnimationFrame(()=>{
 const directFile=location.protocol==='file:';
 let onlineAvailable=false;
 if(!directFile){
- try{await import('./lobby-ui.js?v=42');onlineAvailable=true}
+ try{await import('./lobby-ui.js?v=43');onlineAvailable=true}
  catch(error){console.warn('Online play unavailable',error);Paddock.session(null)}
 }
 if(!onlineAvailable){

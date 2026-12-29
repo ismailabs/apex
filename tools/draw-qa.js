@@ -2,6 +2,7 @@
 // Compare the same stopped race from both cockpits. Only switch how the
 // original terrain triangles, contact planes and landmarks are submitted.
 // APEX_SCENERY=1 instead compares per-cell submissions with the view cache.
+// APEX_MATERIALS=1 compares independent and shared baked vehicle finishes.
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 (async()=>{
@@ -23,10 +24,11 @@ const assert=require('node:assert/strict');
   });
   await page.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.APEX_MULTIPLAYER&&!Loading.active);
-  const scenery=process.env.APEX_SCENERY==='1';
-  const defaults=scenery?await page.evaluate(()=>APEX_MAPS.LIST.map(m=>m.id).join(',')):'sepang,monaco,spa,silverstone';
+  const materials=process.env.APEX_MATERIALS==='1',scenery=!materials&&process.env.APEX_SCENERY==='1';
+  const defaults=scenery||materials?await page.evaluate(()=>APEX_MAPS.LIST.map(m=>m.id).join(',')):'sepang,monaco,spa,silverstone';
   for(const track of (process.env.APEX_TRACKS||defaults).split(',')){
-   const result=await page.evaluate(async({track,frames,scenery,quality})=>{
+   const result=await page.evaluate(async({track,frames,scenery,materials,quality})=>{
+    const paired=scenery||materials;
     if(S!=='menu')quitToHome();
     const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
     Graphics.prefs.quality=quality;Graphics.save('quality');
@@ -34,7 +36,7 @@ const assert=require('node:assert/strict');
     $('condition').value='nightRain';$('splitRivals').value='ai';$('splitRivals').onchange();
     MIR.p1=MIR.p2=true;setCamFor(0,CAM_COCKPIT);setCamFor(1,CAM_COCKPIT);
     const singles=[],merged=[],combine=Graphics.batchLandmarks;
-    if(!scenery)Graphics.batchLandmarks=landmarks=>{
+    if(!paired)Graphics.batchLandmarks=landmarks=>{
      const inputs=landmarks.groups.flatMap(root=>root.children.map(mesh=>({root,mesh})));
      combine(landmarks);
      for(const {root,mesh} of inputs)if(!mesh.parent){
@@ -44,12 +46,12 @@ const assert=require('node:assert/strict');
     };
     try{await loadRace()}finally{Graphics.batchLandmarks=combine}
     paused=true;S='race';
-    if(!scenery&&track==='monaco'){
+    if(!paired&&track==='monaco'){
      const size=meshes=>meshes.reduce((sum,m)=>sum+(m.geometry.index||m.geometry.attributes.position).count,0);
      if(!merged.length||merged.length>=singles.length||size(merged)!==size(singles))throw Error('Landmark geometry changed');
     }
     let tiles,base;
-    if(!scenery){
+    if(!paired){
      tiles=mapGroup.getObjectByName('Terrain');
      const first=tiles.children[0],original=disposeList.find(g=>g.attributes?.position===first.geometry.attributes.position);
      base=new THREE.Mesh(original,first.material);base.receiveShadow=true;
@@ -95,10 +97,15 @@ const assert=require('node:assert/strict');
      }
      return exercised;
     }
+    const parts=materials?cars.flatMap(c=>[c.m.midCar,c.m.distant.children[0]]):[];
+    const finish=parts[0]?.material,copies=parts.map(m=>m.material.clone());
+    if(materials&&(parts.length!==64||parts.some(m=>m.material!==finish)))throw Error('Unshared grid finish');
     let bothMirrors=false;
     function draw(mode){
-     if(scenery){
-      Graphics.renderScene=typeof mode==='function'?mode:mode?cached:individualCells;
+     if(paired){
+      if(materials){
+       for(let i=0;i<parts.length;i++)parts[i].material=mode?finish:copies[i];
+      }else Graphics.renderScene=typeof mode==='function'?mode:mode?cached:individualCells;
       MIR.last.c=0;MIR.last.c1=bothMirrors?0:performance.now();
       renderer.info.reset();render(0);
       return;
@@ -158,7 +165,7 @@ const assert=require('node:assert/strict');
      const ms=times.map(a=>+a.sort((x,y)=>x-y)[5].toFixed(3));
      return {...comparison,ms};
     }
-    const modes=scenery?2:merged.length?5:4;
+    const modes=paired?2:merged.length?5:4;
     const timings=Array.from({length:modes},()=>({cpu:[],gpu:[]})),pending=[];
     const flush=()=>{
      if(!pending.length)return;
@@ -175,7 +182,17 @@ const assert=require('node:assert/strict');
      const recovered=scenery&&checkBatchRecovery();
      const ref=pixels(0);
      for(let mode=0;mode<modes;mode++){
-      Object.assign(timings[mode],compare(ref,pixels(mode)),{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+      // Count material switches outside the timed loop.
+      const submit=renderer.renderBufferDirect;
+      let last,changes=0;
+      if(materials)renderer.renderBufferDirect=function(...args){
+       if(args[3]!==last){last=args[3];changes++}
+       return submit.apply(this,args);
+      };
+      try{
+       Object.assign(timings[mode],compare(ref,pixels(mode)),{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+       if(materials)timings[mode].changes=changes;
+      }finally{renderer.renderBufferDirect=submit}
      }
      for(let i=0;i<frames*modes;i++){
       await new Promise(requestAnimationFrame);
@@ -201,20 +218,21 @@ const assert=require('node:assert/strict');
       }
       return writes;
      }
-     bothMirrors=scenery;
-     if(scenery||merged.length)for(let k=0;k<12;k++){
+     bothMirrors=paired;
+     if(paired||merged.length)for(let k=0;k<12;k++){
       for(const c of [pl,pl2]){
-       const slot=c===pl?0:1,offset=scenery&&k%2?Math.floor(P.length/2):5;
+       const slot=c===pl?0:1,offset=paired&&k%2?Math.floor(P.length/2):5;
        const i=(Math.round(P.length*(k+.5)/12)+slot*offset)%P.length;
        Object.assign(c,{idx:i,x:P[i][0],z:P[i][1],a:T[i]+slot*Math.PI});
        syncModel(c);camStates[slot].snap=true;
       }
-      if(scenery){
+      if(paired){
        draw(0);draw(1);
        const first=pixels(0),n=renderer.info.render.triangles;
        const second=pixels(1),view=compare(first,second);
        views.push(view);
-       if(renderer.info.render.triangles!==n)throw Error('Cell visibility changed at '+track+' '+k);
+       if(renderer.info.render.triangles!==n)throw Error('Triangle count changed at '+track+' '+k);
+       if(materials)continue;
        // The two mirrors share a camera object, but face different scenery.
        // Redrawing all four fixed views should reuse every instance buffer.
        const before=instanceWrites();
@@ -233,11 +251,13 @@ const assert=require('node:assert/strict');
        draw(4);draw(3);views.push(compare(pixels(3),pixels(4)));
       }
      }
-     if(scenery)return {track,quality,recovered,glError:gl.getError(),timings,views};
+     if(paired)return {track,quality,recovered,glError:gl.getError(),timings,views};
      const rigs=checkVehicleViews();
      return {track,tiles:tiles.children.length,landmarks:[singles.length,merged.length],glError:gl.getError(),timings,views,rigs};
     }finally{
      Graphics.renderScene=cached;
+     for(const part of parts)part.material=finish;
+     for(const m of copies)m.dispose();
      if(tiles){updateGridShadows=batch;tiles.visible=true;mapGroup.remove(base)}
      for(const mesh of singles){
       mesh.parent.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();
@@ -245,11 +265,19 @@ const assert=require('node:assert/strict');
      for(const mesh of merged)mesh.visible=true;
      paused=false;quitToHome();
     }
-   },{track,frames:Number(process.env.APEX_FRAMES||40),scenery,quality:process.env.APEX_QUALITY||'Medium'});
+   },{track,frames:Number(process.env.APEX_FRAMES||40),scenery,materials,quality:process.env.APEX_QUALITY||'Medium'});
    console.log(JSON.stringify(result));
    assert.equal(result.glError,0);assert.deepEqual(errors,[]);
    for(const t of result.timings)assert(t.changed<100,'visible difference in '+track);
-   if(scenery){
+   if(materials){
+    const [before,after]=result.timings;
+    assert.equal(before.triangles,after.triangles);
+    assert.equal(before.calls,after.calls);
+    assert(after.changes<before.changes,'expected fewer material changes on '+track);
+    // Changing the opaque sort order can break equal-depth ties differently.
+    // Count all differing pixels, including single-level rounding.
+    for(const v of [after,...result.views])assert(v.different<=3,'vehicle colour changed on '+track);
+   }else if(scenery){
     const [before,after]=result.timings;
     assert.equal(before.triangles,after.triangles);
     assert(after.calls<=before.calls);

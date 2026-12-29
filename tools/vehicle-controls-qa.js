@@ -140,6 +140,39 @@ const assert=require('node:assert/strict'),path=require('node:path');
   assert.deepEqual(result,{count:32,unique:32,independent:true,restored:true,ply:true,wing:true,mask:true});
   await shot('split-view');
   console.log(result);
+  // Three floors the two viewport heights separately. Check the actual GL
+  // buffer after scaling, including odd heights and a one-pixel remainder.
+  for(const [width,height,quality] of [[1024,561,'Low'],[1350,630,'Low'],[1365,767,'Medium'],[2560,1080,'Low']]){
+   await p.setViewportSize({width,height});
+   const frame=await p.evaluate(quality=>{
+    Graphics.prefs.quality=quality;Graphics.save('quality');
+    const gl=renderer.getContext(),draw=renderer.render,clear=renderer.clear;
+    const views=[],clears=[];
+    renderer.render=function(layer,cam){
+     if(layer===scene&&!this.getRenderTarget()){
+      views.push({player:cam===camera?1:cam===camera2?2:0,
+       viewport:[...gl.getParameter(gl.VIEWPORT)],box:[...gl.getParameter(gl.SCISSOR_BOX)],
+       clipped:gl.isEnabled(gl.SCISSOR_TEST)});
+     }
+     return draw.apply(this,arguments);
+    };
+    renderer.clear=function(){
+     if(!this.getRenderTarget())clears.push(gl.isEnabled(gl.SCISSOR_TEST));
+     return clear.apply(this,arguments);
+    };
+    try{render(0)}finally{renderer.render=draw;renderer.clear=clear}
+    return {views,clears,w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,error:gl.getError()};
+   },quality);
+   const {views,clears,w,h}=frame;
+   assert.equal(frame.error,0);
+   assert.deepEqual(views.map(v=>v.player),[1,2]);
+   for(const v of views){assert(v.clipped);assert.deepEqual(v.box,v.viewport)}
+   const divider=views[1].viewport[3];
+   assert.deepEqual(views[1].viewport,[0,0,w,divider]);
+   assert.deepEqual(views[0].viewport,[0,divider,w,h-divider],'missing or overlapping split pixels at '+width+'x'+height);
+   assert.deepEqual(clears,[false],'one full canvas clear per frame');
+  }
+  console.log('Split viewports and scissor boxes cover every row at all four sizes');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

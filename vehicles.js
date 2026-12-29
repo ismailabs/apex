@@ -3015,7 +3015,7 @@ function distantShell(id,profile,primary,accent){
  geo.setAttribute('position',new THREE.Float32BufferAttribute(data,3));geo.computeVertexNormals();
  return geo;
 }
-let contactTexture;
+let contactTexture,gridBodyMaterial;
 function refineVehicle(m,id){
   const spec=Dynamics.profiles[id],root=m.group;
   if(m.flap)m.flap.userData.rest=m.flap.rotation.z;
@@ -3173,7 +3173,11 @@ function refineVehicle(m,id){
     geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
     geo.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
-    const result=new THREE.Mesh(geo,new THREE.MeshPhongMaterial({vertexColors:true,color:0xd1d2d6,side:THREE.DoubleSide,shininess:43,specular:0x16181c}));
+    // All baked bodies use the same finish. Share the material so r128 can
+    // keep its uniforms bound across cars. Paint lives in the colour buffer
+    // and the brake lights remain separate meshes with per-car materials.
+    gridBodyMaterial??=new THREE.MeshPhongMaterial({vertexColors:true,color:0xd1d2d6,side:THREE.DoubleSide,shininess:43,specular:0x16181c});
+    const result=new THREE.Mesh(geo,gridBodyMaterial);
     indices.length=pos.length=rgb.length=norm.length=0;
     return result;
   }

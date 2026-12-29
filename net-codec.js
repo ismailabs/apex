@@ -59,6 +59,8 @@
     let latestIndex = 0,latestEffects = 0,sampledEffects = 0;
     let offsetInitialized = false;
     let clockOffsetMs = 0;
+    let bufferingUntil = 0;
+    let priorOffsetMs = -Infinity;
     let lastPlayoutStamp = -Infinity;
     let lastArrivalTime = 0;
     let jitterMs = 0;
@@ -71,6 +73,57 @@
     let expectedCount = 0;
     let outOfOrderCount = 0;
     let duplicateCount = 0;
+    let backfilledCount = 0, sampledThrough = -Infinity;
+
+    function store(index, packet, time) {
+      const base = index * SNAPSHOT_SIZE;
+      for (let i = 0; i < SNAPSHOT_SIZE; i++) values[base + i] = packet[i];
+      times[index] = time;
+      const station = values[base + 8] = Math.floor(packet[8]);
+      effects[index] = Math.round((packet[8] - station) * 2048) & 1023;
+    }
+
+    // WebRTC snapshots are unordered. A late brake or steering change can
+    // still be useful if neither physics nor rendering has entered its gap.
+    // Only fill between two known poses, never across a reset or respawn.
+    function fillGap(packet, arrivalTime) {
+      if (!tickMs || count < 2 || capacity < 3) return false;
+      const seq = packet[0];
+      let next = head;
+      for (let n = 1; n < count; n++) {
+        const prev = (next + capacity - 1) % capacity;
+        const a = prev * SNAPSHOT_SIZE, b = next * SNAPSHOT_SIZE;
+        if (times[prev] < sampledThrough || values[a] === seq) return false;
+        if (values[a] < seq) {
+          const left = seq - values[a], right = values[b] - seq;
+          const stamp = times[prev] + (times[next] - times[prev]) * left / (left + right);
+          if (arrivalTime - stamp > maxDelayMs) return false;
+          for (let side = 0; side < 2; side++) {
+            const base = side ? b : a;
+            const reach = 3 + Math.abs(seq - values[base]) * tickMs * .16;
+            if ((packet[1] - values[base+1]) ** 2 + (packet[2] - values[base+2]) ** 2 +
+                (packet[3] - values[base+3]) ** 2 > reach * reach) return false;
+          }
+          // Shift the newer tail one slot, evicting only the oldest pose
+          // on wrap. Do not change clock, live progress or link freshness.
+          for (let i = head; ; i = (i + capacity - 1) % capacity) {
+            const dest = (i + 1) % capacity;
+            values.copyWithin(dest * SNAPSHOT_SIZE, i * SNAPSHOT_SIZE, (i + 1) * SNAPSHOT_SIZE);
+            times[dest] = times[i];
+            effects[dest] = effects[i];
+            if (i === next) break;
+          }
+          store(next, packet, stamp);
+          head = (head + 1) % capacity;
+          count = Math.min(capacity, count + 1);
+          receivedCount++;
+          backfilledCount++;
+          return true;
+        }
+        next = prev;
+      }
+      return false;
+    }
 
     function copySample(sampleIndex, out) {
       sampledEffects = effects[sampleIndex];
@@ -125,6 +178,7 @@
           lostCount: lost,
           lossRatio: expectedTotal > 0 ? lost / expectedTotal : 0,
           outOfOrderCount,
+          backfilledCount,
           duplicateCount,
           lastArrivalTime,
         };
@@ -135,6 +189,8 @@
         lastSeq = -1;
         offsetInitialized = false;
         clockOffsetMs = 0;
+        bufferingUntil = 0;
+        priorOffsetMs = -Infinity;
         lastPlayoutStamp = -Infinity;
         lastArrivalTime = 0;
         jitterMs = 0;
@@ -145,6 +201,8 @@
         expectedCount = 0;
         outOfOrderCount = 0;
         duplicateCount = 0;
+        backfilledCount = 0;
+        sampledThrough = -Infinity;
         sampledEffects = latestEffects = 0;
         if (resetProgress) {
           latestLap = 0;
@@ -159,21 +217,22 @@
           duplicateCount++;
           return false;
         }
-        if (seq < lastSeq) {
-          outOfOrderCount++;
-          return false;
-        }
         for (let field = 1; field < SNAPSHOT_SIZE; field++) if (!Number.isFinite(snapshot[field])) return false;
         // Keep malformed packets out of the scene, audio graph and race order.
         if (Math.abs(snapshot[1]) > 1e5 || Math.abs(snapshot[2]) > 1e5 || Math.abs(snapshot[3]) > 1e5 ||
             Math.abs(snapshot[4]) > 1e6 || Math.abs(snapshot[5]) > 500 || Math.abs(snapshot[6]) > 1.01 ||
             !Number.isInteger(snapshot[7]) || Math.abs(snapshot[7]) > 100 || snapshot[8] < 0 || snapshot[8] >= 8192) return false;
+        if (seq < lastSeq) {
+          outOfOrderCount++;
+          return fillGap(snapshot, arrivalTime);
+        }
 
         if (tickMs && count) {
           const gap = (seq - lastSeq) * tickMs, previous = head * SNAPSHOT_SIZE;
           // Suspension breaks the sender-to-receiver clock mapping. A reset or
           // respawn also breaks velocity continuity. Never extrapolate that jump.
-          if (gap > 400 || arrivalTime - lastArrivalTime > 400) {
+          if (gap >= 400 || arrivalTime - lastArrivalTime >= 400) {
+            priorOffsetMs = clockOffsetMs;
             count = 0;
             offsetInitialized = false;
             jitterMs = seqDeltaCount = seqDeltaHead = 0;
@@ -189,6 +248,7 @@
           if (!offsetInitialized) {
             offsetInitialized = true;
             clockOffsetMs = rawOffset;
+            bufferingUntil = arrivalTime + minDelayMs;
             playoutTime = arrivalTime;
             expectedCount++;
             receivedCount++;
@@ -197,9 +257,26 @@
             const prevSenderDelta = seqDelta * tickMs;
             const expectedArrival = clockOffsetMs + senderTime;
             const arrivalError = arrivalTime - expectedArrival;
-            // Track minimum-latency floor quickly, positive queuing slowly
-            if (arrivalError < 0) {
-              clockOffsetMs += arrivalError * 0.25;
+            // After a suspension, the first packet may be the oldest in a
+            // queue. While the initial buffer fills, shift its whole timeline
+            // to the earliest observed offset, preserving the tick spacing.
+            if (arrivalError < 0 && arrivalTime < bufferingUntil) {
+              // When the queue catches up to the old clock, keep its floor.
+              // The time spent delivering the batch isn't extra transit time.
+              const offset = rawOffset >= priorOffsetMs && rawOffset - priorOffsetMs <= minDelayMs
+                ? priorOffsetMs : rawOffset;
+              const correction = offset - clockOffsetMs;
+              for (let i = 0; i < count; i++) times[(head - i + capacity) % capacity] += correction;
+              lastPlayoutStamp += correction;
+              clockOffsetMs = offset;
+            } else if (arrivalError < 0) {
+              // Once playback starts, bound corrections in either direction
+              // so a burst can't compress consecutive ticks into a jump.
+              clockOffsetMs += Math.max(arrivalError, -prevSenderDelta) * 0.25;
+            } else if (arrivalError > 120 && lastArrivalTime - lastPlayoutStamp > 120) {
+              // Only follow a large positive shift across separate deliveries.
+              const elapsed = Math.max(0, arrivalTime - lastArrivalTime);
+              clockOffsetMs += Math.min(elapsed, prevSenderDelta, arrivalError - 60) * 0.25;
             } else {
               clockOffsetMs += Math.min(arrivalError, 20) * 0.005;
             }
@@ -226,19 +303,23 @@
                 for (let i = lo; i < hi; i++) sum += seqDeltaSorted[i];
                 iqmStride = sum / Math.max(1, hi - lo);
               }
-              tickIntervalEstimateMs += (iqmStride * tickMs - tickIntervalEstimateMs) * 0.25;
+              // A connection can start capped at 60 or 30 Hz. Seed the
+              // estimate at that cadence instead of counting the deliberately
+              // skipped ticks as lost packets during the first second.
+              if (seqDeltaCount === 1 && (seqDelta === 2 || seqDelta === 4)) {
+                tickIntervalEstimateMs = seqDelta * tickMs;
+              } else {
+                tickIntervalEstimateMs += (iqmStride * tickMs - tickIntervalEstimateMs) * 0.25;
+              }
             }
             const estStride = Math.max(1, tickIntervalEstimateMs / tickMs);
             expectedCount += seqDelta / estStride;
             receivedCount++;
 
             playoutTime = clockOffsetMs + senderTime;
-            // Prevent timeline reversals or runaway lag relative to real arrival
+            // Guard against rounding on long-running clocks.
             if (playoutTime <= lastPlayoutStamp) {
               playoutTime = lastPlayoutStamp + 0.25;
-            } else if (arrivalTime - playoutTime > 120) {
-              clockOffsetMs += (arrivalTime - playoutTime - 60) * 0.25;
-              playoutTime = clockOffsetMs + senderTime;
             }
           }
           lastPlayoutStamp = playoutTime;
@@ -249,18 +330,17 @@
 
         lastArrivalTime = arrivalTime;
         head = (head + 1) % capacity;
-        const base = head * SNAPSHOT_SIZE;
-        for (let field = 0; field < SNAPSHOT_SIZE; field++) values[base + field] = snapshot[field];
-        times[head] = playoutTime;
+        store(head, snapshot, playoutTime);
         count = Math.min(capacity, count + 1);
         lastSeq = seq;
         latestLap = snapshot[7];
-        latestIndex = values[base+8] = Math.floor(snapshot[8]);
-        effects[head] = latestEffects = Math.round((snapshot[8]-latestIndex)*2048)&1023;
+        latestIndex = values[head * SNAPSHOT_SIZE + 8];
+        latestEffects = effects[head];
         return true;
       },
       sample(targetTime, out, maxExtrapolationMs = tickMs > 0 ? 120 : 150) {
-        if (!count || !out || out.length < SNAPSHOT_SIZE) return false;
+        if (!count || !Number.isFinite(targetTime) || !out || out.length < SNAPSHOT_SIZE) return false;
+        sampledThrough = Math.max(sampledThrough, targetTime);
         const oldest = (head - count + 1 + capacity) % capacity;
         if (count === 1 || targetTime <= times[oldest]) {
           copySample(oldest, out);

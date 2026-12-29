@@ -1,3 +1,162 @@
+## Reordered WebRTC snapshots | v46 | local
+
+- [x] A two-client network benchmark with rendering disabled exposed a difference between messages delivered and positions used. With simulated high jitter, the v45 clients received 116.5 snapshots/s per link but could use only 43.5. The receiver discarded 586 reordered packets during the four-second window. The largest displacement under simulated weak Wi-Fi in this run was 2.107 m across 32.1 ms at 67.24 m/s. That displacement was consistent with normal travel. This repeat did not reproduce the earlier 11.61 m jump.
+- [x] The receiver can fill a gap between consecutive, validated poses before that interval has been used. Earlier messages cannot advance live lap progress, reset the connection warning, update the last arrival time or overwrite the latest effect flags. Expired packets, duplicate positions, large discontinuities, invalid data and gaps already sampled by physics or display are rejected. The ring capacity and packet format are unchanged.
+- [x] `node --test tests/net.test.js tests/timing.test.js tests/meta-pwa.test.js` passed 22/22. This includes ring wrap, reconnect, false link recovery and three reproducible one-minute traces at 120 Hz. The traces sample a 32 m/s car through bends at 60 FPS, skipping the first three seconds. A constant climb encodes simulation time independently of the horizontal path. The brake-light check excludes samples within 0.001 ticks of a state boundary to avoid Float32 rounding ambiguity. The error measures interpolation within the buffered timeline, excluding network transit time.
+
+| Synthetic one-way delay and loss | Reordered packets used | Wrong brake samples, v45 → v46 | Position p95, v45 → v46 (mm) |
+|---|---:|---:|---:|
+| 65–115 ms, 4% | 3,096 / 3,096 | 45 → 1 | 3.473 → 0.193 |
+| 20–100 ms, 1% | 4,051 / 4,057 | 61 → 0 | 6.007 → 0.099 |
+| No delay or loss | 0 / 0 | 0 → 0 | 0.077 → 0.077 |
+
+## Online recovery after a packet burst | v45 | local
+
+- [x] Queued snapshots used to shift the estimated sender clock repeatedly during a single delivery. A synthetic 60 m/s car at 120 Hz fell 7.58 m behind the intended buffered position when 32 updates arrived together after a 267 ms gap. The next few samples included a 5.74 m jump in one 8.33 ms tick. Both new timing regressions failed before the fix.
+- [x] The receiver now limits clock corrections using sender and arrival intervals. A second late delivery is needed to make a large positive correction. It also recognises a stream starting at 60 or 30 Hz without counting deliberately skipped ticks as losses. After a suspension the first packet could be the oldest in a large batch. During the initial buffering interval the receiver now shifts all queued timestamps together, preserving their spacing. The wire format remains nine Float32 values. No change to the physics or 120 Hz simulation.
+- [x] `node --test tests/timing.test.js tests/net.test.js tests/meta-pwa.test.js` passed 21/21. The same fixed-delay replay measured a peak error of 0.085 m and a maximum step of 0.52 m after delivery. Tested 20, 32, 44, 48 and 72 queued ticks at 120, 60 and 30 Hz, with simultaneous and 0.25 ms spaced release. Across 30 cases the peak error fell from 35.00 m to 0.193 m. Also tested a persistent 220 ms shift. These figures isolate timestamp errors after the queue drains.
+- [x] The first serial run passed 69/70. Both rendered races passed but a new timing check caught 9 cm between the collision and screen positions after a browser stall. Playback delay now changes by at most 0.5 ms or 3% of elapsed time, whichever is less. Tested adaptive delay at 30, 60 and 120 FPS across all three send rates with 267 and 600 ms of missing updates, with and without a frozen renderer. After delivery, the visible pose and collision sample stayed within 5 cm for a straight 60 m/s drive. A network gap can still cause a visible correction on the first fresh frame. The receiver cannot know the driver's inputs while messages are missing.
+- [x] `node tests/multiplayer-bench.js` initially timed out launching Edge. The benchmark now uses the E2E compatibility flag, catches early exit and bounds browser teardown. A repeat with two clients and rendering disabled received 115.8 updates/s per link, with a 9.6 ms p95 latency on loopback. Forced reconnects completed in 709 and 661 ms. A weak Wi-Fi simulation reported a peak displacement of 11.61 m between timer probes. This metric includes browser stalls and regular driving. The benchmark now records elapsed time and displacement at the actual pose update and distinguishes received and usable snapshots.
+- [x] The v45 recovery run passed context loss, paint restoration, circuit swap, frame retry, reload, simulation stop and bounded diagnostic history. The weather matrix recorded 48 cases across eight circuits.
+- [x] `APEX_GPU=1 APEX_TRIO_TEST=1 APEX_ROOF_TEST=1 APEX_E2E_TRACK=monaco APEX_E2E_WEATHER=nightRain node --test --test-concurrency=1 tests/*.test.js` passed **70/70** with no skips in 191.07 s. This covered the full local coordinator, PeerJS reconnect, resubscription, both profile badges, laps, results, rematch and player removal. Loopback delivered 600/600 packets, p95 latency 3.1 ms. Two rendered Edge clients shared the Intel UHD GPU. Host and guest sent 110 and 98 snapshots/s respectively with no rejections. Frame p50 / p95 / p99 was 33.3 / 50.0 / 116.5 ms at 28 FPS on the host and 16.8 / 34.6 / 49.9 ms at 47 FPS on the guest. The previous run had reached 53 and 54 FPS. The fully rendered comparison remains variable and falls short of the target.
+
+- [x] `node tools/cache-qa.js` tested v42 and v44 upgrading to v45 plus clean installs with 41 offline assets. Direct-file racing, independent split garage paint and illustrated rivals, eight leaderboard rows, driver profile, 140 paint combinations, six fixed liveries, controls, resize and cameras passed.
+
+### Rendered client and synthetic WebRTC opponents
+
+`APEX_TRACK=monaco APEX_WEATHER=nightRain APEX_PLAYERS=2,4,6,8 APEX_QUALITY=Auto APEX_RECOVER=1 APEX_FRAMES=360 node tools/online-stress-qa.js`. One rendered Edge client on Intel UHD Graphics 0x00008A56 D3D11 with independent local WebRTC channels. Counts include the local car. No lost simulation time. Each run verified graphics loss and recovery, resumed traffic and teardown. The first race was slower. These results cannot measure a physical eight-device race, a WAN or a real relay.
+
+| Cars | FPS | Frame p50 / p95 / p99 (ms) | Worst (ms) | Simulation Hz | Round trip p95 (ms) | Pose vs sample p95 (mm) |
+|---:|---:|---|---:|---:|---:|---:|
+| 2 | 43 | 16.7 / 33.4 / 49.9 | 83.2 | 120.4 | 9.7 | 1.9 |
+| 4 | 59.8 | 16.7 / 16.9 / 18 | 33.6 | 120 | 14.4 | 3.9 |
+| 6 | 60 | 16.6 / 16.8 / 17 | 17 | 119.9 | 12.3 | 4.2 |
+| 8 | 60.1 | 16.6 / 17 / 17.5 | 19 | 120 | 18.4 | 4.7 |
+
+## Split-screen rendering | v44 | local
+
+- [x] At 1024 × 561 on Low, Three.js rounded the height of each viewport down to 188 rows in a 377-row buffer, leaving the top row uncovered. Player one now gets all remaining rows after player two. A single full colour and depth clear covers both views before enabling the scissor test.
+- [x] `node tools/vehicle-controls-qa.js` checked actual WebGL viewport and scissor bounds, one full clear and no GL errors at 1024 × 561, 1350 × 630, 1365 × 767 and 2560 × 1080. The first case failed before the fix. The 32 independent cars, camera masks, roof, wing, touch and gyro checks passed in Edge. Touch and rotation used browser emulation.
+- [x] `node tools/cache-qa.js` tested v42 (`c955f8b`) and the local v43 worker upgrading to v44. Fresh install and offline start passed with 41 cached files. `node tools/file-qa.js` covered settings migration, direct launch, restart and Marina Bay.
+- [x] The full serial Node suite passed 67/67 in 222.81 s with no skips. The five-second loopback received 600/600 packets at 1.8 ms p95. Two real Edge clients on the same computer reached only 39 and 30 FPS in Monaco night rain. Frame p50 / p95 / p99 was 16.7 / 66.7 / 282.8 ms and 33.3 / 34.8 / 50.0 ms respectively. Both showed zero rejected packets. Reconnect, results and rematch passed.
+
+### Cost of a split frame
+
+Edge on Intel UHD Graphics 0x00008A56 D3D11 at 1280 × 720. Both cockpits, mirrors, night rain, 32 cars, fixed Medium with shadows. A local A/B probe switched just the clearing strategy. Across 52 paired images at Classic, Monaco, Marina Bay and Sepang, counts of triangles and draw calls matched. A total of 35 pixels differed by one channel level, none by more. Monaco matched exactly. GPU p50 / p95 for its stopped grid moved from 19.96 / 24.03 to 17.09 / 22.47 ms over 52 draws per variant. The other three tracks changed by less than 0.25 ms at the median.
+
+With steering and sound enabled, separate 360-frame Monaco runs timed canvas clears at 1.294 / 1.361 ms before and 0.002 / 0.003 ms after (GPU p50 / p95, 359 and 358 samples). Complete frame p50 / p95 / p99 was 33.3 / 49.9 / 50.5 ms and 33.2 / 33.7 / 50.0 ms respectively. FPS varied from 29.7 to 35.2. Timing queries affect scheduling and machine load varies, so the FPS difference cannot be attributed solely to clearing.
+
+- [x] Rejected two further experiments on the same four grids. Drawing the driver's exterior earlier changed median GPU time by at most 0.12 ms. An extra index buffer skipped 29,012 triangles behind the two Monaco seats and changed median GPU time from 18.25 to 18.10 ms, but Sepang rose from 17.35 to 17.44 ms. Both prototypes matched all 52 image pairs. Neither is in the game.
+
+### Moving wet split races
+
+`APEX_TRACKS=classic,monaco APEX_WEATHER=rain,nightRain APEX_MODES=split APEX_DRIVE=1 APEX_AUDIO=1 node tools/stress-qa.js` with `APEX_QUALITY=Medium APEX_FRAMES=360` and then `APEX_QUALITY=Auto APEX_FRAMES=600`. Each run used the real countdown, 30 warm-up draws and both player cars following the racing line. Zero discarded simulation time across all eight tests including the countdown. The last two columns are the final render scale and shadow state. Auto can change both during a run.
+
+| Preset | Track | Weather | FPS | Frame p50 / p95 / p99 (ms) | Worst (ms) | Scale | Shadows |
+|---|---|---|---:|---|---:|---:|---|
+| Medium | Classic | Rain | 50.5 | 16.7 / 33.4 / 34.4 | 50 | 1 | Yes |
+| Medium | Classic | Night rain | 54.6 | 16.7 / 33.3 / 33.5 | 33.9 | 1 | Yes |
+| Medium | Monaco | Rain | 53.5 | 16.7 / 33.3 / 33.6 | 33.8 | 1 | Yes |
+| Medium | Monaco | Night rain | 58 | 16.7 / 17.2 / 33.4 | 33.6 | 1 | Yes |
+| Auto | Classic | Rain | 59.1 | 16.7 / 17.1 / 33.2 | 34.5 | 0.8069 | Yes |
+| Auto | Classic | Night rain | 56.7 | 16.7 / 33 / 33.3 | 50 | 1 | Yes |
+| Auto | Monaco | Rain | 50.3 | 16.7 / 33.4 / 33.7 | 49.7 | 0.6724 | No |
+| Auto | Monaco | Night rain | 56.4 | 16.7 / 33 / 33.5 | 49.9 | 0.6724 | No |
+
+- [x] A cold Medium repeat in Monaco night rain with `APEX_TRACE=1 APEX_FRAMES=600` averaged 45.6 FPS. Frame p50 / p95 / p99 was 16.7 / 33.5 / 33.8 ms. The worst draw interval was 50.4 ms. GPU p50 / p95 / p99 over 598 returned samples was 15.45 / 20.83 / 23.91 ms. The 16.7 ms target still fails under load.
+- [x] `APEX_PASSES=1` divides the GPU query into non-overlapping segments and totals repeated passes per frame. A separate 360-frame Monaco run measured GPU p50 / p95 of 6.05 / 8.14 ms for player one, 6.49 / 8.25 ms for player two, 2.27 / 3.84 ms on 284 mirror refreshes and 0.74 / 1.31 ms for lens drops. Overall, the instrumented split run averaged 37.2 FPS at 33.2 / 33.7 / 49.7 ms. Solo on the same track averaged 60.1 FPS at 16.6 / 16.9 / 17.2 ms. Use the ordinary frame timer for pacing comparisons.
+
+## Profile badges and online rendering | v43 | local
+
+Base revision `c955f8b` includes the v42 local clock change. The v43 worker updates the garage stylesheet, profile, vehicle and room UI scripts and HTML. Driving physics, the simulation version and snapshot layout are unchanged.
+
+### Profile and lobby checks
+
+- [x] `node tools/driver-qa.js` used a disposable local test store. Each of the eight circuit buttons kept the winning time and omitted the top driver's name. The full table retained names and medals. The signed-in yellow racing-stripes badge matched the profile. Its SVG was centred in the navigation circle at 1366 × 768 and 640 × 360. The same run tested profile editing, save retries, all 140 paint choices, six locked liveries, split controls and cameras.
+- [x] Two signed-in Edge sessions using the local coordinator showed the yellow stripes and black robot beside the respective driver names. Verified an in-room colour change on both clients. No horizontal overflow in either row at 1366 × 768, 640 × 360, 844 × 390, 1024 × 560, 2560 × 1080 and 390 × 844. These are desktop browser viewports.
+- [x] `node --test tests/roof.test.js` checks badges in the roster handshake and car updates, a fixed-livery car with no paint message, changed peer IDs, malformed icons and colours, stale room and race messages, and teardown. Clients that haven't sent their badge display a neutral helmet. No database changes.
+- [x] `node tools/cache-qa.js` upgraded a local copy of v42 and checked a fresh v43 install. Both cached 41 files and opened offline. `node tools/file-qa.js` passed direct launch, the icon, the static loader, settings migration, Classic driving and restart and a Marina Bay solo session.
+
+### Online workload
+
+- [x] Verified the v42 baseline with the live 32-car 316.4 ms gap test and the serial Node suite. The timing check recovered all due work without exceeding twelve steps per callback. The suite passed 60/60 in 329.11 s, zero skips. Loopback delivered 521/521 updates but p95 was 297 ms. Both rendered Monaco night-rain clients averaged 28 FPS. Host frame p50 / p95 / p99 was 33.3 / 50.2 / 99.9 ms and guest was 33.2 / 50.5 / 100.0 ms.
+- [x] `APEX_CAP_TEST=1 APEX_PLAYERS=8 APEX_TRACK=singapore APEX_WEATHER=nightRain APEX_QUALITY=Medium APEX_FRAMES=240 node tools/online-stress-qa.js`. One rendered Edge client, Intel UHD Graphics 0x00008A56 D3D11, seven synthetic WebRTC opponents. The harness explicitly sets the 30 FPS fallback. Network timing, collision sampling, wheel movement and spray continue between draws. The new tests check that the visible poses still match after horizontal and vertical motion. The unmodified loop failed both checks for redundant work.
+
+| Work over 240 draws | Callbacks | Road fits | Driver poses | Remote update total (ms) | FPS | Frame p50 / p95 / p99 (ms) | Simulation Hz |
+|---|---:|---:|---:|---:|---:|---|---:|
+| v42 | 471 | 3297 | 3297 | 263.9 | 29.9 | 33.3 / 35.6 / 49.9 | 119.9 |
+| v43 | 479 | 1680 | 1680 | 222.6 | 30.0 | 33.3 / 33.8 / 49.9 | 120.1 |
+
+These sequential runs confirm the reduction in calls. Timing varies with machine load. Neither run discarded simulation time. Follow-up at Suzuka with `APEX_RECOVER=1 APEX_PLAYERS=2,8 APEX_FRAMES=180` recovered from context loss in both cases. The two-car run reached 29.4 FPS at 33.3 / 33.9 / 66.6 ms. The eight-car run averaged 27.7 FPS at 33.3 / 50.0 / 83.0 ms, with a 266.4 ms worst frame and 48.4 ms of discarded online time. This misses the fallback target.
+
+- [x] `APEX_GPU=1 APEX_TRIO_TEST=1 APEX_ROOF_TEST=1 APEX_E2E_TRACK=monaco APEX_E2E_WEATHER=nightRain node --test --test-concurrency=1 tests/*.test.js` passed **61/61** in 247.43 s with zero skips. Two local clients verified both profile badges on join, after changing only the guest's badge colour, and on return for a rematch. Pause resubscription, recovery from a dropped PeerJS link, saved laps, results, rematch and host removal passed. Loopback delivered 600/600 at 1.7 ms p95. The two clients sent 65 and 76 updates/s at 1 and 2 ms RTT with no rejected snapshots. Host averaged 44 FPS, frame p50 / p95 / p99 of 16.8 / 49.7 / 65.7 ms. Guest averaged 50 FPS at 16.7 / 33.4 / 66.3 ms. Stable 60 FPS is still unverified.
+
+### Moving 32-car split grid
+
+Edge, Intel UHD Graphics 0x00008A56 D3D11, 1280 × 720, Auto, both cockpit views, mirrors and sound. `APEX_TRACKS=classic,monaco APEX_WEATHER=rain,nightRain APEX_MODES=split APEX_QUALITY=Auto APEX_DRIVE=1 APEX_AUDIO=1 APEX_FRAMES=600 node tools/stress-qa.js`. All four cases finished with zero discarded simulation time, including the start lights and 30 warm-up draws. Auto reduced resolution and selected Low or Medium. These measurements do not establish full-resolution 60 FPS.
+
+| Circuit | Weather | FPS | Frame p50 / p95 / p99 (ms) | Worst (ms) | Final pixel ratio | Sun shadows |
+|---|---|---:|---|---:|---:|---|
+| Classic | Rain | 57.8 | 16.7 / 17.4 / 33.4 | 99.7 | 0.5917 | Off |
+| Classic | Night rain | 57.9 | 16.7 / 17.2 / 33.5 | 50.1 | 0.8069 | On |
+| Monaco | Rain | 44.5 | 16.8 / 33.7 / 49.1 | 99.9 | 0.5917 | Off |
+| Monaco | Night rain | 53.5 | 16.7 / 33.3 / 34.2 | 50.5 | 0.6724 | Off |
+
+### Rendering checks on the integrated GPU
+
+Edge, Intel UHD Graphics 0x00008A56 D3D11, 1280 × 720, 32 cars, split cockpit views and mirrors. All results here are local. Frame intervals include browser scheduling. GPU queries exclude CPU simulation and may not return the last few samples before teardown.
+
+- [x] `APEX_TRACE=1 APEX_DRIVE=1 APEX_AUDIO=1 APEX_QUALITY=Auto APEX_TRACKS=monaco APEX_MODES=split APEX_WEATHER=rain APEX_FRAMES=1440 node tools/stress-qa.js` before sharing the body material. Two runs averaged 35.5 and 44.2 FPS. Frame p50 / p95 / p99 was 33.2 / 49.5 / 66.6 ms and 16.7 / 33.4 / 34.4 ms. Worst intervals were 398.8 ms and 66.7 ms. In the first run the GPU peaked at 393.34 ms, the clock discarded 52.03 ms, and no recorded texture upload exceeded 1 ms. Those two peaks could not be attributed to the same frame. The repeat discarded no time. GPU samples now include the draw number for long submissions, with separate logs for new programs, slow draws and texture uploads.
+- [x] Two rejected prototypes used the same stopped grid. Finer visibility tests for repeated objects cut Monaco from 451,957 to 410,659 triangles but GPU median rose from 15.60 to 15.92 ms. Filtering the architecture separately for each camera reduced the count to 408,397 and moved GPU median from 15.49 to 15.28 ms, with p95 rising from 18.88 to 19.10 ms. Neither is enabled.
+- [x] `APEX_MATERIALS=1 node tools/draw-qa.js` compared a common finish with one copy per baked mesh. Tested 36 timed draws per variant on Low and 30 on Medium at each of eight tracks in night rain. All 64 medium and distant meshes shared the finish. The starting grid needed 39 fewer material switches at Classic and 41 fewer elsewhere. Draw and triangle counts were identical. Low Monaco CPU submission median moved from 18.9 to 18.4 ms and GPU median from 16.63 to 17.03 ms. Medium Monaco moved from 31.4 to 32.0 ms CPU and 27.59 to 27.08 ms GPU. Timing varied across runs, with no consistent FPS gain.
+- [x] Each comparison included 12 additional pairs of headings and positions, with both rear views refreshed. Across 208 paired images, only one pixel differed by more than one channel level. It differed by 44 levels in one Medium Classic frame. An independent replay using the v42 builder reproduced that pixel at (856, 544). Both versions reproduced their own frame exactly. The comparison allows three differing pixels per image, including rounding. `tools/driver-qa.js` checked the actual paint buffers for both players and independent brake lights. `tools/vehicle-controls-qa.js` passed 32 independent cars, roof and camera state, simulated touch and gyro and rotation recovery.
+- [x] After the material change the serial suite passed 61/61 with no skips in 238.18 s. Loopback delivered 600/600. Two local Monaco night rain clients averaged 26 and 27 FPS, with p50 / p95 / p99 of 33.3 / 68.2 / 100.1 ms and 33.3 / 66.3 / 132.9 ms. Shared lightning, resubscription and rematch passed. Both missed the 30 FPS fallback budget.
+
+### Auto shadow upgrade and starting grid
+
+Use `APEX_PROMOTE=1 APEX_QUALITY=Auto APEX_MODES=split APEX_TRACKS=classic APEX_WEATHER=rain APEX_FRAMES=120 node tools/stress-qa.js` with a fresh Edge process. Repeat with `APEX_TRACKS=monaco APEX_WEATHER=nightRain`. The script simulates headroom after 30 warm-up draws, stopping when Low advances to Medium. The reported intervals and GPU samples are real. This exercises one transition with sustained throttle, without waiting for an actual lap to trigger a quality change.
+
+- [x] The stricter promotion check failed before the loader change. Classic compiled one mesh and one instanced shadow program on the upgrade frame. The draw calls took 19.7 and 23.0 ms and the frame took 87 ms on the CPU. The new loader renders a 4 × 4 shadow map for these two programs once per WebGL context when Auto starts a night or wet race on Low.
+- [x] Monaco still compiled a textured plane in the mirror and a textured box in the main view after promotion. Those draws took 90.2 and 68.4 ms. The first attempt to precompile the course used two calls taking 1,277 and 1,072 ms in a moving race test. The loader now checks its time budget between meshes. In the final forced Monaco test the longest individual track compile was 134.3 ms, and the vehicle maximum was 282.9 ms. Individual driver calls can still slow the loading animation.
+- [x] Before waiting for the GPU, a Classic run had an 838.71 ms first GPU sample, a 1,015.7 ms warm-up interval and 750.57 ms of lost simulation time. A WebGL 2 fence now lets the local loader yield while the GPU finishes the covered grid, for up to 1.5 seconds. Online starts use the room clock immediately. `node --test tests/loading.test.js` checks normal completion, bounded waiting, WebGL 1, online starts, lost and replaced contexts, shader cache invalidation and failed compilation.
+
+| Cold upgrade after changes | Load (s) | Warm-up max (ms) | FPS | Frame p50 / p95 / p99 (ms) | Worst (ms) | GPU p50 / p95 / p99 (ms) |
+|---|---:|---:|---:|---|---:|---|
+| Classic rain | 6.65 | 96.9 | 50.8 | 16.7 / 33.3 / 33.8 | 50.4 | 12.17 / 15.54 / 34.87 |
+| Monaco night rain | 7.23 | 98.9 | 31.2 | 33.2 / 50.0 / 100.0 | 283.0 | 18.32 / 28.21 / 42.23 |
+
+Both samples had zero new programs, zero discarded time and Medium shadows after the upgrade. The 283 ms gap on draw 108 did not coincide with a GPU sample over 50 ms. The cause is still open. A separate 1,440-frame Auto Monaco rain drive with audio, steering and countdown before splitting the compiler jobs reached 42.1 FPS at 16.8 / 33.5 / 49.4 ms, worst 168.3 ms. No new programs or discarded time were recorded. Auto reduced resolution and used the 30 FPS fallback during this drive.
+
+### Follow-up with the updated loader
+
+- [x] The serial Node suite passed **67/67** in 183.26 s with no skips. Used the same GPU, trio, roof, Monaco and night rain flags as above. Loopback received 600/600 with 1.70 ms p95 latency. The two rendered clients verified driver badges, synchronised weather, pause resubscription, PeerJS reconnect, lap saves, results, rematch and host removal. Host averaged 54 FPS at 16.7 / 33.3 / 33.4 ms. Guest averaged 44 FPS at 16.8 / 33.5 / 50.0 ms. Both had zero rejected packets.
+- [x] `node tools/split-paint-qa.js`, `node tools/recovery-qa.js`, `node tools/cache-qa.js` with the v42 base, `node tools/file-qa.js` and `node tools/conditions-qa.js matrix` passed serially. Both cache paths stored 41 files. The matrix covered all 48 circuit and weather pairs with no reported GL errors. It tests rendering correctness over short samples.
+
+**Moving grid.** Reran both cars under AI steering with the real countdown, audio, mirrors, split cockpits, full 32-car grid and no detailed tracing. Same `tools/stress-qa.js` command as above with 600 measured frames for Auto and 360 for Medium. Each quality run used one fresh Edge session. The first case includes cold loading costs. Auto finished at Low, pixel ratio 0.6724, sun shadows off on all four runs. Fixed Medium used the full 1280 × 720 buffer, pixel ratio 1, sun shadows on. These settings are the existing presets. All eight cases recorded zero discarded simulation time from the countdown through the last sample.
+
+| Circuit | Weather | Quality | Load (ms) | FPS | Frame p50 / p95 / p99 (ms) | Worst (ms) |
+|---|---|---|---:|---:|---|---:|
+| Classic | Rain | Auto | 7557 | 58.9 | 16.6 / 17.1 / 33.3 | 34.8 |
+| Classic | Night rain | Auto | 2529 | 57.7 | 16.7 / 17.9 / 33.5 | 34.0 |
+| Monaco | Rain | Auto | 2909 | 56.7 | 16.7 / 32.8 / 33.6 | 82.9 |
+| Monaco | Night rain | Auto | 2926 | 55.2 | 16.7 / 33.2 / 33.6 | 34.5 |
+| Classic | Rain | Medium | 5912 | 45.7 | 16.8 / 33.6 / 34.3 | 35.7 |
+| Classic | Night rain | Medium | 1619 | 46.3 | 16.8 / 33.6 / 34.6 | 35.3 |
+| Monaco | Rain | Medium | 1674 | 47.5 | 16.8 / 33.5 / 34.5 | 35.1 |
+| Monaco | Night rain | Medium | 1327 | 32.1 | 33.3 / 49.9 / 67.1 | 99.8 |
+
+- [x] A cold repeat of the slowest case used `APEX_TRACKS=monaco APEX_WEATHER=nightRain APEX_QUALITY=Medium APEX_MODES=split APEX_DRIVE=1 APEX_AUDIO=1 APEX_TRACE=1 APEX_FRAMES=600 node tools/stress-qa.js`. The test averaged 37.8 FPS with frame p50 / p95 / p99 of 33.0 / 33.7 / 35.1 ms and a 50.8 ms worst interval. GPU p50 / p95 / p99 was 19.36 / 24.44 / 29.93 ms, over the 16.7 ms target. The renderer submitted 409 calls per frame on average. Program count held at 63 and no simulation time was discarded. This repeat still misses 60 FPS at full resolution.
+- [x] `node tools/loading-qa.js` passed in three separate Edge pages. Boot time ranged from 1,250 to 4,767 ms, solo from 1,271 to 4,658 ms and subsequent grid loading from 1,898 to 2,696 ms. All three pages reported 6 MB of collected JS heap in the garage. The check verified progress reached 100%, the reduced motion preference and the correct one-car and 32-car grids.
+
+**One rendered online driver.** `APEX_TRACK=monaco APEX_WEATHER=nightRain APEX_QUALITY=Auto APEX_PLAYERS=2,4,6,8 APEX_RECOVER=1 APEX_FRAMES=240 node tools/online-stress-qa.js`. Local synthetic opponents on real WebRTC channels. All four trials passed the held-clock, graphics loss and restoration, resumed traffic and teardown checks with zero discarded time during measurement. These runs do not measure an eight-device mesh, WAN or TURN performance.
+
+| Cars | FPS | Frame p50 / p95 / p99 (ms) | Worst (ms) | Simulation Hz | Send / receive Hz per link | Round trip p95 (ms) |
+|---|---:|---|---:|---:|---:|---:|
+| 2 | 60.1 | 16.6 / 16.8 / 17.1 | 17.2 | 120.1 | 114.6 / 114.4 | 12.4 |
+| 4 | 60.1 | 16.7 / 16.9 / 17.2 | 17.9 | 120.1 | 118.4 / 118.1 | 14.8 |
+| 6 | 59.6 | 16.6 / 17.3 / 18.5 | 35.0 | 119.9 | 109.7 / 110.2 | 28.4 |
+| 8 | 60.0 | 16.7 / 16.8 / 17.0 | 17.0 | 120.1 | 119.3 / 119.2 | 10.3 |
+
 ## Race stability, timing and frame costs | v42 | local
 
 The audit starts from `1074aad` (v41). The original freeze has no trace or repeatable input sequence. The failure modes below were tested separately. The 60 FPS target means a complete frame in 16.7 ms. The 30 FPS fallback has a 33.3 ms budget. Both budgets were missed in some runs.

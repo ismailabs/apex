@@ -901,6 +901,25 @@ async function runTests() {
     }
     await waitFor(() => guest.evalFn(`!document.getElementById('lobbyHome').hidden`), 5000, 'guest lobbyHome');
 
+    // Signed-in drivers keep their own profile in both copies of the roster.
+    for(const [page,icon,colour] of [[host,19,2],[guest,13,9]]){
+      await waitFor(()=>page.evalFn("Driver.status==='saved'"),10000,'initial test profile');
+      assert(await page.evalFn(`Driver.setProfile(Driver.profile.name,${icon},${colour})`));
+      await waitFor(()=>page.evalFn("Driver.status==='saved'"),10000,'test badge saved');
+    }
+    async function checkRoomBadges(){
+      for(const source of [host,guest]){
+        const profile=await source.evalFn(`({id:Driver.id,html:$('profileBtn').querySelector('.badge').outerHTML})`);
+        for(const page of [host,guest]){
+          await waitFor(()=>page.evalFn(`(() => {
+            const row=Array.from($('roomPlayers').children).find(li=>li.dataset.userId===${JSON.stringify(profile.id)});
+            const icon=row?.querySelector('.badge'),label=row?.querySelector('.driverInfo');
+            return icon?.outerHTML===${JSON.stringify(profile.html)}&&icon.nextElementSibling===label&&
+              label.clientWidth>0&&icon.offsetWidth>0&&row.scrollWidth<=row.clientWidth+1;
+          })()`),10000,'matching profile beside each driver');
+        }
+      }
+    }
     const circuit=process.env.APEX_E2E_TRACK||'monaco';
     await host.evalFn(`document.getElementById('m'+APEX_MAPS.LIST.findIndex(m=>m.id===${JSON.stringify(circuit)})).click()`);
     // Host creates room
@@ -922,6 +941,11 @@ async function runTests() {
     `);
     await waitFor(() => guest.evalFn(`!document.getElementById('roomLobby').hidden && document.getElementById('roomCode').textContent.trim() === ${JSON.stringify(roomCode)}`), 10000, 'guest in roomLobby');
     await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').disabled"), 5000, 'guest lap setting becomes read-only');
+    await checkRoomBadges();
+    assert(await guest.evalFn("Driver.setProfile(Driver.profile.name,13,4)"));
+    await waitFor(()=>guest.evalFn("Driver.status==='saved'"),10000,'colour-only update');
+    await checkRoomBadges();
+    console.log('  -> Both drivers see matching profile badges after join and colour change.');
     assert.strictEqual(await guest.evalFn("document.getElementById('roomLapCount').disabled"), true, 'guests cannot change race laps');
     assert.equal(await guest.evalFn("document.getElementById('roomCircuit').disabled"),true);
     for(const route of [circuit==='classic'?'spa':'classic',circuit]){
@@ -1239,6 +1263,7 @@ async function runTests() {
       return hl && gl;
     }, 10000, 'both returned to lobby');
     await waitFor(()=>host.evalFn('window.APEX_MULTIPLAYER_DEBUG?.peersOpen === 1'),20000,'rematch peer');
+    await checkRoomBadges();
     for(const peer of [host,guest])assert.equal(await peer.evalFn("document.getElementById('roomCondition').value"),preset);
     if(trio)await selectModel(host,'terzo');
     await selectModel(host,trio?'bolide':'rb20');

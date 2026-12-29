@@ -40,8 +40,9 @@ window.Paddock=(()=>{
     const path=(symbols[i]||symbols[0])[1];
     return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
   }
-  function badge(p){
+  function badge(p={}){
     const el=document.createElement('span');el.className='badge';
+    el.setAttribute('aria-hidden','true');
     el.style.setProperty('--paint',colours[p.colour]||colours[0]);
     el.classList.toggle('darkInk',[2,7].includes(p.colour));el.innerHTML=glyph(p.icon);
     return el;
@@ -242,8 +243,8 @@ window.Paddock=(()=>{
       const b=add(rail,'button','');b.setAttribute('aria-pressed',chosen===i);
       const img=add(b,'img','');img.src='assets/'+c.id+'.svg';img.alt='';
       const group=add(b,'span','');trackName(group,'strong',i);
-      add(group,'small',best?best.name:clockText(Driver.data.laps[c.id]?.ms));
       if(best)add(b,'b',clockText(best.ms));
+      else if(Driver.data.laps[c.id])add(group,'small',clockText(Driver.data.laps[c.id].ms));
       b.onclick=()=>{chosen=i;drawBoard();railFocus()};
     });
     rail.scrollTop=scroll;
@@ -291,7 +292,7 @@ window.Paddock=(()=>{
   });
   if(!local)setTimeout(()=>{if(!ready){ready=true;prompt();if(!page.hidden)status()}},5000);
   navigate();
-  return {close,get active(){return !page.hidden},connect(service){
+  return {close,badge,get active(){return !page.hidden},connect(service){
     api=service;Driver.connect(api.driverRpc);
     if(!page.hidden&&!Driver.id)open(tab);
   },session};

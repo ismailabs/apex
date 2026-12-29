@@ -342,7 +342,11 @@ function buildBenchShimScript(baseUrl) {
             if (delay <= 0.5) {
               origSend(data);
             } else {
-              const copy = data instanceof ArrayBuffer ? data.slice(0) : data;
+              // Native send takes a copy before returning. Match that for
+              // views into pooled packets when the simulated route delays it.
+              const copy = ArrayBuffer.isView(data)
+                ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
+                : data instanceof ArrayBuffer ? data.slice(0) : data;
               setTimeout(() => {
                 if (bench.profile === prof && dc.readyState === 'open') {
                   try { origSend(copy); } catch (_) {}
@@ -511,8 +515,13 @@ async function launchBrowser() {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-bench-'));
   const edge = spawn(BROWSER_BIN, [
     '--headless=new',
+    // As in the E2E launcher, keep the diagnostic pipe on Windows when
+    // Edge would otherwise relaunch through its compatibility layer.
+    '--edge-skip-compat-layer-relaunch',
     '--remote-debugging-port=0',
     '--no-first-run',
+    '--disable-extensions',
+    '--disable-background-networking',
     '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required',
     '--disable-background-timer-throttling',
@@ -528,11 +537,20 @@ async function launchBrowser() {
 
   const wsUrl = await new Promise((resolve, reject) => {
     let buf = '';
-    const timer = setTimeout(() => reject(new Error(`Edge launch timeout: ${buf}`)), 15000);
+    const timer = setTimeout(() => {
+      edge.kill();
+      reject(new Error(`Edge launch timeout: ${buf}`));
+    }, 60000);
+    edge.once('error', error => { clearTimeout(timer); reject(error); });
+    const exited = code => {
+      clearTimeout(timer);
+      reject(new Error(`Edge exited before opening DevTools (${code}): ${buf}`));
+    };
+    edge.once('exit', exited);
     const onChunk = d => {
       buf += d.toString();
       const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) { clearTimeout(timer); resolve(m[1]); }
+      if (m) { clearTimeout(timer); edge.off('exit', exited); resolve(m[1]); }
     };
     edge.stdout.on('data', onChunk);
     edge.stderr.on('data', onChunk);
@@ -541,7 +559,7 @@ async function launchBrowser() {
   return {
     cdp,
     async close() {
-      try { await cdp.send('Browser.close'); } catch (_) {}
+      try { await Promise.race([cdp.send('Browser.close'), sleep(2000)]); } catch (_) {}
       cdp.close();
       try { edge.kill(); } catch (_) {}
       await sleep(300);
@@ -696,8 +714,15 @@ async function setupMeshAndStartRace(pages, baseUrl) {
           const now=performance.now();
           this.gaps.push(now-this.prev);
           this.prev=now;
+        }, 16);
+        // A timer can see two poses one callback apart after a long stall.
+        // Measure displacement and time together at the actual pose update.
+        const update=updateOnlineRemoteCars;
+        updateOnlineRemoteCars=(now,dt,draw=true)=>{
+          update(now,dt,draw);
+          if(!this.active||!draw)return;
           for (const r of onlineRemoteCars) {
-            if (!r.hasSnapshot) continue;
+            if (!r.hasSnapshot || !r.snapshots.count) continue;
             const prev = this.lastVis.get(r.id);
             if (prev) {
               const d = Math.hypot(r.visX - prev.x, r.visZ - prev.z);
@@ -705,16 +730,25 @@ async function setupMeshAndStartRace(pages, baseUrl) {
               if (d > this.maxJump) {
                 this.maxJump = d;
                 this.jumpAfterMs = now - prev.changed;
+                this.jumpDetail = {
+                  atMs: Math.round(now - window.__BENCH_START__.t),
+                  speedMps: +r.spd.toFixed(2),
+                  sampleDeltaMs: +(r.visualTime - prev.sample).toFixed(1),
+                  packetAgeMs: +(now - r.lastPacket).toFixed(1),
+                  tickDelta: r.snapshots.lastSeq - prev.seq,
+                  delayMs: +r.playoutDelayMs.toFixed(1),
+                  poseErrorM: +Math.hypot(r.visX-r.x,r.visZ-r.z).toFixed(3),
+                };
               }
               if (!d) continue;
             }
-            this.lastVis.set(r.id, { x: r.visX, z: r.visZ, changed:now });
+            this.lastVis.set(r.id, { x: r.visX, z: r.visZ, changed:now, sample:r.visualTime, seq:r.snapshots.lastSeq });
           }
-        }, 16);
+        };
       },
       reset() {
         this.maxJump = 0; this.jumps.length = 0; this.lastVis.clear();
-        this.jumpAfterMs=0; this.prev=performance.now(); this.gaps.length=0;
+        this.jumpAfterMs=0; this.jumpDetail=null; this.prev=performance.now(); this.gaps.length=0;
         window.__BENCH_DC_RX__.length = 0;
         if (window.__APEX_BENCH_SENT_TIMES__) window.__APEX_BENCH_SENT_TIMES__.clear();
         this.active = true;
@@ -779,6 +813,9 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
         jitterMs: st.jitterMs,
         delayMs: r.playoutDelayMs,
         lossRatio: st.lossRatio,
+        usableHz: st.receivedCount / secs,
+        late: st.outOfOrderCount,
+        filled: st.backfilledCount,
         rejected: dr.rejected || 0,
         targetHz: dr.targetHz || 120,
         effectiveHz: st.effectiveHz,
@@ -805,6 +842,7 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
       heapMB,
       maxJump: window.__BENCH_PROBE__.maxJump,
       jumpAfterMs,
+      jumpDetail: window.__BENCH_PROBE__.jumpDetail,
       timerP95Ms: gaps[Math.ceil(.95*gaps.length)-1],
       timerWorstMs: gaps[gaps.length-1],
       simulationHz: (onlineTiming.steps-s.timing.steps)/secs,
@@ -844,6 +882,9 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
     rateMode,
     txHzLink: Number(avg(perPage.map(x => x.txHzPerLink)).toFixed(1)),
     rxHzLink: Number(avg(perPage.map(x => x.rxHzPerLink)).toFixed(1)),
+    usableHzLink: Number(avg(allRemotes.map(r => r.usableHz)).toFixed(1)),
+    outOfOrder: allRemotes.reduce((total,r) => total + r.late, 0),
+    backfilled: allRemotes.reduce((total,r) => total + r.filled, 0),
     txHzTotal: Number(avg(perPage.map(x => x.txHzTotal)).toFixed(1)),
     rxHzTotal: Number(avg(perPage.map(x => x.rxHzTotal)).toFixed(1)),
     latAvgMs: latencies.length ? Number(avg(latencies).toFixed(2)) : null,
@@ -862,6 +903,7 @@ async function measureWindow(pages, rateMode, profile, durationMs = 4000) {
     heapMB: perPage[0].heapMB ? Number(avg(perPage.map(x => x.heapMB)).toFixed(1)) : null,
     maxJumpM: Number(jump.maxJump.toFixed(3)),
     jumpAfterMs: Number(jump.jumpAfterMs.toFixed(1)),
+    jumpDetail: jump.jumpDetail,
     // Duration of local 16 ms probes. Browser dispatch contributes to the
     // sender-to-receiver measurement and can stall on the same host.
     scheduling: perPage.map(p=>({
