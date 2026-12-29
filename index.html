@@ -259,7 +259,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 #recovery::backdrop{background:rgba(5,9,14,.86)}
 #recovery p{margin:0 0 16px}
 </style>
-<link href="garage.css?v=43" rel="stylesheet">
+<link href="garage.css?v=47" rel="stylesheet">
 </head>
 <body>
 <div id="loading">
@@ -504,7 +504,7 @@ const Loading=(()=>{
  <b id="spectateLabel">Finished — Spectating</b>
  <span id="spectateTimer">Race ends in 30s</span>
  <button type="button" id="spectateNextBtn">Next Racer</button>
- <button type="button" id="spectateStandingsBtn">Live Standings</button>
+ <button type="button" id="spectateStandingsBtn" aria-expanded="false" aria-controls="spectateStandingsPanel">Live Standings</button>
  <div id="spectateStandingsPanel" hidden><ol id="spectateStandingsList"></ol></div>
 </div>
 <div class="screen" id="end" hidden><div class="box">
@@ -517,10 +517,11 @@ const Loading=(()=>{
   <div class="splitEndCol" id="endP2Col" style="--c:#38bdf8"><h3>Player 2</h3><div class="splitRank" id="posP2">2nd</div><div class="splitMeta">Total <b id="ttP2">0:00.000</b> · Best <b id="ebP2">--</b></div></div>
  </div>
  <div id="podium"></div>
- <ol id="table"></ol>
+ <ol id="table" aria-label="Final standings" tabindex="0"></ol>
+ <div id="endMessage" role="status" hidden></div>
  <div class="endActions">
   <button type="button" class="go" id="backToLobbyBtn" hidden>Back to Lobby</button>
-  <button type="button" class="sec" id="endLeaveBtn" hidden>Leave Room</button>
+  <button type="button" class="sec" id="endLeaveBtn" hidden>Leave Lobby</button>
   <button type="button" class="go" id="homeBtn">Return to Home</button>
  </div>
 </div></div>
@@ -1265,6 +1266,7 @@ function prepareOnlineMap(mapId,condition=$('roomCondition').value){
 }
 function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,options={}){
  hideInstallNotice();
+ if(!$('settingsPanel').hidden)toggleSettings(false);
  const mapIndex=prepareOnlineMap(mapId,options.condition);if(mapIndex<0)return false;
  aud();
  armRaceFullscreen();
@@ -1272,7 +1274,8 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  const sorted=players.slice(0,8);onlineLocalSlot=Math.max(0,sorted.findIndex(p=>p.user_id===localUserId));onlineLeader=localUserId===leaderId;
  onlineNames=sorted.map((p,slot)=>({id:p.user_id,name:p.display_name||'Racer',carId:p.car_id,finish:p.finish_time_ms!=null?p.finish_time_ms/1000:null,dnf:Boolean(p.dnf),laps:0,idx:gridIdx(slot)}));
  Graphics.begin();onlineRaceMode=true;onlineStartAtPerf=startAtPerf;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinalized=false;onlineRaceEpoch=options.raceEpoch||0;onlineClockOffsetMs=Number.isFinite(options.clockOffsetMs)?options.clockOffsetMs:0;lastSpectateStandingsAt=0;
- onlineFinishDeadlinePerf=Number.isFinite(options.finishDeadlinePerf)?options.finishDeadlinePerf:0;
+ onlineFinishDeadlinePerf=Number.isFinite(options.finishDeadlinePerf)?Math.max(1,options.finishDeadlinePerf):0;
+ onlineDeadlineProvisional=false;
  const local=sorted[onlineLocalSlot];if(local){const ci=CARS.findIndex(c=>c.id===local.car_id);if(ci>=0)pick(ci)}
  splitRace=splitNoAiRace=false;
  assignGrid(false);pickMap(mapIndex);resetCameras();order=[];raceT=0;cd=Math.max(0,(onlineStartAtPerf-performance.now())/1000);onlineCountdownDuration=cd;lastN=null;S='count';clearParts();clearSkids();clearTimeout(goTimer);wrongT=0;netSeq=0;
@@ -1284,7 +1287,7 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
    pl.resetLap=!!sp.resetLap;pl.behindStart=!!sp.behindStart;pl.gate=clamp(sp.gate|0,0,63);pl.lineSide=Number.isFinite(sp.lineSide)?sp.lineSide:null;
    if(Number.isFinite(sp.lapStart))pl.lapStart=sp.lapStart;
    if(Number.isFinite(sp.best)&&sp.best>0)pl.best=sp.best;
-   if(sp.done){pl.done=true;pl.finishT=sp.finishT||0}
+   if(sp.done&&!sp.dnf&&Number.isFinite(sp.finishT)&&sp.finishT>0){pl.done=true;pl.finishT=sp.finishT}
    syncModel(pl);
   }
  }
@@ -1305,8 +1308,8 @@ function startOnlineRace(mapId,seed,players,localUserId,leaderId,startAtPerf,opt
  pl.liv=paintPlayer(0,pl.m,selected,CARS[selected].liv);
  weather.storm.reset(seed);
  startOnlineTicker();
- if(local?.dnf){pl.done=true;pl.dnf=true;enterOnlineSpectate()}
- else if(local?.finish_time_ms!=null){pl.done=true;pl.finishT=local.finish_time_ms/1000;enterOnlineSpectate()}
+ if(pl.done&&local?.finish_time_ms==null&&!local?.dnf)publishOnlineFinish();
+ else checkOnlineAllDone();
  $('backToLobbyBtn').hidden=false;$('endLeaveBtn').hidden=false;return true;
 }
 function stopOnlineTicker(){
@@ -1515,39 +1518,95 @@ function cycleSpectateTarget(){
  getSpectateTarget();
 }
 function enterOnlineSpectate(){
- if(!onlineRaceMode||onlineSpectating)return;
+ if(!onlineRaceMode||onlineSpectating||onlineFinalized)return;
  onlineSpectating=true;
+ hideMirrors();syncDashVisibility();
  $('hud').hidden=true;$('touchUI').hidden=true;$('spectateBar').hidden=false;
+ $('spectateTimer').textContent=onlineFinishDeadlinePerf?'Race ends in '+Math.max(0,Math.ceil((onlineFinishDeadlinePerf-performance.now())/1000))+'s':'';
  getSpectateTarget();renderSpectateStandings(true);
+}
+function showLiveStandings(open){
+ $('spectateStandingsPanel').hidden=!open;
+ $('spectateStandingsBtn').textContent=open?'Hide Standings':'Live Standings';
+ $('spectateStandingsBtn').setAttribute('aria-expanded',String(open));
+ if(open)renderSpectateStandings(true);
+}
+let onlineDeadlineProvisional=false;
+function applyFinishDeadline(targetPerf){
+ if(!Number.isFinite(targetPerf)||targetPerf<=0)return;
+ if(onlineDeadlineProvisional||!onlineFinishDeadlinePerf||targetPerf<onlineFinishDeadlinePerf){
+  onlineFinishDeadlinePerf=targetPerf;
+  onlineDeadlineProvisional=false;
+ }
 }
 function setOnlineFinishDeadline(deadlineMs,serverNowMs){
  if(!onlineRaceMode||!Number.isFinite(deadlineMs))return;
  const baseNow=Number.isFinite(serverNowMs)?serverNowMs:(Date.now()+onlineClockOffsetMs);
  const targetPerf=performance.now()+Math.max(0,deadlineMs-baseNow);
- if(!onlineFinishDeadlinePerf||targetPerf<onlineFinishDeadlinePerf){
-  onlineFinishDeadlinePerf=targetPerf;
-  if(!pl.done&&S==='race')flash('First finisher! 30s remaining',3);
+ if((onlineDeadlineProvisional||!onlineFinishDeadlinePerf)&&!pl.done&&S==='race')flash('First finisher! 30s remaining',3);
+ applyFinishDeadline(targetPerf);
+}
+function publishOnlineFinish(){
+ const me=onlineNames[onlineLocalSlot],epoch=onlineRaceEpoch,driver=pl;
+ const finishMs=Math.round(driver.finishT*1000);
+ me.finish=finishMs/1000;me.dnf=false;
+ dispatchEvent(new Event('apex-lap-state'));
+ const net=window.APEX_MULTIPLAYER_NET;
+ net?.sendFinish?.(me.finish,epoch);
+ const current=()=>onlineRaceMode&&onlineRaceEpoch===epoch&&pl===driver;
+ async function submit(attempt){
+  if(!current())return;
+  try{
+   const res=await net?.recordFinish?.(finishMs);
+   if(!current()||!res)return;
+   if(res.allDone){
+    net.broadcastControl?.({t:'race_ended',epoch});
+    checkOnlineAllDone(true);
+   }else if(res.finishDeadlinePerf){
+    applyFinishDeadline(res.finishDeadlinePerf);
+    net.broadcastControl?.({t:'finish_timer',epoch,finishDeadlineMs:res.finishDeadlineMs,serverNowMs:res.serverNowMs??(Date.now()+onlineClockOffsetMs)});
+   }
+  }catch{
+   if(current()&&attempt<4)setTimeout(()=>submit(attempt+1),700*(attempt+1));
+  }
  }
+ void submit(0);
+ checkOnlineAllDone();
 }
 function markRemoteDnf(userId){
  const entry=onlineNames.find(v=>v.id===userId);if(entry&&entry.finish==null)entry.dnf=true;
  const remote=onlineRemoteCars.find(v=>v.id===userId);if(remote){remote.dnf=true;remote.model.group.visible=false}
  checkOnlineAllDone();
 }
-function checkOnlineAllDone(){
- if(!onlineRaceMode||onlineFinalized)return;
- const allDone=onlineNames.length>0&&onlineNames.every(n=>n.finish!=null||n.dnf);
- if(allDone)finalizeOnlineRace();
- else if(onlineSpectating)renderSpectateStandings();
+function checkOnlineAllDone(forceEnd=false){
+ if(!onlineRaceMode||!onlineNames.length)return;
+ const me=onlineNames[onlineLocalSlot];
+ if(me.finish!=null||me.dnf){
+  pl.done=true;pl.dnf=me.finish==null;pl.finishT=me.finish??0;
+ }
+ if(onlineFinalized){renderResults();return}
+ if(forceEnd||(onlineFinishDeadlinePerf>0&&performance.now()>=onlineFinishDeadlinePerf)||onlineNames.every(n=>n.finish!=null||n.dnf)){
+  finalizeOnlineRace();return;
+ }
+ // A broadcast or saved finish can arrive without the RPC response. Keep the
+ // same grace period, replacing it with the server deadline as soon as known.
+ if(!onlineFinishDeadlinePerf&&onlineNames.some(n=>n.finish!=null)){
+  onlineFinishDeadlinePerf=performance.now()+30000;
+  onlineDeadlineProvisional=true;
+ }
+ if(onlineSpectating)renderSpectateStandings();
+ else if(pl.done)enterOnlineSpectate();
 }
 function finalizeOnlineRace(){
  if(!onlineRaceMode||onlineFinalized)return;
  onlineFinalized=true;
  for(const n of onlineNames){if(n.finish==null)n.dnf=true}
  if(!pl.done){pl.done=true;pl.dnf=true}
- $('spectateBar').hidden=true;onlineSpectating=false;
- void window.APEX_MULTIPLAYER_NET?.finalizeDnf?.().catch(()=>{});
+ onlineSpectating=false;onlineSpectateUserId='';
+ showLiveStandings(false);
+ stopOnlineTicker();
  endRace();
+ if(onlineNames.some(n=>n.dnf))void window.APEX_MULTIPLAYER_NET?.finalizeDnf?.().catch(()=>{});
 }
 function syncRoomFinishState(players,finishDeadlinePerf,forceEnd=false){
  if(!onlineRaceMode)return;
@@ -1558,7 +1617,7 @@ function syncRoomFinishState(players,finishDeadlinePerf,forceEnd=false){
    const entry=onlineNames.find(v=>v.id===p.user_id);
    if(entry){
     if(p.finish_time_ms!=null){entry.finish=p.finish_time_ms/1000;entry.dnf=false}
-    if(p.dnf)entry.dnf=true;
+    else if(p.dnf&&entry.finish==null)entry.dnf=true;
    }
    const remote=onlineRemoteCars.find(v=>v.id===p.user_id);
    if(remote){
@@ -1574,14 +1633,8 @@ function syncRoomFinishState(players,finishDeadlinePerf,forceEnd=false){
    }
   }
  }
- if(Number.isFinite(finishDeadlinePerf)&&(!onlineFinishDeadlinePerf||finishDeadlinePerf<onlineFinishDeadlinePerf)){
-  onlineFinishDeadlinePerf=finishDeadlinePerf;
- }
- if(forceEnd)finalizeOnlineRace();
- else{
-  checkOnlineAllDone();
-  if(S==='end')renderResults();
- }
+ applyFinishDeadline(finishDeadlinePerf);
+ checkOnlineAllDone(forceEnd);
 }
 function receiveOnlineSnapshot(userId,data){
  let r=null;for(let i=0;i<onlineRemoteCars.length;i++)if(onlineRemoteCars[i].id===userId){r=onlineRemoteCars[i];break}
@@ -1611,17 +1664,19 @@ function setOnlineRemotePaused(userId,paused){
 }
 function setOnlineConnectionWarning(message){if(S==='count'||S==='race')$('msg').textContent=message||''}
 function receiveOnlineFinish(userId,time,finishDeadlineMs=null,serverNowMs=null){
- const entry=onlineNames.find(v=>v.id===userId);if(entry&&Number.isFinite(time)){entry.finish=time;entry.dnf=false}
+ const entry=onlineNames.find(v=>v.id===userId);
+ if(!onlineRaceMode||!entry||!Number.isFinite(time)||time<0)return;
+ entry.finish=time;entry.dnf=false;
  const remote=onlineRemoteCars.find(v=>v.id===userId);if(remote)remote.done=true;
  if(Number.isFinite(finishDeadlineMs))setOnlineFinishDeadline(finishDeadlineMs,serverNowMs);
  checkOnlineAllDone();
- if(S==='end')renderResults();
 }
 function endOnlineRace(){
+ if(!$('settingsPanel').hidden)toggleSettings(false);
  stopOnlineTicker();
  onlineRaceMode=false;onlineLeader=false;onlineStartAtPerf=0;onlineInputPaused=false;onlineSpectating=false;onlineSpectateUserId='';onlineFinishDeadlinePerf=0;onlineFinalized=false;onlineRaceEpoch=0;onlineClockOffsetMs=0;onlinePausedUsers.clear();
  disposeRemoteGrid(onlineRemoteCars);onlineRemoteCars=[];
- $('spectateBar').hidden=true;$('spectateStandingsPanel').hidden=true;
+ $('spectateBar').hidden=true;showLiveStandings(false);
  $('backToLobbyBtn').hidden=true;$('endLeaveBtn').hidden=true;$('homeBtn').hidden=false;$('podium').hidden=false;$('end').hidden=true;$('hud').hidden=true;$('touchUI').hidden=true;document.body.classList.remove('racing');S='menu';parkGrid();Garage.invalidate();
 }
 function init(){
@@ -1786,7 +1841,7 @@ function lapEv(c){
   }
  }
  c.resetLap=false;c.lapStart=raceT;
- if(c.isP&&onlineRaceMode)dispatchEvent(new Event('apex-lap-state'));
+ if(c.isP&&onlineRaceMode&&c.laps!==LAPS+1)dispatchEvent(new Event('apex-lap-state'));
  if(c.laps===LAPS+1){
   c.done=true;c.finishT=raceT;order.push(c);
   if(splitRace){
@@ -1801,31 +1856,8 @@ function lapEv(c){
    return;
   }
   if(c.isP&&S==='race'){
-   if(onlineRaceMode){
-    const me=onlineNames[onlineLocalSlot];if(me){me.finish=c.finishT;me.dnf=false}
-    window.APEX_MULTIPLAYER_NET?.sendFinish(c.finishT);
-    enterOnlineSpectate();
-    const finishMs=Math.round(c.finishT*1000),epoch=onlineRaceEpoch;
-    const submitFinish=(attempt=0)=>{
-     const p=window.APEX_MULTIPLAYER_NET?.recordFinish?.(finishMs);
-     if(!p)return;
-     void p.then(res=>{
-      if(!onlineRaceMode||onlineRaceEpoch!==epoch||!res)return;
-      if(res.allDone){
-       window.APEX_MULTIPLAYER_NET?.broadcastControl?.({t:'race_ended'});
-       finalizeOnlineRace();
-      }else if(res.finishDeadlinePerf){
-       if(!onlineFinishDeadlinePerf||res.finishDeadlinePerf<onlineFinishDeadlinePerf)onlineFinishDeadlinePerf=res.finishDeadlinePerf;
-       window.APEX_MULTIPLAYER_NET?.broadcastControl?.({t:'finish_timer',finishDeadlineMs:res.finishDeadlineMs,serverNowMs:res.serverNowMs??(Date.now()+onlineClockOffsetMs)});
-      }
-     }).catch(()=>{
-      if(!onlineRaceMode||onlineRaceEpoch!==epoch||attempt>=4)return;
-      setTimeout(()=>submitFinish(attempt+1),700*(attempt+1));
-     });
-    };
-    submitFinish(0);
-    checkOnlineAllDone();
-   }else{endRace()}
+   if(onlineRaceMode)publishOnlineFinish();
+   else endRace();
   }else if(S==='end')renderResults()
  }
 }
@@ -2857,7 +2889,13 @@ function mirrorPane(key,rt,side){
 }
 function hideMirrors(){
  MIR.on=false;$('mirrors').hidden=true;
+ positionMonitor(0);
  MIR.last.c=MIR.last.c1=0;
+}
+function positionMonitor(top){
+ if(MIR.monitorTop===top)return;
+ MIR.monitorTop=top;
+ $('perf').style.top=top?top+'px':'';
 }
 function drawMirrors(){
  const narrow=W<960||H<500,split=splitRace&&pl2;
@@ -2873,6 +2911,10 @@ function drawMirrors(){
  }
  MIR.on=true;$('mirrors').hidden=false;
  const now=performance.now(),rects=mirrorRects(W,H,narrow),pair=split&&splitMirrorRects(W,H);
+ const centre=split?pair.p1:rects.c;
+ // Use the space above the mirror on small and split views to keep the road
+ // clear. On desktop allow for the frame's two 3px borders and an 8px gap.
+ positionMonitor(!active[0]?0:centre.y>=38?Math.floor((centre.y-24)/2):centre.y+centre.h+14);
  let due=-1,age=1000/(Graphics.stats.pressure>=2?15:MIR.tier==='high'?30:18);
  for(let i=0;i<2;i++){
   const id=i?'c1':'c',suffix=i?'2':'';
@@ -2939,9 +2981,22 @@ function renderResults(){
  }
  if(onlineRaceMode){
   $('podium').replaceChildren();$('podium').hidden=true;
-  const rows=sortedOnlineRows();
-  const localId=onlineNames[onlineLocalSlot]?.id;
-  $('table').replaceChildren(...rows.map((r,i)=>{const li=document.createElement('li'),rank=document.createElement('b'),space=document.createElement('s'),name=document.createElement('span'),time=document.createElement('em');if(r.id===localId)li.className='me';rank.textContent=ord[i]||`${i+1}th`;name.textContent=r.id===localId?'You':r.name;time.textContent=r.finish!=null?fmt(r.finish):r.dnf?'DNF':'still racing';li.append(rank,space,name,time);return li}));
+  const rows=sortedOnlineRows(),me=onlineNames[onlineLocalSlot];
+  $('pos').textContent=me.finish==null?'DNF':ord[rows.indexOf(me)];
+  $('tt').textContent=me.finish==null?'DNF':fmt(me.finish);
+  $('eb').textContent=fmt(pl.best);
+  $('table').replaceChildren(...rows.map((r,i)=>{
+   const li=document.createElement('li'),rank=document.createElement('b'),paint=document.createElement('s');
+   const name=document.createElement('span'),model=document.createElement('small'),time=document.createElement('em');
+   const car=CARS.find(c=>c.id===r.carId);
+   const colour=r===me?pl.liv.m:onlineRemoteCars.find(c=>c.id===r.id)?.color;
+   li.style.setProperty('--c',colour||car?.liv.m||'transparent');
+   if(r===me)li.className='me';
+   rank.textContent=ord[i];name.textContent=r===me?'You':r.name;
+   model.textContent=car?.name||r.carId;name.append(model);
+   time.textContent=r.finish!=null?fmt(r.finish):'DNF';
+   li.append(rank,paint,name,time);return li;
+  }));
   return;
  }
  const result=order.concat(cars.filter(c=>!c.done).sort((a,b)=>score(b)-score(a)));
@@ -2950,6 +3005,8 @@ function renderResults(){
  $('table').innerHTML=result.map((c,i)=>`<li class="${c.isP?(c.playerIdx===1?'me2':'me'):''}" style="--c:${c.liv.m}"><b>${ord[i]}</b><s></s><span>${c.name}<small>${c.carName}</small></span><em>${c.done?fmt(c.finishT):'still racing'}</em></li>`).join('')}
 function endRace(){
  S='end';beep(660,.3);beep(880,.3,.15);beep(1320,.5,.3);
+ if(!$('settingsPanel').hidden)toggleSettings(false);
+ $('endMessage').hidden=true;
  clearTimeout(goTimer);$('lights').textContent='';$('msg').textContent='';$('msg1').textContent='';$('msg2').textContent='';msgTimer=0;msgTimers=[0,0];
  document.body.classList.remove('racing','split');
  $('hud').hidden=true;$('hudP2').hidden=true;$('splitDivider').hidden=true;$('touchUI').hidden=true;$('settingsPanel').hidden=true;$('splitResizeWarn').hidden=true;$('spectateBar').hidden=true;$('spectateStandingsPanel').hidden=true;clearTouch();
@@ -2963,15 +3020,13 @@ function endRace(){
   $('posP2').textContent=ord[place2];$('ttP2').textContent=fmt(pl2.finishT);$('ebP2').textContent=fmt(pl2.best);
  }else if(onlineRaceMode){
   $('singleEnd').hidden=false;$('splitEnd').hidden=true;
-  const rows=sortedOnlineRows(),localId=onlineNames[onlineLocalSlot]?.id,onlinePlace=rows.findIndex(r=>r.id===localId);
-  $('pos').textContent=pl.dnf?'DNF':(ord[onlinePlace]||'Race Complete');$('tt').textContent=pl.dnf?'DNF':fmt(pl.finishT);$('eb').textContent=fmt(pl.best);
  }else{
   $('singleEnd').hidden=false;$('splitEnd').hidden=true;
   $('pos').textContent=ord[place];$('tt').textContent=fmt(pl.finishT);$('eb').textContent=fmt(pl.best);
  }
  $('backToLobbyBtn').hidden=!onlineRaceMode;$('endLeaveBtn').hidden=!onlineRaceMode;$('homeBtn').hidden=onlineRaceMode;
  renderResults();
- $('end').hidden=false;syncDashVisibility();hideMirrors();scheduleInstallNotice()}
+ $('end').hidden=false;$('table').scrollTop=0;syncDashVisibility();hideMirrors();scheduleInstallNotice()}
 
 /* ================= INPUT & UI ================= */
 const driving=()=>S==='race'||S==='count';
@@ -4342,11 +4397,12 @@ window.APEX_MULTIPLAYER = Object.freeze({
  startOnlineRace,receiveSnapshot:receiveOnlineSnapshot,resetRemoteSnapshots,receiveFinish:receiveOnlineFinish,setOnlineFinishDeadline,markRemoteDnf,syncRoomFinishState,setRemotePaused:setOnlineRemotePaused,setConnectionWarning:setOnlineConnectionWarning,endOnlineRace,
  setOnlineLeader:value=>{onlineLeader=!!value},
  isOnlineEndScreen:()=>onlineRaceMode&&S==='end',
+ isOnlineSpectating:()=>onlineRaceMode&&onlineSpectating,
  getLocalProgress:()=>onlineRaceMode?{raceEpoch:onlineRaceEpoch,x:pl.x,z:pl.z,a:pl.a,idx:pl.idx,laps:pl.laps,maxLaps:pl.maxLaps,gate:pl.gate,behindStart:pl.behindStart,lineSide:pl.lineSide,resetLap:!!pl.resetLap,lapStart:pl.lapStart,best:pl.best,done:pl.done,finishT:pl.finishT}:null,
  backToLobby:()=>window.APEX_MULTIPLAYER_NET?.backToLobbyFromEnd?.()
 });
 $('spectateNextBtn').addEventListener('click',cycleSpectateTarget);
-$('spectateStandingsBtn').addEventListener('click',()=>{const p=$('spectateStandingsPanel');p.hidden=!p.hidden;$('spectateStandingsBtn').textContent=p.hidden?'Live Standings':'Hide Standings';if(!p.hidden)renderSpectateStandings(true)});
+$('spectateStandingsBtn').addEventListener('click',()=>showLiveStandings($('spectateStandingsPanel').hidden));
 $('backToLobbyBtn').addEventListener('click',()=>{if(onlineRaceMode)void window.APEX_MULTIPLAYER_NET?.backToLobbyFromEnd?.()});
 $('endLeaveBtn').addEventListener('click',()=>{if(onlineRaceMode)void window.APEX_MULTIPLAYER_NET?.leaveAndClose?.()});
 Loading.complete('garage');
@@ -4359,7 +4415,7 @@ requestAnimationFrame(()=>{
 const directFile=location.protocol==='file:';
 let onlineAvailable=false;
 if(!directFile){
- try{await import('./lobby-ui.js?v=43');onlineAvailable=true}
+ try{await import('./lobby-ui.js?v=47');onlineAvailable=true}
  catch(error){console.warn('Online play unavailable',error);Paddock.session(null)}
 }
 if(!onlineAvailable){

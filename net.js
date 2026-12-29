@@ -384,8 +384,8 @@ window.APEX_MULTIPLAYER_NET = {
   sendPaused(paused, epoch, request = false) {
     broadcastRoomControl({ t: 'paused', paused: !!paused, epoch, request });
   },
-  sendFinish(time) {
-    broadcastRoomControl({ t: 'finish', time });
+  sendFinish(time, epoch) {
+    broadcastRoomControl({ t: 'finish', time, epoch });
   },
 };
 

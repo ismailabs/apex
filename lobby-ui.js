@@ -26,7 +26,7 @@ import {
   startRace,
   subscribeRoom,
   updateMe,
-} from './net.js?v=42';
+} from './net.js?v=47';
 
 const $ = id => document.getElementById(id);
 const onlineButton = $('onlineBtn');
@@ -316,15 +316,15 @@ function scheduleRaceDisconnectDnf(userId) {
   }
   if (disconnectTimers.has(userId)) return;
   gameUI.resetRemoteSnapshots?.(userId,true);
-  const roomCode = activeRoomCode;
+  const roomCode = activeRoomCode, epoch = onlineRaceEpoch;
   const timer = setTimeout(() => {
     disconnectTimers.delete(userId);
-    if (roomCode !== activeRoomCode || !onlineRaceActive || peerLinkOpen(userId)) return;
+    if (roomCode !== activeRoomCode || epoch !== onlineRaceEpoch || !onlineRaceActive || peerLinkOpen(userId)) return;
     if (!(peer?.open && !peer.destroyed)) return;
     gameUI.markRemoteDnf?.(userId);
     void finalizeDnf(userId).then(res => {
-      if (res?.allDone) {
-        broadcastRoomControl({ t: 'race_ended' });
+      if (res?.allDone && roomCode === activeRoomCode && epoch === onlineRaceEpoch && onlineRaceActive) {
+        broadcastRoomControl({ t: 'race_ended', epoch });
         gameUI.syncRoomFinishState?.(null, null, true);
       }
     }).catch(() => {});
@@ -1064,7 +1064,13 @@ function stopProgressSaver() {
 function startProgressSaver(code) {
   stopProgressSaver();
   progressSaveTimer = setInterval(() => {
-    if (onlineRaceActive && activeRoomCode === code) saveRaceProgressStorage(code);
+    if (!onlineRaceActive || activeRoomCode !== code) return;
+    saveRaceProgressStorage(code);
+    // Realtime can stay subscribed while missing the last finish. Reconcile
+    // while waiting, then once more for times that arrived after race_ended.
+    const ended = gameUI.isOnlineEndScreen();
+    if (ended) stopProgressSaver();
+    if (currentRoomStatus === 'racing' && (ended || gameUI.isOnlineSpectating())) void pollRoomState(code);
   }, 1000);
 }
 
@@ -1263,6 +1269,11 @@ function handleRoomBroadcast(payload) {
     if (payload.request === true && onlineRaceActive) gameUI.publishOnlinePause();
     return;
   }
+  if (payload.t === 'finish' || payload.t === 'finish_timer' || payload.t === 'race_ended') {
+    if (currentRoomStatus !== 'racing' || !roomPlayers.some(p => p.user_id === payload.userId)) return;
+    if (payload.epoch == null) { void pollRoomState(activeRoomCode); return; }
+    if (payload.epoch !== onlineRaceEpoch) return;
+  }
   if (payload.t === 'finish' && payload.userId && Number.isFinite(payload.time)) {
     gameUI.receiveFinish(payload.userId, payload.time, payload.finishDeadlineMs, payload.serverNowMs);
     return;
@@ -1279,7 +1290,8 @@ function handleRoomBroadcast(payload) {
     return;
   }
   if (payload.t === 'race_ended') {
-    gameUI.syncRoomFinishState?.(null, null, true);
+    // Read the finish times if this signal overtook a driver's finish.
+    if (!gameUI.isOnlineEndScreen()) void pollRoomState(activeRoomCode);
   }
 }
 
@@ -1348,6 +1360,7 @@ async function startOnlineRaceAfterPeers(code, room, players, generation) {
     onlineRaceActive = Boolean(started);
     if (onlineRaceActive) {
       startProgressSaver(code);
+      if (isReconnect) void pollRoomState(code);
       gameUI.publishOnlinePause(isReconnect);
       if (isReconnect) {
         if (realtimeSubscribed) broadcastRoomControl({ t: 'reconnect_claim' });
@@ -1523,6 +1536,10 @@ function renderRoomState(code, state, error) {
         : null;
       gameUI.syncRoomFinishState?.(players, deadlinePerf, false);
     }
+  } else if (onlineRaceActive && gameUI.isOnlineSpectating()) {
+    // Another driver already returned the room to the lobby. Keep this
+    // driver's standings visible until they choose a destination.
+    gameUI.syncRoomFinishState(null, null, true);
   } else if (!gameUI.isOnlineEndScreen?.()) {
     onlineRaceStartGeneration++;
     onlineRaceStartPending = false;
@@ -1614,15 +1631,34 @@ async function attemptReconnectSavedRoom(user) {
 if (window.APEX_MULTIPLAYER_NET) {
   window.APEX_MULTIPLAYER_NET.backToLobbyFromEnd = async () => {
     const code = activeRoomCode, epoch = onlineRaceEpoch;
+    const button = $('backToLobbyBtn'), message = $('endMessage');
+    if (!code || button.disabled) return;
+    const current = () => code === activeRoomCode && epoch === onlineRaceEpoch && onlineRaceActive;
+    button.disabled = true;
+    message.hidden = true;
     try {
-      await finalizeDnf().catch(() => {});
-      await returnToLobby();
-      if (code !== activeRoomCode || epoch !== onlineRaceEpoch) return;
+      // The final broadcast may arrive just before record_finish commits.
+      // return_to_lobby already applies the server's DNF deadline.
+      for (let attempt = 0; current(); attempt++) {
+        try {
+          await returnToLobby();
+          break;
+        } catch (error) {
+          if (attempt >= 3 || !/race still in progress/i.test(error?.message)) throw error;
+          await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+        }
+      }
+      if (!current()) return;
       closedRaceEpoch = Math.max(closedRaceEpoch, epoch);
     } catch (error) {
-      setRoomMessage(friendlyError(error));
-      const msg = String(error?.message || '').toLowerCase();
-      if (msg.includes('race still in progress')) return;
+      if (current()) {
+        message.textContent = friendlyError(error);
+        message.hidden = false;
+        void pollRoomState(code);
+      }
+      return;
+    } finally {
+      button.disabled = false;
     }
     onlineRaceStartGeneration++;
     onlineRaceStartPending = false;
@@ -1634,9 +1670,7 @@ if (window.APEX_MULTIPLAYER_NET) {
     if (onlineRaceActive) { gameUI.endOnlineRace(); onlineRaceActive = false; }
     if (activeRoomCode) {
       showRoomLobby();
-      try {
-        renderRoomState(activeRoomCode, await fetchRoomState(activeRoomCode));
-      } catch (_) {}
+      await pollRoomState(code);
     } else {
       showLobbyHome(currentUser);
     }

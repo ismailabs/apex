@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
    if(url.pathname.endsWith('/three.min.js'))return r.fulfill({path:require.resolve('three'),contentType:'application/javascript'});
    if(url.pathname.endsWith('/supabase.js'))return script('window.supabase={createClient:()=>({})}');
    if(url.hostname!=='127.0.0.1')return script('');
-   if(url.pathname==='/lobby-ui.js')return script("import './net.js?v=42'");
+   if(url.pathname==='/lobby-ui.js')return script("import './net.js?v=47'");
    return r.continue();
   });
   await page.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});

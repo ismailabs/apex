@@ -471,17 +471,38 @@ const syncNames = [
   { id: 'u2', finish: null, dnf: false },
 ];
 const syncRemotes = [{ id: 'u2', done: false, dnf: false, model: { group: { visible: true } } }];
-let syncFinalized = false;
+const checkStart = html.indexOf('function checkOnlineAllDone(');
+const checkEnd = html.indexOf('function finalizeOnlineRace(', checkStart);
+const deadlineStart = html.indexOf('function applyFinishDeadline(');
+const deadlineEnd = html.indexOf('function setOnlineFinishDeadline(', deadlineStart);
+assert(checkStart > 0 && checkEnd > checkStart && deadlineStart > 0 && deadlineEnd > deadlineStart);
+const local = {};
+let syncFinalized = false, spectated = false, refreshed = false;
 const syncRoomFinishState = new Function(
-  'onlineRaceMode', 'onlineNames', 'onlineRemoteCars', 'onlineFinishDeadlinePerf', 'checkOnlineAllDone', 'finalizeOnlineRace', 'renderResults', 'S',
-  `${html.slice(syncStart, syncEnd)}; return syncRoomFinishState;`,
-)(true, syncNames, syncRemotes, 0, () => {
-  if (syncNames.every(n => n.finish != null || n.dnf)) syncFinalized = true;
-}, () => { syncFinalized = true; }, () => {}, 'race');
+  'onlineNames', 'onlineRemoteCars', 'pl', 'enterOnlineSpectate', 'finish', 'renderResults',
+  `const onlineRaceMode=true,onlineLocalSlot=0,onlineSpectating=false;
+   let onlineDeadlineProvisional=false,onlineFinishDeadlinePerf=0,onlineFinalized=false;
+   function finalizeOnlineRace(){onlineFinalized=true;finish()}
+   ${html.slice(deadlineStart,deadlineEnd)}
+   ${html.slice(checkStart,checkEnd)}
+   ${html.slice(syncStart,syncEnd)}
+   syncRoomFinishState.deadline=()=>onlineFinishDeadlinePerf;
+   return syncRoomFinishState;`,
+)(syncNames, syncRemotes, local, () => { spectated = true; }, () => { syncFinalized = true; }, () => { refreshed = true; });
+const firstFinish = [{ user_id: 'u1', finish_time_ms: 42000 }, { user_id: 'u2' }];
+const beforeFinish = performance.now();
+syncRoomFinishState(firstFinish, null);
+assert(spectated && !syncFinalized && local.done && local.finishT===42,'restored finisher waits for racing driver');
+assert(syncRoomFinishState.deadline() >= beforeFinish+30000,'missing server response still starts the grace period');
+const confirmed = beforeFinish+32000;
+syncRoomFinishState(firstFinish, confirmed);
+assert.equal(syncRoomFinishState.deadline(),confirmed,'server may extend the provisional deadline');
 syncRoomFinishState([{ user_id: 'u1', finish_time_ms: 42000, dnf: false }], null, false);
 assert.strictEqual(syncNames[0].finish, 42);
 assert.strictEqual(syncNames[1].dnf, true, 'player removed from room mid-race is marked DNF');
 assert.strictEqual(syncRemotes[0].model.group.visible, false);
 assert.strictEqual(syncFinalized, true, 'race finalizes once remaining player finished and departed player is DNF');
+syncRoomFinishState([{user_id:'u1',finish_time_ms:41000},{user_id:'u2',finish_time_ms:40000}],null,true);
+assert(refreshed && local.finishT===41 && syncNames[1].finish===40 && !syncNames[1].dnf,'late times correct the final results');
 
 console.log('net tests passed');

@@ -577,6 +577,11 @@ function buildSupabaseShimScript(baseUrl) {
                   es.onmessage = ev => {
                     if (closed) return;
                     const msg = JSON.parse(ev.data);
+                    if (state.missFinish && (msg.event === 'postgres_changes' ||
+                        ['finish','finish_timer','race_ended'].includes(msg.payload?.t))) {
+                      state.missedUpdates++;
+                      return;
+                    }
                     if (msg.event === 'system') {
                       clientId = msg.payload.clientId;
                       cb?.('SUBSCRIBED');
@@ -1238,17 +1243,29 @@ async function runTests() {
     console.log('  -> Mid-race PeerJS disconnect recovered automatically.');
 
     // Finish Race #1: place Host and Guest just before finish line on lap LAPS and drive across
-    await host.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.gate = 63; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
+    const crossLine = `pl.laps = LAPS; pl.maxLaps = LAPS; pl.gate = 63; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`;
+    const resultsReady = `(() => {
+      const clickable = id => {
+        const el = document.getElementById(id), r = el.getBoundingClientRect();
+        return r.width > 0 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      };
+      return S==='end' && !onlineSpectating && $('spectateBar').hidden && $('spectateStandingsPanel').hidden &&
+        !$('end').hidden && !$('end').inert && $('table').children.length===2 &&
+        $('table').querySelectorAll('small').length===2 && !$('table').textContent.includes('DNF') &&
+        $('table').querySelector('.me em').textContent===$('tt').textContent &&
+        clickable('backToLobbyBtn') && clickable('endLeaveBtn');
+    })()`;
+    await host.evalFn(crossLine);
     await waitFor(() => host.evalFn(`Boolean(pl.done && !document.getElementById('spectateBar').hidden)`), 8000, 'host finished & spectating');
     await waitFor(() => host.evalFn(`camStates[0].target===onlineRemoteCars[0] && Math.hypot(camera.position.x-onlineRemoteCars[0].visX,camera.position.z-onlineRemoteCars[0].visZ)<12`),5000,'camera follows active guest');
     await waitFor(() => guest.evalFn(`onlineNames.some(n => n.finish != null)`), 8000, 'guest observed host finish');
 
-    await guest.evalFn(`pl.laps = LAPS; pl.maxLaps = LAPS; pl.gate = 63; pl.idx = N - 2; pl.x = P[N - 2][0]; pl.z = P[N - 2][1]; pl.a = T[N - 2]; pl.vx = Math.cos(pl.a) * 40; pl.vz = Math.sin(pl.a) * 40;`);
-    await waitFor(async () => {
-      const he = await host.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);
-      const ge = await guest.evalFn(`!document.getElementById('end').hidden && document.querySelectorAll('#table li').length === 2`);
-      return he && ge;
-    }, 10000, 'both on results screen');
+    assert(await host.evalFn(`$('spectateStandingsBtn').click();!$('spectateStandingsPanel').hidden`));
+    await host.evalFn(`__APEX_TEST_SUPA__.missedUpdates=0;__APEX_TEST_SUPA__.missFinish=true;toggleSettings(true)`);
+    await guest.evalFn(crossLine);
+    await waitFor(async () => (await host.evalFn(resultsReady)) && guest.evalFn(resultsReady), 10000, 'both on interactive results after lost updates');
+    assert(await host.evalFn(`__APEX_TEST_SUPA__.missFinish=false;__APEX_TEST_SUPA__.missedUpdates>0`));
+    assert.deepEqual(await host.evalFn('sortedOnlineRows().map(r=>r.finish)'),await guest.evalFn('sortedOnlineRows().map(r=>r.finish)'));
     for(const client of [host,guest]){
       await waitFor(()=>client.evalFn("!!Driver.data.laps[activeMap.id]&&Driver.status==='saved'"),5000,'online lap recorded');
     }
@@ -1292,9 +1309,18 @@ async function runTests() {
     }
     console.log('  -> Race #2 (rematch) started cleanly!');
 
-    // Verify leader can return to lobby and kick Guest in lobby cleanly
-    await host.evalFn(`window.APEX_MULTIPLAYER_NET.backToLobbyFromEnd()`);
-    await waitFor(async () => (await host.evalFn(`!document.getElementById('roomLobby').hidden`)) && guest.evalFn(`!document.getElementById('roomLobby').hidden`), 8000, 'returned to lobby from Race #2');
+    await host.evalFn("APEX_MULTIPLAYER_NET.broadcastControl({t:'race_ended',epoch:onlineRaceEpoch-1})");
+    await guest.evalFn(crossLine);
+    await waitFor(()=>guest.evalFn("onlineSpectating && $('spectateStandingsBtn').textContent==='Live Standings'"),8000,'guest spectating in rematch');
+    await host.evalFn(crossLine);
+    await waitFor(async () => (await host.evalFn(resultsReady)) && guest.evalFn(resultsReady), 10000, 'rematch standings');
+    await host.evalFn("$('backToLobbyBtn').click()");
+    await waitFor(()=>host.evalFn("!$('online').hidden && !$('roomLobby').hidden && S==='menu'"),8000,'rematch host back in room');
+    assert(await guest.evalFn(resultsReady),'guest keeps results after host returns');
+    await guest.evalFn("$('endLeaveBtn').click()");
+    await waitFor(()=>guest.evalFn("!$('online').hidden && !$('lobbyHome').hidden && S==='menu'"),8000,'guest leaves via results');
+    await guest.evalFn(`$('roomCodeInput').value=${JSON.stringify(roomCode)};$('roomCodeInput').dispatchEvent(new Event('input',{bubbles:true}));$('joinRoomBtn').click()`);
+    await waitFor(()=>host.evalFn("Boolean(document.querySelector('#roomPlayers .kick-btn'))"),10000,'guest rejoined');
     await host.evalFn(`document.querySelector('#roomPlayers .kick-btn')?.click()`);
     await waitFor(() => guest.evalFn(`!document.getElementById('lobbyHome').hidden && document.getElementById('roomLobby').hidden && document.getElementById('lobbyMessage').textContent.includes('removed')`), 8000, 'guest removed by leader kick');
     console.log('  -> Leader lobby kick verified.');
