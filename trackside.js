@@ -58,6 +58,16 @@ function buildTrackside(ctx){
   sign(d,l+w/2,h-1.2,w,2.4,{country},'#fff');
  }
  function paintFlag(g,w,top,country){
+  const flag=venueFlag(country);
+  if(flag.length){
+   g.save();g.translate(0,top);g.scale(w/36,128/24);
+   for(const [fill,pts] of flag){
+    g.fillStyle=fill;g.beginPath();
+    for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);
+    g.fill();
+   }
+   g.restore();return;
+  }
   g.save();g.translate(0,top);g.scale(w/(country==='GB'?60:45),128/30);
   g.beginPath();g.rect(0,0,60,30);g.clip();
   function rect(c,x,y,a,b){g.fillStyle=c;g.fillRect(x,y,a,b)}
@@ -557,8 +567,9 @@ function buildTrackside(ctx){
   }
  }
  const build={sepang,monaco,spa,silverstone,nurburgring24h:eifel,suzuka,singapore}[id];
- if(!build)return;
- build();
+ if(ctx.gp)buildVenue(ctx,{frame,point,quad,beam,solid,sign,lightPane,lamp,pylon,tribune,spectators});
+ else if(build)build();
+ else return;
  // Break the bare sky line behind the GP paddocks. These distant ridges
  // stay outside the bounding box of the entire course.
  if(id==='nurburgring24h'||id==='suzuka'){
@@ -589,6 +600,7 @@ function buildTrackside(ctx){
  geometry.setAttribute('color',new G.Float32BufferAttribute(rgb,3));
  geometry.setIndex(ix);geometry.computeVertexNormals();
  const material=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
+ if(ctx.gp)ctx.surface(geometry);
  const landmark=new G.Mesh(geometry,material);landmark.name=id+' architecture';
  landmark.receiveShadow=true;scene.add(landmark);disposeList.push(geometry,material);
  if(labels.length){
@@ -629,6 +641,9 @@ function buildTrackside(ctx){
    shader.vertexShader='attribute vec2 motion; uniform float phase;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n transformed.y+=.094*motion.y*sin(motion.x+phase*(.8+fract(motion.x*.29)));');
   };
+  // Keep the stands themselves as landmarks. Skip subpixel spectators
+  // outside both drivers' ranges, including when drawing the second view.
+  if(ctx.gp)ctx.surface(geo,ctx.quality==='low'?330:550);
   const fans=new G.Mesh(geo,mat);fans.name='Spectators';fans.layers.set(1);
   fans.onBeforeRender=()=>{phase.value=clock*3};
   scene.add(fans);disposeList.push(geo,mat);

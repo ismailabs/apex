@@ -2,7 +2,7 @@
 'use strict';
 const {PGlite}=require('@electric-sql/pglite');
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const sql=['20261227072242_driver_records.sql','20261227144241_hypercar_roster.sql']
+const sql=['20261227072242_driver_records.sql','20261227144241_hypercar_roster.sql','20261229060523_gp_circuits.sql']
  .map(file=>fs.readFileSync('supabase/migrations/'+file,'utf8')).join('\n');
 const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 async function database(){
@@ -57,6 +57,11 @@ if(require.main===module)(async()=>{
     assert.equal(result.laps.spa.car,car);
     for(const key in paints)assert.equal(result.paints[key],paints[key]);
   }
+  const circuits=require('../maps').LIST.map(({id})=>id);
+  const laps=Object.fromEntries(circuits.map((track,i)=>[track,{car:'rb20',ms:80000+i}]));
+  assert.deepEqual((await save(5,{laps})).laps,laps);
+  const mine=(await call(id(5),'apex_leaderboard')).filter(row=>row.mine);
+  assert.deepEqual(mine.map(row=>row.track).sort(),circuits.sort());
   console.log('Ephemeral PostgreSQL passed: grants, account isolation, validation, both paint slots, minimum times, rankings and public fields');
  }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

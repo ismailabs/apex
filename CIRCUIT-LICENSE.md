@@ -26,6 +26,21 @@ Reverse the source order. Project east and south from 103.864144° E, 1.291728°
 
 The 11–16 m road widths, crossfall, corner stations, bridge grades and 5.3 m elevation range are modelling estimates. The source contains no surveyed vertical profile. The range follows [Formula 1’s historical comparison](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc). The architecture, skyline, water edges and light positions are stylised. All geometry and textures in `singapore.js` are original procedural work. The supplied images and official diagrams were used for visual study only.
 
+## Shanghai, Sakhir, Austin and Interlagos
+
+The new coordinate arrays in `circuits.js` and the four SVG previews are adapted from [Tomislav Bacinger’s F1 Circuits](https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2), revision `fda4a2f74728fa033c81ba8d3b628966a4a095d2`. The [MIT licence](https://github.com/bacinger/f1-circuits/blob/fda4a2f74728fa033c81ba8d3b628966a4a095d2/LICENSE.md) and full copyright and permission notice below cover these data.
+
+| Circuit | Source in [combined GeoJSON](https://github.com/bacinger/f1-circuits/blob/fda4a2f74728fa033c81ba8d3b628966a4a095d2/f1-circuits.geojson) | XZ rotation | Line before first point | Game length | Relief |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Shanghai International Circuit | cn-2004 | 124° | 295 m | 5,451 m | 7.4 m |
+| Bahrain International Circuit | bh-2002 | −92° | 0 m | 5,412 m | 16.9 m |
+| Circuit of the Americas | us-2012 | 4° | 100 m | 5,513 m | 30.9 m |
+| Autódromo José Carlos Pace | br-1940 | 90° | 0 m | 4,309 m | 43 m |
+
+Project longitude and latitude offsets to east and south using 111,320 × cos(initial latitude) and 111,100 metres per degree. Drop the repeated endpoint, rotate for the minimap and centre the bounds. Subdivide long chords, interpolate at about 4 m intervals, smooth on an arc-length grid, then scale the closed horizontal loop to the requested distance. Austin uses the requested 5,513 m even though the source metadata lists 5,514 m.
+
+[Formula 1’s elevation comparison](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc) informed the elevation ranges and high and low points. Intermediate grades, banking, widths, corner stations and timing lines are game approximations. The supplied diagrams and photographs were used for visual study only. The flags, buildings, landscapes, spectator areas and sign artwork are procedural. No photographs or sponsor logos were imported.
+
 ## Existing circuits
 
 Plan coordinates adapted from [Tomislav Bacinger's F1 circuits](https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2), be-1925, gb-1948, my-1999, mc-1929. Converted to a local metric plane, resampled, reoriented and scaled. Elevation and road sections are Apex approximations informed by venue references including [Spa altitude markers](https://www.spa-francorchamps.be/assets/e70cff50-ae5d-4aaa-896b-54c8a953a357/all-plan-acces.pdf). No photographs embedded.

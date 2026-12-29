@@ -18,16 +18,23 @@ const assert=require('node:assert/strict');
       });
     }
     const errors=[];
+    p.on('requestfailed',req=>console.warn(req.url(),req.failure()?.errorText));
+    if(process.env.APEX_LOCAL_THREE){
+      await p.route('**/three.min.js',r=>r.fulfill({path:require.resolve('three'),contentType:'application/javascript'}));
+    }
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
-    await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active);
+    await p.goto(process.env.APEX_URL||'http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active,null,{timeout:60000});
     const ids=await p.evaluate(()=>{
       const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
       Graphics.prefs.quality='Medium';Graphics.save('quality');
       return {gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),maps:APEX_MAPS.LIST.map(d=>d.id)};
     });
     console.log(ids.gpu);
-    for(const [idx,id] of ids.maps.entries())for(const split of [false,true]){
+    const selected=process.argv.slice(2);
+    const maps=[...ids.maps.entries()].filter(([,id])=>!selected.length||selected.includes(id));
+    assert(maps.length>0,'no matching circuits');
+    for(const [idx,id] of maps)for(const split of [false,true]){
       const row=await p.evaluate(async([idx,split])=>{
         if(S!=='menu')quitToHome();
         setMode(split);pickMap(idx);$('opponents').value=split?'ai':'solo';

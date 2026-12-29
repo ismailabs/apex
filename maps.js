@@ -20,6 +20,14 @@ const APEX_MAPS = (() => {
   const CLASSIC_CP = [[900,300],[1500,260],[2200,300],[2700,520],[2800,1000],[2500,1300],[2000,1200],[1700,1500],[1900,1750],[1300,1800],[700,1650],[400,1200],[600,800],[1000,900],[1100,600]];
 
 
+  function grandPrix(id,name,fullName,desc,difficulty,base,curb,particle,horizon,top){
+    return {id,name,fullName,desc,difficulty,weatherLabel:'Clear',...GPData.grandPrix(id),
+      sky:{horizon,top,sunColor:0xffefd4,sunDir:[.37,.81,-.42],sunIntensity:1.16,
+        hemiSky:0xe2f0ff,hemiGround:base,hemiIntensity:.65,ambientIntensity:.28,fogNear:240,fogFar:1250,nightMode:false},
+      ground:{base,particle,road:0x393a3c,curb,barrier:0xe8ecef},
+      weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}};
+  }
+
   // ---- Map definitions ---------------------------------------------------
   const LIST = [
     { id: 'classic', name: 'Classic', desc: 'Countryside circuit, grandstands and pines.',
@@ -86,7 +94,19 @@ const APEX_MAPS = (() => {
       sky:{horizon:0x25274b,top:0x03071a,sunColor:0xeaf3ff,sunDir:[.14,.95,.28],sunIntensity:1.05,
         hemiSky:0xc1dcff,hemiGround:0x686581,hemiIntensity:.79,ambientIntensity:.38,fogNear:260,fogFar:1530,nightMode:true},
       ground:{base:0x161922,particle:[110,115,126],road:0x454754,curb:[0xd62340,0xf9fafa],barrier:0x162759},
-      weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}}
+      weather:{type:'none',count:0,color:0xffffff,size:1,speed:0}},
+    grandPrix('shanghai','Shanghai, China','Shanghai International Circuit',
+      'A tightening first turn, banked spiral exit and long back straight.','Hard',
+      0x485c34,[0xcf242f,0xf7f7f0],[154,108,64],0xe2eaf0,0x629ac8),
+    grandPrix('bahrain','Bahrain','Bahrain International Circuit',
+      'Sakhir’s desert hairpins and the downhill braking zone into Turn 10.','Medium',
+      0x9f8059,[0xc72231,0xfffcf8],[212,169,113],0xffe9cb,0x5594cb),
+    grandPrix('cota','COTA, United States','Circuit of the Americas',
+      'Climb to Turn 1, thread the Esses and sweep past the Austin observation tower.','Hard',
+      0x5a612d,[0xcd2136,0xf9f8f6],[163,108,64],0xd8eaff,0x337fc9),
+    grandPrix('interlagos','Interlagos, Brazil','Autódromo José Carlos Pace / Interlagos',
+      'Dive into the Senna S and climb from Junção back to the São Paulo skyline.','Medium',
+      0x3e632d,[0x15804e,0xfcd734,0xf2f3e7],[140,86,50],0xd3e4ef,0x4986c8)
   ];
 
   // ---- Shared track surface & furniture helper ----------------------------
@@ -119,7 +139,7 @@ const APEX_MAPS = (() => {
       for(let j=0;j<120;j++){g.fillStyle='rgba(10,12,20,.06)';g.fillRect(randX(),randX(),randX()*.24,.8)}
       function randX(){return ctx.rand()*512}
     },1,1);
-    ribbon(i=>-left[i],i=>right[i],-.04,{tint:street?0x43464a:0x61724a,map:street?null:tex(256,256,speckle("#839552",7500,"#a7ad6833","#31412355",3),1,1),layer:1});
+    ribbon(i=>-left[i],i=>right[i],-.04,opts.verge||{tint:street?0x43464a:0x61724a,map:street?null:tex(256,256,speckle("#839552",7500,"#a7ad6833","#31412355",3),1,1),layer:1});
     const road=ribbon(i=>-width[i],i=>width[i],.02,{map:asphalt,layer:3,asphalt:true});
     ctx.asphalt=road;
     ribbon(i=>LINE[i]-1.75,i=>LINE[i]+1.75,.024,{tint:0x151620,opacity:.14,layer:4});
@@ -129,7 +149,8 @@ const APEX_MAPS = (() => {
       const paint=spa?0xffce26:mapDef.id==='sepang'?0x169987:0x19835f;
       const curb=i=>edge(i)+s*(street?.65:1.25);
       const exit=i=>(mapDef.id!=='nurburgring24h'&&GRAVEL[i]===s)||(spa&&i*track.SEG>780&&i*track.SEG<1280);
-      if(!street&&mapDef.id!=='nurburgring24h'){
+      if(opts.runoff)opts.runoff(s,curb,wallAt,exit);
+      else if(!street&&mapDef.id!=='nurburgring24h'){
         ribbon(curb,wallAt,0,{tint:mapDef.profile?0xb79474:0xffffff,map:opts.runoffTex,when:exit,layer:2});
         const stripe=f=>i=>curb(i)+(wallAt(i)-curb(i))*f;
         ribbon(curb,stripe(.35),.009,{tint:paint,when:exit,layer:3});
@@ -137,7 +158,7 @@ const APEX_MAPS = (() => {
         if(spa)ribbon(stripe(.39),stripe(.74),.008,{tint:0xbd2630,when:exit,layer:3});
       }
       ribbon(i=>edge(i)-s*.22,edge,.032,{tint:0xf4f3ec,layer:5});
-      ribbon(edge,curb,.045,{sub:2,color:i=>i%2?spa?0xffce26:0xf8f7f1:0xc22a35,layer:6,
+      ribbon(edge,curb,.045,{sub:2,color:i=>opts.kerbs?opts.kerbs[i%opts.kerbs.length]:i%2?spa?0xffce26:0xf8f7f1:0xc22a35,layer:6,
         when:i=>Math.abs(track.CURV[i])>.002||exit(i)});
       const rubber=i=>LINE[i]+s*.78;
       ribbon(i=>rubber(i)-.17,i=>rubber(i)+.17,.027,{tint:0x07080e,opacity:.16,layer:5,
@@ -2092,14 +2113,19 @@ function mcPrism(THREE, w, h, d) {
       const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
       return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
     };
-    const nearest = (x, z) => {
+    const nearest = o.nearest||((x, z) => {
       let b = 1e18, bi = 0;
       for (let i = 0; i < N; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < b) { b = d; bi = i; } }
       return { d: Math.sqrt(b), i: bi, y: Y[bi] };
-    };
+    });
     // below the road edge near the track, rolling farmland further out; never above the road surface
     const heightAt = (x, z, nn) => {
       const n = nn || nearest(x, z), d = n.d;
+      if(o.nearest){
+        // Hold the terrain below the banked skirts, even at the Austin crest.
+        const fall=ss((d-40)/92),swell=rough*(vnoise(x/115,z/115)-.33);
+        return (n.y-3.2)*(1-fall)+(nearest.avgY(x,z)+swell)*fall;
+      }
       const near = n.y - (.70 - 0.14 * ss((d - (WALL + 6)) / 20));
       const far = rough * vnoise(x / 230, z / 230) + 0.9 * vnoise(x / 75, z / 75);
       return near + (far - near) * ss((d - (WALL + 28)) / 90);
@@ -2113,7 +2139,8 @@ function mcPrism(THREE, w, h, d) {
       const x = x0 + i * cell, z = z0 + j * cell, nn = nearest(x, z);
       pos.push(x, heightAt(x, z, nn), z); uv.push(i / nx, j / nz);
       let c = mix(C.dark, C.light, vnoise(x / 45, z / 45));
-      if (nn.d > WALL + 70) {                       // patchwork of fields away from the circuit
+      if(o.colours)c=mix(...o.colours,.2+.8*vnoise(x/84,z/84));
+      else if (nn.d > WALL + 70) {                       // patchwork of fields away from the circuit
         const f = vnoise(x / 170 + 7, z / 170 - 3), k = ss((f - 0.55) / 0.12), p = ss((vnoise(x / 130 - 5, z / 130 + 9) - 0.72) / 0.1);
         c = mix(mix(c, C.wheat, k * 0.75), C.ploughed, p * 0.7);
       } else c = mix(c, C.base, 0.5);
@@ -2547,8 +2574,96 @@ function mcPrism(THREE, w, h, d) {
       box(2,7,17.8,concrete,cx,Y[j]-3.6,cz).rotation.y=-T[i];
     }
   }
+  // A common banked road mesh keeps the visual edge, contact patch and wet
+  // surface on the same samples. Runoff paint follows the variable rail.
+  function buildGrandPrix(ctx){
+    const {THREE:G,track:t,mapDef:def,tex,speckle,ribbon,rand,instanced,lam}=ctx;
+    const {id,ground}=def,desert=id==='bahrain',texas=id==='cota',brazil=id==='interlagos';
+    const [base,accent,title,paint,bands]={
+      shanghai:['#cc1530','#ffcc53','SHANGHAI','#408951',[[.43,0x148e70],[.49,0xfaf9ec],[1,0x38765c]]],
+      bahrain:['#102044','#edbc72','BAHRAIN','#d2ad82',[[.14,0x26adad],[.2,0xeeeeed],[.7,0xae8868],[1,0xd4b27e]]],
+      cota:['#193c78','#f42a44','AUSTIN','#829144',[[.28,0xc52038],[.36,0xffffff],[.65,0x254f98],[.73,0xffffff],[1,0xc52038]]],
+      interlagos:['#006342','#fde047','SÃO PAULO','#488034',[[.1,0xf2d642],[.74,0x109060],[.79,0xffffff],[1,0x2d5640]]]
+    }[id];
+    const verge=tex(256,256,speckle(paint,9300,'#ffffff23','#27130a33',2.8),1,1);
+    const wide=i=>Math.abs(t.CURV[i])>.002;
+    function runoff(side,curb,wall,exit){
+      const edge=i=>side*t.width[i],limit=side<0?t.left:t.right;
+      const painted=i=>exit(i)||limit[i]-t.width[i]>6.25;
+      const line=f=>i=>curb(i)+(wall(i)-curb(i))*f;
+      let last=curb;
+      for(const [f,tint] of bands){
+        const to=line(f);
+        ribbon(last,to,.001,{tint,when:painted,layer:2});
+        last=to;
+      }
+      // Along the straight keep a continuous, narrow apron beyond the line.
+      ribbon(edge,i=>edge(i)+side*(texas?2.7:1.65),-.018,
+        {tint:bands[0][1],when:i=>!painted(i)&&!wide(i),layer:2});
+    }
+    buildCommonTrack(ctx,{groundY:-8,kerbs:ground.curb,verge:{map:verge,tint:0xb9b9b9,layer:1},runoff,
+      wallOpts:{colorA:base,colorB:'#f7f5ed',base:'#e2e6e7',emissive:0x16191f}});
+    addSponsorBoards(ctx,[],[
+      {text:'ApexGP',bg:base,fg:'#fff',stripe:accent},
+      {text:title,bg:'#121c2c',fg:'#fff',stripe:base},
+      {text:'ApexGP',bg:'#faf9ee',fg:base,stripe:base},
+      {text:'ApexGP',bg:base,fg:'#fff',stripe:'#fff'}
+    ],6);
+    const near=makeNearest(t);
+    const c=new G.Color(ground.base);
+    const {heightAt}=addTerrain(ctx,{nearest:near,rough:desert?23:texas?18:brazil?21:6,
+      colours:[c.clone().multiplyScalar(.61).toArray(),c.clone().multiplyScalar(1.13).toArray()]});
+    const trees=[],trunks=[],blocks=[];
+    // Keep views from the grid and the tower unobstructed. Scatter farther
+    // shelter belts in clumps, leaving open ground between groups of trees.
+    if(!desert){
+      for(let k=0;k<(texas?750:brazil?2200:1650);k++){
+        const i=Math.floor(rand()*t.N),side=rand()<.5?-1:1,d=i*t.SEG;
+        const offset=45+rand()*(texas?285:175);
+        if(d<350||d>t.LEN-370||texas&&d>3980&&d<4800)continue;
+        const [x,z]=t.at(i,side*offset),q=near(x,z);
+        if(q.d<43||Math.sin(x*.029+z*.04)+Math.cos(z*.021)<(brazil?-.75:0))continue;
+        const y=heightAt(x,z,q),h=(texas?5:9)+rand()*(brazil?13:7);
+        trees.push({x,z,y:y+h*.76,r:rand()*6.28,sx:h*.49,sy:h*.58,sz:h*.49,
+          c:[0x385729,0x254c2b,0x496032,0x2a593d][k%4]});
+        trunks.push({x,z,y:y+h*.22,sx:.54,sy:h*.61,sz:.54});
+      }
+      instanced(new G.PlaneGeometry(2.3,1.9),foliage(ctx),crossed(trees),false);
+      instanced(new G.BoxGeometry(),lam(0x594438),trunks,false);
+    }
+    if(brazil||id==='shanghai'){
+      // Apartment clusters with setbacks, rooftop tanks and recessed windows.
+      const palette=brazil?[0xf1d4b0,0xb7a39a,0xc8bfa8,0xb78563]:[0x859aa6,0x6b8799,0x9fa9aa,0xacb5bd];
+      for(let j=0;j<52;j++){
+        const a=j*2.4,r=(brazil?620:820)+rand()*245;
+        const x=r*Math.cos(a),z=r*.82*Math.sin(a);
+        if(near(x,z).d<180)continue;
+        for(let k=0;k<3;k++){
+          const cx=x+k*32,cz=z+rand()*32,h=35+rand()*(brazil?70:99),paint=palette[(j+k)%4];
+          blocks.push({x:cx,z:cz,y:h/2-8,sx:19+k*3,sy:h+20,sz:18,c:paint,r:a*.17});
+        }
+      }
+      const windows=tex(128,512,(g,w,h)=>{
+        g.fillStyle='#dededd';g.fillRect(0,0,w,h);
+        for(let y=8;y<h;y+=20){
+          g.fillStyle='#a1a8a9';g.fillRect(0,y+13,w,2);
+          for(let x=5;x<w;x+=16){
+            g.fillStyle=ctx.night&&rand()<.24?'#ffdf94':rand()<.7?'#46515e':'#67758a';
+            g.fillRect(x,y,11,11);
+          }
+        }
+        g.fillStyle='#efebe6';
+        for(const x of [0,59,121])g.fillRect(x,0,7,h);
+      });
+      const facade=new G.MeshLambertMaterial({map:windows,emissiveMap:ctx.night?windows:null,
+        emissive:ctx.night?0x201b14:0});
+      instanced(new G.BoxGeometry(),facade,blocks,false,360,true);
+    }
+    ctx.gp={base,accent,title,near,heightAt};
+  }
   const BUILDERS = {
     nurburgring24h:buildEifel,suzuka:buildSuzuka,
+    shanghai:buildGrandPrix,bahrain:buildGrandPrix,cota:buildGrandPrix,interlagos:buildGrandPrix,
     singapore:ctx=>(typeof module!=='undefined'?require('./singapore.js'):buildMarinaBay)(ctx,buildCommonTrack),
     classic: buildClassic,
     sepang: buildSepang, monaco: buildMonaco, spa: buildSpa, silverstone: buildSilverstone

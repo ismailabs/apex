@@ -953,7 +953,8 @@ async function runTests() {
     console.log('  -> Both drivers see matching profile badges after join and colour change.');
     assert.strictEqual(await guest.evalFn("document.getElementById('roomLapCount').disabled"), true, 'guests cannot change race laps');
     assert.equal(await guest.evalFn("document.getElementById('roomCircuit').disabled"),true);
-    for(const route of [circuit==='classic'?'spa':'classic',circuit]){
+    const additions=['shanghai','bahrain','cota','interlagos'].filter(id=>id!==circuit);
+    for(const route of [...additions,circuit==='classic'?'spa':'classic',circuit]){
       await waitFor(()=>host.evalFn("!document.getElementById('roomCircuit').disabled"),5000,'host circuit unlocked');
       await host.evalFn(`document.getElementById('roomCircuit').click();document.getElementById('m'+APEX_MAPS.LIST.findIndex(m=>m.id==='${route}')).click()`);
       await waitFor(()=>guest.evalFn(`document.getElementById('roomOutline').src.endsWith('/${route}.svg')`),7000,'shared circuit '+route);
@@ -1002,7 +1003,7 @@ async function runTests() {
     async function verifyModels(local,remote) {
       for(const [client,mine,theirs] of [[host,local,remote],[guest,remote,local]]) {
         assert.strictEqual(await client.evalFn('activeMap.id'),circuit);
-        const lit=preset==='nightRain'&&['monaco','sepang','singapore'].includes(circuit);
+        const lit=preset==='nightRain'&&['monaco','sepang','singapore','shanghai','bahrain','cota','interlagos'].includes(circuit);
         assert.equal(await client.evalFn("!!mapGroup.getObjectByName('Circuit lights')"),lit,'client fixture state');
         const ids=await client.evalFn(`[pl.m.carId,onlineRemoteCars[0].model.carId,onlineRemoteCars[0].spec.id,onlineRemoteCars[0].model.group.visible]`);
         assert.deepStrictEqual(ids,[mine,theirs,theirs,true]);

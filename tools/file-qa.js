@@ -51,10 +51,10 @@ fs.mkdirSync(folder,{recursive:true});
     await page.screenshot({path:path.join(folder,'controls-restored.jpg')});
     await page.click('#settingsClose');
     await page.click('#profileBtn');
-    assert.equal(await page.locator('#personalBests .bestRow').count(),8);
+    assert.equal(await page.locator('#personalBests .bestRow').count(),12);
     assert.equal(await page.isVisible('#loginPrompt'),false);
     await page.click('#personalBests .bestRow');
-    assert.equal(await page.locator('#trackRail button').count(),8);
+    assert.equal(await page.locator('#trackRail button').count(),12);
     await page.click('#modeSingleBtn');
     assert.equal(await page.isVisible('#driverPage'),false);
     await page.click('#onlineBtn');
@@ -80,7 +80,12 @@ fs.mkdirSync(folder,{recursive:true});
     await page.keyboard.down('w');
     await page.waitForFunction(()=>pl.spd>7);
     await page.keyboard.up('w');
+    for(const idx of [8,9,10,11]){
+      await page.evaluate(i=>{quitToHome();pickMap(i);startRace()},idx);
+      await page.waitForFunction(()=>!Loading.active&&S==='race');
+      assert.deepEqual(await page.evaluate(()=>[activeMapIdx,Math.round(LEN)]),[idx,[5451,5412,5513,4309][idx-8]]);
+    }
     assert.deepEqual(errors,[]);
-    console.log('Marina Bay solo, Direct file launch, static loader, original icon, settings migration, Classic driving and restart passed');
+    console.log('Marina Bay and four new GP venues solo, direct file launch, static loader, original icon, settings migration, Classic driving and restart passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

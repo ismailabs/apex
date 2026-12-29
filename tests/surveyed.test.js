@@ -4,7 +4,7 @@ const {test} = require('node:test');
 const {LIST,buildTrackData} = require('../maps');
 const {timing,rankLap,rankIndex} = require('../circuits');
 
-for(const [id,target] of Object.entries({nurburgring24h:25378,suzuka:5807,singapore:4940})){
+for(const [id,target] of Object.entries({nurburgring24h:25378,suzuka:5807,singapore:4940,shanghai:5451,bahrain:5412,cota:5513,interlagos:4309})){
   const def=LIST.find(m=>m.id===id);
   const t=buildTrackData(def),{N,P,Y}=t;
   test(id+' standings at the timing plane',()=>{
@@ -36,6 +36,23 @@ for(const [id,target] of Object.entries({nurburgring24h:25378,suzuka:5807,singap
     console.log(id,{horizontal,spatial});
     assert.equal(horizontal,t.LEN);
     assert(Math.abs(horizontal-target)<=target*.0025);
+    if(def.turns){
+      const [count,relief,directions]={
+        shanghai:[16,7.4,'RRLLRRLRLLLRRRRL'],
+        bahrain:[15,16.9,'RLRRLRLRLLLRRRR'],
+        cota:[20,30.9,'LRLRLRLRLLLLRRLRRRLL'],
+        interlagos:[15,43,'LRLLLRRRLRLLLLL']
+      }[id];
+      assert(Math.abs(horizontal-target)<1e-6);
+      assert(Math.abs(Math.max(...Y)-Math.min(...Y)-relief)<1e-6);
+      assert.equal(def.turns,count);
+      const turns=Object.values(def.landmarks);
+      assert.equal(turns.length,count);
+      assert.equal(turns.map(d=>t.CURV[t.station(d)]>0?'R':'L').join(''),directions);
+      assert(turns.every((d,k)=>d>(turns[k-1]||0)&&d<target));
+      const svg=require('node:fs').readFileSync(require.resolve('../assets/'+id+'.svg'),'utf8');
+      assert(svg.includes(require('../maps').outlinePath(def,210,130,9)));
+    }
     if(id==='singapore'){
       assert(Math.abs(horizontal-4940)<1e-6);
       assert.equal(Object.keys(def.landmarks).length,19);

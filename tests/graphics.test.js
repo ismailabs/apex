@@ -108,14 +108,14 @@ ctx.THREE.BufferAttribute=class{
 };
 ctx.scene.fog.far=200;
 const strips=boot();
-function strip(indexed){
+function strip(indexed,limit){
   const stride=indexed?64:96;
   const src=[];
   if(indexed)for(let i=0;i<16*stride;i+=4)src.push(i,i+2,i+1,i,i+3,i+2);
   const geo={attributes:{position:{count:16*stride,getX:i=>Math.floor(i/stride)*1000,getZ:()=>0}},
     index:indexed?{array:new Uint16Array(src)}:null,
     setIndex(ib){this.index=ib},setDrawRange(start,count){this.count=count}};
-  strips.surface(geo);
+  strips.surface(geo,limit);
   return {geo,expected:indexed?src:Array.from({length:16*stride},(_,i)=>i)};
 }
 const pair=[strip(true),strip(false)];
@@ -134,4 +134,10 @@ sectors(7,3,[3,7]);
 sectors(19,null,[]);
 sectors(3,null,[3]);
 sectors(15,0,[0,15]);
+ctx.scene.fog.far=1800;
+const crowd=strip(false,550).geo;
+strips.cull({x:0,z:0,a:0},{x:2000,z:0,a:0});
+assert.equal(crowd.count,192,'retain spectators near both drivers');
+assert.equal(crowd.index.array[96],192);
+assert(pair.every(p=>p.geo.count>crowd.count),'road remains visible beyond the crowd budget');
 console.log('Adaptive graphics and persistence passed');

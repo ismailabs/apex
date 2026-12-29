@@ -100,7 +100,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex18';
+const SIM_VERSION = 'apex19';
 let conditionPending = false, mapPending = false, lapsPending = false;
 let carSync = null;
 const settingsPending = () => Boolean(carSync || mapPending || conditionPending || lapsPending);

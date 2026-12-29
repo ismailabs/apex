@@ -416,6 +416,7 @@ body.split.mobile .dial{bottom:4px}
 #picker[data-list="mapList"]{max-height:94dvh;display:flex;flex-direction:column}
 #picker[data-list="mapList"][hidden]{display:none}
 #picker[data-list="mapList"] .pickerTitle{flex:none}
+body:has(#picker:not([hidden])) #tools{visibility:hidden}
 #start #picker #diffList button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:.35em;padding:clamp(7px,1.5vh,18px) 1px;line-height:1.1}
 #diffList .raceIcon{width:clamp(26px,5vh,52px);height:auto;color:var(--c)}
 #diffList #d3 .raceIcon{color:#ff544a}
@@ -524,7 +525,7 @@ body.painting #start #spinZone{inset:0}
 #driverDetails #editDriver{overflow:visible;min-height:auto;flex:1;box-sizing:border-box;padding:clamp(14px,2.3vh,32px) 4vw}
 #driverDetails #editDriver label:not(:first-child){margin-top:.62em}
 #driverDetails .saveRow{margin-top:2.5vh}
-#personalBests{display:grid;grid-template-rows:auto repeat(8,minmax(57px,1fr))}
+#personalBests{display:grid;grid-template-rows:auto;grid-auto-rows:minmax(57px,1fr)}
 #personalBests h3{padding:.65em 2vw;background:#192536;font-size:clamp(20px,1.65vw,29px)}
 #personalBests .bestRow{border:0;border-bottom:1px solid #ffffff16;border-radius:0;display:grid;grid-template-columns:14% minmax(0,1fr) auto;align-items:center;gap:1.4vw;text-align:left;padding:.4em 2vw;background:#101825;font-size:clamp(16px,1.54vw,26px)}
 #personalBests .bestRow:hover,#personalBests .bestRow:focus-visible{background:#213249;outline-offset:-4px}
@@ -555,7 +556,7 @@ body.painting #start #spinZone{inset:0}
  #personalBests .bestRow{padding-inline:5vw}
 }
 #trackRail,#standings,.lapRows,#editDriver,.gbox>section{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50657c transparent;touch-action:pan-y}
-#trackRail{display:grid;grid-template-rows:repeat(8,minmax(62px,1fr));border-right:1px solid #ffffff22}
+#trackRail{display:grid;grid-auto-rows:minmax(62px,1fr);border-right:1px solid #ffffff22}
 #trackRail button{display:flex;align-items:center;gap:1vw;text-align:left;border:0;border-radius:0;border-bottom:1px solid #ffffff15;background:#121c29;min-width:0;justify-content:flex-start;padding:6px 1.45vw}
 #trackRail button[aria-pressed=true]{background:linear-gradient(100deg,#562231,#2e1e2a);box-shadow:inset 4px 0 var(--acc)}
 #trackRail button:focus-visible{outline-offset:-4px}

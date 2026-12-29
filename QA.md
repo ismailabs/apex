@@ -1,3 +1,44 @@
+## Four-circuit release checks | v48
+
+- [x] Matched all 12 circuit picker buttons to the same distance-only format under the name. Verified visible text, tooltip and accessible name with `node tools/conditions-qa.js menu` at four desktop sizes and two touch sizes. The 26 focused map, route, cache and metadata tests passed.
+- [x] Applied [the circuit migration](supabase/migrations/20261229060523_gp_circuits.sql) to the linked Apex Supabase project. Verified the validated constraint and all 14 existing records. A rollback-only check with a temporary driver called the hosted profile sync function as the authenticated role. All four new times saved, reloaded and appeared with ranks in both the signed-in and public leaderboard functions. Confirmed the test account and its rows were absent after rollback. This exercised the database roles without a Google OAuth session.
+
+## Shanghai, Bahrain, Circuit of the Americas and Interlagos | v48 | local
+
+- [x] Added four circuits after the original eight. The new loops have 16, 15, 20 and 15 turns and measure 5,451, 5,412, 5,513 and 4,309 m in plan. Vertical ranges are 7.4, 16.9, 30.9 and 43 m. See [route sources and modelling limits](CIRCUIT-LICENSE.md). Checked the twin Shanghai bridges, Sakhir tower, Austin observation tower, Brazilian flags, kerbs, trackside ApexGP panels, floodlights and grandstands in Edge through Playwright CLI. Moved flagpoles behind the barriers and moved the Bahrain lap board across the straight so it clears the view of the tower.
+- [x] Two full runs of `node --test --test-concurrency=1 tests/*.test.js` passed 87/87 with no skips. Used `APEX_GPU=1`, `APEX_E2E_WEATHER=nightRain` and `APEX_E2E_TRACK=cota` then `bahrain`. This covers the original routes, lap counting, surfaces, resets, AI pace and 32-car tests across five difficulties, graphics, cache and multiplayer. Adjusted Bahrain and Interlagos pace after the first calibration missed the target bands.
+- [x] `node tools/venue-qa.js` ran 36 one-lap races at 1024×560. The test feeds AI controls to the player slots and advances the normal 120 Hz simulation between selected render checks. Each circuit ran solo in sunlight, sunrise, sunset, rain, night and night rain, a night-rain duel, a sunny 32-car grid and a rainy 32-car split grid. All 288 entries finished, sampled all 64 lap sectors and needed zero resets. Checked chase and cockpit views, Follow minimap, results and WebGL errors. All four guest best laps survived reload and the last profile row opened the Interlagos leaderboard.
+- [x] `node tools/conditions-qa.js matrix` passed 72/72 circuit and weather combinations. The four new circuits registered 104, 132, 103 and 82 lamps respectively. Wet grip measured 0.75 and dry grip 1. No WebGL errors. `node tools/conditions-qa.js menu` exercised keys and pointer at 640×360, 1024×560, 1366×768 and 2560×1080 plus emulated touch at 640×360 and 844×390. Checked scrolling, both edges of the final circuit button, selection, dismissal, focus and reload. Hid overlapping tools while the picker is open.
+- [x] Playwright CLI ran the four new routes from `tools/circuit-contact.js` on Low and High with all 20 cars. Across 827,360 transformed tyre samples, maximum absolute separation was 0.438 mm. The centre and two lateral paths had zero sampled non-instanced scenery intrusions up to 6 m above the road.
+- [x] `node tools/file-qa.js` passed direct file startup, settings, profile and board counts, Classic driving and restart, Marina Bay and all four new solo starts. `node tools/cache-qa.js` passed a clean install and an upgrade using the previous v47 worker. Both cached 46 files and loaded the garage offline.
+- [x] `node tools/driver-db-qa.js` and `node tools/driver-qa.js` exercised disposable PGlite, the driver UI and simulated accounts. Checked the circuit allowlist, rankings across all 12 tracks, personal records, grants, validation and paint slots. The local tests used an isolated database. See the release checks above for hosted records.
+
+### Frame times on Intel UHD Graphics
+
+Edge via ANGLE Direct3D 11, Intel UHD Graphics 0x00008A56. Ran `node tools/circuit-frames.js shanghai bahrain cota interlagos` at 1280×720 on Medium with local Three.js r128 via `APEX_LOCAL_THREE=1`. The sample measures intervals between complete draws during acceleration in sunny weather, including cockpit mirrors, shadows and both split views. It excludes the first 1.5 seconds. The samples are short and are not whole-lap averages.
+
+| Circuit | Solo frames | Solo FPS | Solo p50 / p95 / p99 (ms) | 32-car split frames | Split FPS | Split p50 / p95 / p99 (ms) |
+| --- | ---: | ---: | --- | ---: | ---: | --- |
+| Shanghai | 49 | 55.5 | 16.7 / 33.3 / 50.0 | 143 | 53.3 | 16.7 / 33.3 / 66.4 |
+| Bahrain | 198 | 60.1 | 16.7 / 16.8 / 17.1 | 196 | 59.2 | 16.6 / 17.1 / 33.3 |
+| COTA | 195 | 59.4 | 16.7 / 16.8 / 17.3 | 195 | 59.4 | 16.7 / 17.0 / 32.9 |
+| Interlagos | 197 | 59.8 | 16.6 / 16.8 / 18.8 | 198 | 60.1 | 16.7 / 16.8 / 17.1 |
+
+The detail culling retains crowd geometry near either split-screen player. Shanghai was the slowest local sample. All local p95 intervals were within 33.3 ms but sustained 16.7 ms frames were not achieved.
+
+### Online checks
+
+- [x] Ran the two-browser test on all four circuits, including standalone runs of `node --test tests/multiplayer-e2e.test.js` with `APEX_E2E_TRACK=shanghai` and `interlagos`. Two separate Edge processes used real PeerJS data channels, a local coordinator and simulated accounts. Verified room changes between all four tracks, lap and weather settings, both driver models, inputs, collision feedback, shared lightning, resubscription, automatic reconnect, both results, rematch and lobby removal. The online test moves both cars near the finish to check the timing line. Full laps were driven separately in the local tests.
+
+| Night rain | Host FPS | Host p50 / p95 / p99 (ms) | Guest FPS | Guest p50 / p95 / p99 (ms) | Host / guest send Hz |
+| --- | ---: | --- | ---: | --- | --- |
+| Shanghai | 55 | 16.7 / 32.6 / 49.8 | 30 | 33.3 / 49.7 / 50.3 | 101 / 99 |
+| Bahrain | 28 | 33.3 / 50.1 / 66.9 | 29 | 33.3 / 49.8 / 100.3 | 94 / 109 |
+| COTA | 31 | 16.9 / 66.9 / 349.5 | 25 | 33.4 / 65.9 / 166.6 | 62 / 69 |
+| Interlagos | 52 | 16.7 / 33.5 / 49.7 | 47 | 16.7 / 33.7 / 66.6 | 88 / 101 |
+
+With two browsers sharing this machine at least one peer exceeded 33.3 ms at p95 on each circuit. No rejected snapshots in these samples. Physical phones, gyro, controllers, remote networks, TURN, eight-device races and authenticated hosted writes remain unverified.
+
 ## Online race results and performance monitor | v47 | local
 
 - [x] Reproduced on v46 in Edge. Rejoining a completed eight-driver race with seven times and one DNF left the client spectating with zero results. A finish request that never resolved also left the spectator waiting after a simulated 31 seconds. At 1280×576, 640×360, 1920×1080 and 1024×560, the top edge of the performance monitor was 62, 66, 25 and 42 px above the bottom of the centre mirror.

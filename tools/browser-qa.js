@@ -326,7 +326,7 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
     await p.click('#diffLabel');await p.click('#d1');await p.click('#closePicker');
     assert.deepEqual(await p.evaluate(()=>[selected,selectedMap,selectedDiff]),[2,4,1]);
     assert.deepEqual(await p.locator('#mapList small').allTextContents(),
-      ['2.047 km','5.542 km','3.337 km','7.004 km','5.891 km','25.344 km','5.810 km','4.940 km']);
+      ['2.047 km','5.542 km','3.337 km','7.004 km','5.891 km','25.344 km','5.810 km','4.940 km','5.451 km · 16 turns','5.412 km · 15 turns','5.513 km · 20 turns','4.309 km · 15 turns']);
     await p.selectOption('#opponents','solo');
     assert(await p.isHidden('#diffLabel'));
     await p.evaluate(()=>{pickMap(0);LAPS=1;init()});

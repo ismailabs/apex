@@ -60,17 +60,16 @@ for (const icon of manifest.icons) {
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert(serviceWorker.split('const THREE_URL')[0].includes("'/google-logo.svg'"), 'precache the sign-in icon for offline reloads');
 assert(html.includes('<title>ApexGP</title>'));
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v47'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v48'"), 'service worker cache version must be bumped');
 const lobby=fs.readFileSync(path.join(root,'lobby-ui.js'),'utf8');
 assert(lobby.includes("from './net.js?v=47'")&&serviceWorker.includes("'/net.js?v=47'"),'cache the matching room transport');
-for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','trackside.js','singapore.js','circuits.js','environment.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','driver.js','paddock.js','lobby-ui.js','net-codec.js']){
-  const version=file.startsWith('assets/')?13:file==='circuits.js'?17:
-    ['garage.css','lobby-ui.js'].includes(file)?47:
-    ['paddock.js','vehicles.js'].includes(file)?43:
+for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','venues.js','trackside.js','singapore.js','circuits.js','environment.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','driver.js','paddock.js','lobby-ui.js','net-codec.js']){
+  const version=file.startsWith('assets/')?13:['circuits.js','venues.js','maps.js','trackside.js','graphics.js','garage.css','lobby-ui.js','paddock.js'].includes(file)?48:
+    file==='vehicles.js'?43:
     file==='net-codec.js'?46:
-    ['maps.js','graphics.js','environment.js','sound.js','garage.js'].includes(file)?42:
+    ['environment.js','sound.js','garage.js'].includes(file)?42:
     ['driver.js','dynamics.js','effects.js'].includes(file)?40:
-    file==='trackside.js'?35:32;
+    32;
   const asset=file+'?v='+version;
   assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
 }

@@ -259,7 +259,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 #recovery::backdrop{background:rgba(5,9,14,.86)}
 #recovery p{margin:0 0 16px}
 </style>
-<link href="garage.css?v=47" rel="stylesheet">
+<link href="garage.css?v=48" rel="stylesheet">
 </head>
 <body>
 <div id="loading">
@@ -644,13 +644,14 @@ const Loading=(()=>{
 <script id="peerLibrary" type="application/json" data-src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/nurburgring24h.js?v=13"></script>
 <script src="assets/suzuka.js?v=13"></script>
-<script src="circuits.js?v=17"></script>
+<script src="circuits.js?v=48"></script>
 <script src="dynamics.js?v=40"></script>
-<script src="graphics.js?v=42"></script>
+<script src="graphics.js?v=48"></script>
 <script src="singapore.js?v=32"></script>
 <script src="environment.js?v=42"></script>
-<script src="trackside.js?v=35"></script>
-<script src="maps.js?v=42"></script>
+<script src="venues.js?v=48"></script>
+<script src="trackside.js?v=48"></script>
+<script src="maps.js?v=48"></script>
 <script src="net-codec.js?v=46"></script>
 <script>
 'use strict';
@@ -943,7 +944,7 @@ function circuitJobs(i,condition=$('condition').value){
   night:weather.night,
   THREE,scene:mapGroup,mapDef:{...activeMap,sky:weather.settings},quality:Graphics.level()<2?'low':'high',
   track:{P,N,LEN,SEG,T,NR,CURV,LINE,GRAVEL,HW,CURB,WALL,BX,BZ,Y,slope,at,clearOf,yAt,station,width,left,right,bank},
-  tex:canvasTex,speckle,instanced,box,lam,ribbon,flat,wall,gantry,brakingBoards,
+  tex:canvasTex,surface:Graphics.surface,speckle,instanced,box,lam,ribbon,flat,wall,gantry,brakingBoards,
   disposeList,rand:mapRand,onTick:fn=>mapTicks.push(fn),addObstacle
  };
  },()=>activeMap.buildEnv(scenery),()=>{
@@ -1113,7 +1114,11 @@ const circuitPace={
  silverstone:[.976,.985,.985,.995,.996],
  nurburgring24h:[1.023,1.012,1.003,.986,.981],
  suzuka:[1.036,1.027,1.018,1,.994],
- singapore:[1.01,1.015,1.011,1.002,1]
+ singapore:[1.01,1.015,1.011,1.002,1],
+ shanghai:[1.005,1.009,1.005,1,.998],
+ bahrain:[.979,.992,.995,.996,1],
+ cota:[.994,1.005,1.002,1,.997],
+ interlagos:[1.026,1.02,1.015,1.005,.999]
 };
 function tuneAI(d){const D=DIFFS[selectedDiff];
  const spread=.35+.65*D.line;
@@ -2289,7 +2294,7 @@ function drawMapBaseFor(canvas,baseCanvas,tObj){
  const i=0,x=P[i][0]*s+tObj.ox,y=P[i][1]*s+tObj.oy;g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(x-NR[i][0]*7,y-NR[i][1]*7);g.lineTo(x+NR[i][0]*7,y+NR[i][1]*7);g.stroke();
  return true}
 function drawMapBase(){return drawMapBaseFor(mapC,mapBase,mapT)}
-const followRange={classic:1.5,monaco:1.5,singapore:1.55,suzuka:1.6,sepang:1.6,silverstone:1.65,spa:1.7,nurburgring24h:1.7};
+const followRange={classic:1.5,monaco:1.5,shanghai:1.65,bahrain:1.65,cota:1.7,interlagos:1.6,singapore:1.55,suzuka:1.6,sepang:1.6,silverstone:1.65,spa:1.7,nurburgring24h:1.7};
 function followMap(canvas,ctx,driver,d,label){
  const w=canvas.width,h=canvas.height-label*d,r=Math.min(w,h)*.485;
  const scale=r/((105+driver.spd*1.25)*followRange[activeMap.id]*2.32),n=Math.min(N>>1,Math.ceil(2*r/scale/SEG));
@@ -4282,8 +4287,8 @@ garageOrder.forEach(i=>{
  list.appendChild(b);
 });
 // Rounded lengths of the sampled paths. Checked against buildTrackData in
-// tests so opening the menu need not construct eight full AI racing lines.
-const pathMetres={classic:2047,sepang:5542,monaco:3337,spa:7004,silverstone:5891,nurburgring24h:25344,suzuka:5810,singapore:4940};
+// tests so opening the menu need not construct every AI racing line.
+const pathMetres={classic:2047,sepang:5542,monaco:3337,spa:7004,silverstone:5891,nurburgring24h:25344,suzuka:5810,singapore:4940,shanghai:5451,bahrain:5412,cota:5513,interlagos:4309};
 const circuitDistances=APEX_MAPS.LIST.map(m=>(pathMetres[m.id]/1000).toFixed(3)+' km');
 // Inline vectors keep the flags crisp and available offline on Windows.
 function circuitFlag(id){
@@ -4313,6 +4318,9 @@ function circuitFlag(id){
  case 'singapore':
   art+=rect(red,0,0,36,12)+'<path fill="white" d="M9 1.4a4.75 4.75 0 1 0 0 9.2a5 5 0 0 1 0-9.2"/>';
   for(let j=0;j<5;j++)art+=star(10+2.9*Math.sin(j*1.257),6-2.9*Math.cos(j*1.257),1.14,5);
+  break;
+ default:
+  art=venueFlag(id).map(([fill,pts])=>'<polygon fill="'+fill+'" points="'+pts.map(v=>v.toFixed(2)).join(' ')+'"/>').join('');
  }
  return '<svg class="circuitFlag" aria-hidden="true" viewBox="0 0 36 24">'+art+'</svg>';
 }
@@ -4321,8 +4329,9 @@ APEX_MAPS.LIST.forEach((m,i)=>{
  const b=document.createElement('button');
  b.id='m'+i; b.setAttribute('aria-pressed',i===selectedMap);
  if(i===selectedMap)b.className='on';
-  b.setAttribute('aria-label',m.name+' · '+circuitDistances[i]);
-  b.innerHTML='<img src="assets/'+m.id+'.svg" alt=""><b>'+circuitFlag(m.id)+m.name.split(',')[0]+'</b><small>'+circuitDistances[i]+'</small>';
+ b.title=(m.fullName||m.name)+' · '+circuitDistances[i];
+ b.setAttribute('aria-label',b.title);
+ b.innerHTML='<img src="assets/'+m.id+'.svg" alt=""><b>'+circuitFlag(m.id)+m.name.split(',')[0]+'</b><small>'+circuitDistances[i]+'</small>';
  b.onclick=()=>pickMap(i);
  mList.appendChild(b);
 });
@@ -4350,7 +4359,7 @@ if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);Loading.complete('controls');
 </script>
 <script src="garage.js?v=42"></script>
-<script src="paddock.js?v=43"></script>
+<script src="paddock.js?v=48"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -4415,7 +4424,7 @@ requestAnimationFrame(()=>{
 const directFile=location.protocol==='file:';
 let onlineAvailable=false;
 if(!directFile){
- try{await import('./lobby-ui.js?v=47');onlineAvailable=true}
+ try{await import('./lobby-ui.js?v=48');onlineAvailable=true}
  catch(error){console.warn('Online play unavailable',error);Paddock.session(null)}
 }
 if(!onlineAvailable){

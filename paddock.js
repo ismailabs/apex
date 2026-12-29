@@ -139,7 +139,7 @@ window.Paddock=(()=>{
   function trackName(parent,tag,i){
     const name=add(parent,tag,'');
     name.innerHTML=circuitFlag(circuits[i].id);
-    name.append(tracks[i]);name.title=circuits[i].name;
+    name.append(tracks[i]);name.title=circuits[i].fullName||circuits[i].name;
     return name;
   }
   function personalBests(){
@@ -216,7 +216,7 @@ window.Paddock=(()=>{
   function preview(){
     $('bigBadge').replaceChildren(badge(draft));
     $('licenceName').textContent=Driver.id?draft.name.trim()||'Racer':'Guest';
-    $('licenceStats').textContent=Object.keys(Driver.data.laps).length+' / 8 circuits timed';
+    $('licenceStats').textContent=circuits.filter(c=>Driver.data.laps[c.id]).length+' / '+circuits.length+' circuits timed';
     if(Driver.id&&$('badgeIcons')){
       for(const [group,n] of [['badgeIcons',draft.icon],['badgeColours',draft.colour]])
         [...$(group).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));

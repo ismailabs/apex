@@ -21,7 +21,7 @@ for(const [name,open] of [
   listeners.activate({waitUntil});await Promise.all(waiting);
   assert(installed&&activated);
   for(const [url,destination,mode] of [
-   [origin+'/','document','navigate'],[origin+'/maps.js?v=42','script'],
+   [origin+'/','document','navigate'],[origin+'/maps.js?v=48','script'],
    [origin+'/icons/icon-192.png?v=2','image'],['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','script']
   ]){
    let response;

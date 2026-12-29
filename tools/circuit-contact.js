@@ -30,9 +30,8 @@ async page=>{
   }
   mapGroup.traverse(o=>{
     if(!o.isMesh||o.isInstancedMesh)return;
-    // The chase camera sits above the old 2.5 m cutoff. Check Silverstone
-    // buildings up to 6 m, below the bridge over Hamilton Straight.
-    const clearance=o.name==='silverstone architecture'?6:2.5;
+    // Include chase-camera clearance on the four GP venues and Silverstone.
+    const clearance=activeMap.turns||o.name==='silverstone architecture'?6:2.5;
     const g=o.geometry,idx=g.index?.array;
     if(!g.attributes.position)return;
     const p=g.attributes.position;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();

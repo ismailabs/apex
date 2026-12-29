@@ -50,8 +50,7 @@ const only=process.argv[2],run=name=>!only||only===name;
     await p.keyboard.press('ArrowLeft');await p.keyboard.press('Enter');
     assert(await p.evaluate(()=>selectedDiff===3&&!$('picker').hidden));
     await p.keyboard.press('Escape');
-    assert(await p.evaluate(()=>!$('picker').hidden&&$('settingsPanel').hidden));
-    await p.focus('#closePicker');await p.keyboard.press('Enter');
+    assert(await p.evaluate(()=>$('picker').hidden&&$('settingsPanel').hidden));
     assert(await p.evaluate(()=>$('picker').hidden&&document.activeElement===$('diffLabel')));
     await p.keyboard.press('Enter');
    }
@@ -63,9 +62,13 @@ const only=process.argv[2],run=name=>!only||only===name;
    await p.selectOption('#opponents','ai');
    await shot(p,'setup'+width+(touch?'t':''));
    await click('#chooseMap');
+   assert(await p.evaluate(()=>[...$('mapList').querySelectorAll('button')].every((b,i)=>
+    b.querySelector('small').textContent===circuitDistances[i]&&
+    !/\bturns?\b/i.test([b.textContent,b.title,b.getAttribute('aria-label')].join(' ')))));
    await click('#m2');
    await p.keyboard.press('Escape');
-   assert(await p.evaluate(()=>selectedMap===2&&!$('picker').hidden&&$('settingsPanel').hidden));
+   assert(await p.evaluate(()=>selectedMap===2&&$('picker').hidden&&$('settingsPanel').hidden));
+   await click('#chooseMap');
    await shot(p,'circuit'+width+(touch?'t':''));
    const rect=await p.locator('#mapList').boundingBox();
    const x=rect.x+rect.width*.48,y=rect.y+rect.height*.8;
@@ -85,6 +88,15 @@ const only=process.argv[2],run=name=>!only||only===name;
    else{await p.focus('#closePicker');await p.keyboard.press('Enter')}
    assert(await p.evaluate(()=>$('picker').hidden&&document.activeElement===$('chooseMap')));
    await click('#chooseMap');
+   // The final row must be reachable by both pointer and touch, even in landscape.
+   await p.locator('#m11').scrollIntoViewIfNeeded();
+   assert(await p.evaluate(()=>{
+    const el=$('m11'),r=el.getBoundingClientRect();
+    return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&
+      [r.top+5,r.bottom-5].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
+   }));
+   await click('#m11');
+   assert(await p.evaluate(()=>selectedMap===11&&$('m11').ariaPressed==='true'&&!$('picker').hidden));
    const outside=await p.evaluate(()=>{
     const modal=$('picker').getBoundingClientRect();
     for(const id of ['goBtn','settingsBtn','prevCar','nextCar','diffLabel']){
@@ -101,12 +113,13 @@ const only=process.argv[2],run=name=>!only||only===name;
   }
   await p.reload({waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active);
-  assert.deepEqual(await p.evaluate(()=>[selectedMap,selectedDiff]),[2,touch?4:3]);
+  assert.deepEqual(await p.evaluate(()=>[selectedMap,selectedDiff]),[11,touch?4:3]);
   await p.close();
  }
  if(run('matrix')){
   const p=await page(false);
-  for(let idx=0;idx<8;idx++)for(const id of ['sunny','sunrise','sunset','rain','night','nightRain']){
+  const count=await p.evaluate(()=>APEX_MAPS.LIST.length);
+  for(let idx=0;idx<count;idx++)for(const id of ['sunny','sunrise','sunset','rain','night','nightRain']){
    const row=await p.evaluate(([idx,id])=>{
     startCheck(idx,id);setCam(0);drawCheck();drawCheck();
     let lampCount=0,peak=0;
@@ -118,7 +131,7 @@ const only=process.argv[2],run=name=>!only||only===name;
     return [activeMap.id,weather.id,pl.handling.grip,!!mapGroup.getObjectByName('Circuit lights'),lampCount,+peak.toFixed(2),renderer.info.render.calls,renderer.getContext().getError()];
    },[idx,id]);
    console.log(...row);
-   const lamps=[1,2,7].includes(idx),night=id.startsWith('night');
+   const lamps=idx>=8||[1,2,7].includes(idx),night=id.startsWith('night');
    assert.equal(row[1],id);assert.equal(row[2],['rain','nightRain'].includes(id)?.75:1);
    assert.equal(row[3],lamps&&night);assert.equal(!!row[4],lamps);assert.equal(row[5]>0,lamps&&night);
    assert(row[6]>20&&!row[7]);

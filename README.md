@@ -16,7 +16,7 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 - **Choose your car** — select from 20 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
 - **Customise your paint** — choose from ten colours or restore Original on 14 cars, including the Lamborghini Terzo Millennio, Bugatti Bolide and Pagani Huayra R Evo. Each split-screen player can save a different finish for the same car.
-- **Race on eight circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka or the 2024 Marina Bay night race in Singapore.
+- **Race on 12 circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka, Marina Bay, Shanghai, Bahrain, Circuit of the Americas or Interlagos.
 - **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
@@ -70,6 +70,7 @@ The game is intentionally kept straightforward to run and explore. The main game
 | `index.html` | Loading screens, 120 Hz arcade handling, race loop, Three.js scene, AI, collisions, HUD and input |
 | `garage.js`, `garage.css` | 3D showroom, race configuration and settings |
 | `singapore.js` | Procedural night scenery for Marina Bay. |
+| `trackside.js`, `venues.js` | Circuit landmarks, country flags, spectator stands, signs and baked floodlighting |
 | `circuits.js`, `assets/` | Local circuit coordinates and previews. See [data licence](CIRCUIT-LICENSE.md). Regenerate outlines with `node tools/previews.js` |
 | `vehicles.js`, `dynamics.js` | Original car meshes, levels of detail, dimensions and engine telemetry |
 | `effects.js` | Pooled tyre smoke, impact debris, rear lamp glow and exhaust jets |

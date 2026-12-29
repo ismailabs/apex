@@ -307,7 +307,7 @@ const Graphics=(()=>{
   // hundreds of draws. Update only when the car crosses a 32 m grid line.
   const surfaces=[];
   let lastCell='';
-  function surface(g){
+  function surface(g,limit=Infinity){
     const p=g.attributes.position,source=g.index?.array;
     const count=source?source.length:p.count;
     if(count<900)return;
@@ -325,7 +325,7 @@ const Graphics=(()=>{
     }
     ib.setUsage(THREE.DynamicDrawUsage);
     g.setIndex(ib);g.setDrawRange(0,count);
-    surfaces.push({g,ib,chunks,source});lastCell='';
+    surfaces.push({g,ib,chunks,source,limit});lastCell='';
   }
   function cull(a,b){
     // Ground strips beyond the far fog plane are fully opaque fog.
@@ -350,16 +350,17 @@ const Graphics=(()=>{
       mesh.visible=near(a,fa)||!!(b&&near(b,fb));
     }
     const range=distance+Math.max(50,distance*.12);
-    const visible=(c,k)=>{
+    const visible=(c,k,r)=>{
       const dx=Math.max(0,k.l-c.x,c.x-k.r),dz=Math.max(0,k.b-c.z,c.z-k.t);
-      return dx*dx+dz*dz<range*range;
+      return dx*dx+dz*dz<r*r;
     };
-    for(const {g,ib,chunks,source} of surfaces){
+    for(const {g,ib,chunks,source,limit} of surfaces){
+      const radius=Math.min(range,limit);
       // Turning changes prop visibility, but usually leaves every road
       // sector in range. Only resubmit a strip when its membership changes.
       let changed=false;
       for(const k of chunks){
-        const active=visible(a,k)||!!(b&&visible(b,k));
+        const active=visible(a,k,radius)||!!(b&&visible(b,k,radius));
         if(active!==k.active){k.active=active;changed=true}
       }
       if(!changed)continue;

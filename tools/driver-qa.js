@@ -154,13 +154,13 @@ const {database,id}=require('./driver-db-qa');
     const data=await p.evaluate(()=>Driver.data);
     assert.equal(data.laps.sepang.ms,100800);assert.equal(data.paints['1:laferrari'],4);assert.equal(data.paints['0:laferrari'],0);
     await click('#profileBtn');
-    assert.equal(await p.locator('#personalBests .circuitFlag').count(),8);
+    assert.equal(await p.locator('#personalBests .circuitFlag').count(),12);
     assert.equal(await p.locator('#personalBests .circuitFlag').first().evaluate(f=>getComputedStyle(f).stroke),'none');
     assert.equal(await p.locator('#personalBests .bestRow b').nth(1).textContent(),'1:40.800');
     assert.equal(await p.locator('dialog[open]').count(),0);
     assert(await p.isVisible('#modeList'));assert(!(await p.isVisible('#machine')));
     await click('#personalBests .bestRow:nth-child(3)');await p.waitForSelector('.lapRow');
-    assert.equal(await p.locator('#trackRail .circuitFlag').count(),8);
+    assert.equal(await p.locator('#trackRail .circuitFlag').count(),12);
     assert.equal(await p.locator('.trackHero h3').textContent(),'Sepang');
     async function fullscreen(){
       await p.keyboard.press('f');await p.waitForFunction(()=>!!document.fullscreenElement);
@@ -193,12 +193,12 @@ const {database,id}=require('./driver-db-qa');
     await click('#backDriver');
     const tracks=await p.evaluate(()=>APEX_MAPS.LIST.map(m=>m.id));
     for(const [i,name,car] of [[2,'Kai','jesko'],[3,'Nova','svj'],[4,'Leon','f80'],[5,'Rio','w16']]){
-      await call(id(i),'apex_sync_driver',{p_driver:id(i),p_patch:{profile:{name,icon:i,colour:i},laps:Object.fromEntries(tracks.map((t,j)=>[t,{ms:[41000,94500,72000,115000,97000,435000,104000,98000][j]+i*2012,car}]))}});
+      await call(id(i),'apex_sync_driver',{p_driver:id(i),p_patch:{profile:{name,icon:i,colour:i},laps:Object.fromEntries(tracks.map((t,j)=>[t,{ms:[41000,94500,72000,115000,97000,435000,104000,98000,97000,92000,102000,77000][j]+i*2012,car}]))}});
     }
     await click('#boardBtn');await p.waitForSelector('.lapRow');
     assert.equal(new URL(p.url()).hash,'#leaderboard');
     assert.equal(await p.locator('#driverPage').evaluate(el=>el.offsetWidth),1366);
-    for(let i=0;i<8;i++){
+    for(let i=0;i<tracks.length;i++){
       await p.locator('#trackRail button').nth(i).click();
       assert.equal(await p.locator('.medal').count(),3);
       const winner=p.locator('.lapRow').first();
