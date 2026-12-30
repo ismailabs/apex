@@ -305,7 +305,6 @@ em,i{font-style:normal}
  #start #gridSetup>*{padding-inline:.8vw}
  #start #chooseMap{flex:1.35}
  #start #modeList button:before{margin-right:.25em}
- #start #gridSetup [for=lapCount]{flex:.47}
  #gridSetup button:not(.go) small:after{content:""}
 }
 @media(orientation:portrait){
@@ -857,7 +856,6 @@ body.painting #start.network #spinZone{display:block}
 #roomSetup #roomCircuit{flex:1.4;flex-direction:row;justify-content:flex-start;align-items:center;gap:1vw}
 #roomCircuit img{width:5vw;height:72%;object-fit:contain}
 #roomCircuit:enabled small:after{content:' ⌄'}
-#roomSetup [for=roomLapCount]{flex:.5}
 #roomSetup :is(#roomCircuit,select):disabled{opacity:.85;cursor:default}
 #roomSetup :is(#readyBtn,#startRaceBtn){display:flex;justify-content:center;align-items:center;text-align:center;color:white;text-transform:uppercase;font:800 clamp(16px,1.8vw,34px) 'Barlow Condensed',sans-serif;white-space:nowrap;border-radius:0}
 #roomSetup #startRaceBtn,#roomSetup #readyBtn.sec{background:#e51932}
@@ -934,3 +932,40 @@ body.painting #start.network #spinZone{display:block}
 #start .bindActions button{padding:.65em .95em;font-size:17px}
 #start #bindSave{background:#d91832}
 #start #bindReset{margin-right:auto;background:none;border:none;padding-left:0}
+
+/* Keep the number editable without covering the car or race settings. */
+#start #gridSetup .lapControl,#roomSetup .lapControl{
+ display:flex;flex:.78;flex-direction:column;align-items:center;justify-content:center;
+ gap:.5vh;padding-inline:clamp(3px,.65vw,14px);min-width:clamp(78px,9vw,156px)
+}
+.lapControl .lapStepper{
+ display:grid;grid-template-columns:1fr 1.15fr 1fr;width:100%;max-width:158px;
+ background:#0b111a;border:1px solid #3a4759;border-radius:4px;
+}
+.lapStepper :is(input,button){
+ box-sizing:border-box;color:white;width:100%;min-width:0;height:clamp(26px,4.6vh,48px);
+ text-align:center;letter-spacing:0;background:none;border:0;border-radius:2px;padding:0;margin:0;
+ font:700 clamp(16px,1.65vw,30px)/1 'Barlow Condensed',sans-serif;
+}
+.lapStepper input{appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums;user-select:text}
+.lapStepper input::-webkit-inner-spin-button,.lapStepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.lapStepper button{background:#222f40;font-family:Arial,sans-serif;font-weight:500;touch-action:manipulation}
+.lapStepper :focus-visible{outline:2px solid #83dcff;outline-offset:-2px}
+.lapStepper button:active{background:#e51932}
+.lapStepper:has(input:disabled) button{opacity:.38;cursor:default}
+@media(max-width:740px){
+ #start #gridSetup .lapControl,#roomSetup .lapControl{min-width:74px;padding-inline:3px}
+ #start #gridSetup .go{font-size:clamp(14px,2.25vw,16px);letter-spacing:.03em}
+}
+
+/* Keep the full venue readable beside its outline and saved time. */
+#start #gridSetup #chooseMap:has(img[src$="/spa.svg"]) #circuit,
+#roomSetup #roomCircuit:has(img[src$="/spa.svg"]) strong{
+ font-size:clamp(11px,min(1.55vw,3vh),28px);white-space:normal;line-height:1.04
+}
+#trackRail strong{white-space:normal;line-height:1.08}
+.trackHero h3[title^="Spa Francorchamps"]{font-size:clamp(23px,3.5vw,62px)}
+@media(max-width:760px){
+ #chooseMap:has(img[src$="/spa.svg"]) #outline{display:none}
+ #trackRail strong{font-size:14px}
+}

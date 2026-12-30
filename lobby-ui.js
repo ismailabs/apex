@@ -26,7 +26,7 @@ import {
   startRace,
   subscribeRoom,
   updateMe,
-} from './net.js?v=47';
+} from './net.js?v=52';
 
 const $ = id => document.getElementById(id);
 const onlineButton = $('onlineBtn');
@@ -100,7 +100,7 @@ const reportedDisconnected = new Set();
 
 const ACTIVE_ROOM_KEY = 'apexActiveRoom';
 const RACE_PROGRESS_KEY = 'apexRaceProgress';
-const SIM_VERSION = 'apex20';
+const SIM_VERSION = 'apex21';
 let conditionPending = false, mapPending = false, lapsPending = false;
 let carSync = null;
 const settingsPending = () => Boolean(carSync || mapPending || conditionPending || lapsPending);
@@ -149,7 +149,7 @@ function clearRaceProgressStorage() {
 
 function playerName(user) {
   const saved=Driver.id===user.id&&Driver.data.profile?.name;
-  return saved || user.user_metadata?.full_name || user.user_metadata?.name || 'Racer';
+  return saved || 'Racer';
 }
 
 function updateSignedInBars(user) {
@@ -1499,11 +1499,11 @@ function renderRoomState(code, state, error) {
 
   reconcilePeerMesh(players);
   $('roomCode').textContent = String(room.code).trim();
-  const lapCount = Number.isInteger(room.lap_count) && room.lap_count >= 1 && room.lap_count <= 20 ? room.lap_count : 3;
+  const lapCount = Number.isInteger(room.lap_count) && room.lap_count >= 1 && room.lap_count <= 50 ? room.lap_count : 3;
   if (!conditionPending) $('roomCondition').value = room.condition || 'sunny';
   $('roomCondition').disabled = conditionPending || !isLeader || room.status !== 'lobby';
-  if (!lapsPending) $('roomLapCount').value = String(lapCount);
-  $('roomLapCount').disabled = lapsPending || !isLeader || room.status !== 'lobby';
+  if (!lapsPending && (document.activeElement !== $('roomLapCount') || !isLeader)) $('roomLapCount').value = String(lapCount);
+  lockLapControl(lapsPending || !isLeader || room.status !== 'lobby');
   $('roomMapName').textContent = gameUI.getMapName(room.map_id).split(',')[0];
   $('roomOutline').src = 'assets/' + room.map_id + '.svg';
   $('roomCircuit').disabled = !isLeader || room.status !== 'lobby' || mapPending;
@@ -1992,10 +1992,16 @@ $('roomCondition').addEventListener('change', async event => {
   }
 });
 
+function lockLapControl(disabled) {
+  const input = $('roomLapCount');
+  input.disabled = input.previousElementSibling.disabled = input.nextElementSibling.disabled = disabled;
+}
+
 $('roomLapCount').addEventListener('change', async event => {
   const select = event.currentTarget;
   const lapCount = Number(select.value);
-  lapsPending = select.disabled = true;
+  lapsPending = true;
+  lockLapControl(true);
   updateLobbyActionButtons();
   setRoomMessage('Updating race laps…');
   try {
@@ -2007,7 +2013,7 @@ $('roomLapCount').addEventListener('change', async event => {
   } finally {
     lapsPending = false;
     updateLobbyActionButtons();
-    select.disabled = !isLeader || currentRoomStatus !== 'lobby';
+    lockLapControl(!isLeader || currentRoomStatus !== 'lobby');
   }
 });
 

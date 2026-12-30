@@ -83,3 +83,12 @@ const puddle=measure(presets.rain.handling,1);
 assert(puddle.slip>rain.slip&&puddle.metres>rain.metres);
 console.log({dry,rain,puddle});
 console.log('Original handling matched across all cars and '+reference.length+' ticks each');
+
+// Model pose uses more front lock without feeding back into yaw.
+const {wheelAngle}=require('../dynamics');
+for(const speed of [0,35,70,88]){
+  assert.equal(wheelAngle(0,speed),0);
+  assert(wheelAngle(1,speed)>.42-Math.min(70,speed)*.0032);
+  assert.equal(wheelAngle(-.4,speed),-wheelAngle(.4,speed));
+  assert(wheelAngle(.4,speed)>.4*wheelAngle(1,speed));
+}

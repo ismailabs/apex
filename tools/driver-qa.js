@@ -147,11 +147,16 @@ const {database,id}=require('./driver-db-qa');
         }
       }
     });
-    await p.evaluate(()=>{quitToHome();setMode(false)});
+    await p.evaluate(()=>{
+      quitToHome();setMode(false);
+      Driver.lap('classic','laferrari',33442);
+      Driver.lap('classic','laferrari',33600);
+    });
     await p.reload({waitUntil:'domcontentloaded'});await ready();await p.waitForSelector('#loginPrompt');
     await click('#promptLogin');await saved();
     assert.equal(await p.isVisible('#loginPrompt'),false);
     const data=await p.evaluate(()=>Driver.data);
+    assert.match(data.profile.name,/^Racer \d{4}$/);
     assert.equal(data.laps.sepang.ms,100800);assert.equal(data.paints['1:laferrari'],4);assert.equal(data.paints['0:laferrari'],0);
     await click('#profileBtn');
     assert.equal(await p.locator('#personalBests .circuitFlag').count(),12);
@@ -195,7 +200,11 @@ const {database,id}=require('./driver-db-qa');
     for(const [i,name,car] of [[2,'Kai','jesko'],[3,'Nova','svj'],[4,'Leon','f80'],[5,'Rio','w16']]){
       await call(id(i),'apex_sync_driver',{p_driver:id(i),p_patch:{profile:{name,icon:i,colour:i},laps:Object.fromEntries(tracks.map((t,j)=>[t,{ms:[41000,94500,72000,115000,97000,435000,104000,98000,97000,92000,102000,77000][j]+i*2012,car}]))}});
     }
-    await click('#boardBtn');await p.waitForSelector('.lapRow');
+    await click('#profileBtn');await click('#editProfile');
+    await p.fill('#driverName',' kAi ');await click('#saveDriver');
+    await p.waitForFunction(()=>$('saveNote')?.textContent.includes('taken'));
+    assert.equal(await p.evaluate(()=>Driver.profile.name),'Mika');
+    await click('#cancelDriver');await click('#boardBtn');await p.waitForSelector('.lapRow');
     assert.equal(new URL(p.url()).hash,'#leaderboard');
     assert.equal(await p.locator('#driverPage').evaluate(el=>el.offsetWidth),1366);
     const ordered=await p.evaluate(()=>circuitMenu.map(i=>APEX_MAPS.LIST[i].name.split(',')[0]));
@@ -205,15 +214,31 @@ const {database,id}=require('./driver-db-qa');
       assert.equal(await p.locator('.trackHero h3').textContent(),ordered[i]);
       assert(await p.evaluate(()=>document.activeElement.matches('#trackRail [aria-pressed=true]')));
       assert.equal(await p.locator('.medal').count(),3);
+      if(i===0){
+        assert.deepEqual((await p.locator('.lapRow strong').allTextContents()).slice(0,2),['Mika','Mika']);
+        assert.match(await p.locator('.lapRow').nth(1).textContent(),/0:33\.600/);
+        assert.match(await p.locator('.trackHero').textContent(),/0:33\.442.*#1/);
+        await snap('ranked-classic');
+      }
       const winner=p.locator('.lapRow').first();
       const name=await winner.locator('strong').textContent();
       assert(name&&!(await p.locator('#trackRail').textContent()).includes(name));
       assert.equal(await p.locator('#trackRail button').nth(i).locator('b').textContent(),await winner.locator('b').last().textContent());
     }
+    await p.locator('#trackRail button:has(img[src="assets/spa.svg"])').click();
+    for(const width of [640,808,1024,1366,2560]){
+      await p.setViewportSize({width,height:Math.max(360,Math.round(width*.56))});
+      const name=await p.locator('#trackRail [aria-pressed=true] strong').evaluate(el=>[el.textContent,el.scrollWidth-el.clientWidth]);
+      assert.equal(name[0],'Spa Francorchamps');assert(name[1]<=1,'Spa rail overflow '+width+'px '+name[1]);
+      assert.equal(await p.locator('.trackHero h3').textContent(),'Spa Francorchamps');
+      if(width===640||width===1366)await snap('spa-board-'+width);
+    }
+    await p.setViewportSize({width:1366,height:768});
     await p.locator('#trackRail button').nth(1).click();await snap('leaderboard');
     await p.setViewportSize({width:640,height:360});await snap('small-board');
     assert(await centred(),'compact navigation badge must centre the icon');
     await click('#backDriver');await click('#profileBtn');await snap('small-profile');
+    assert.equal(await p.locator('.bestRow:has(img[src="assets/spa.svg"]) strong').textContent(),'Spa Francorchamps');
     await click('#driverOut');await p.waitForFunction(()=>!Driver.id);
     await click('#modeSingleBtn');
     assert.equal(await p.isVisible('#driverPage'),false);

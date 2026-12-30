@@ -196,8 +196,8 @@ function createSupabaseCoordinator(countdownMs = 2200) {
     if (fnName === 'set_race_laps') {
       const me = playersByUser.get(user.id);
       const room = me ? rooms.get(me.room_code) : null;
-      if (!Number.isInteger(args.p_lap_count) || args.p_lap_count < 1 || args.p_lap_count > 20) {
-        throw new Error('lap count must be between 1 and 20');
+      if (!Number.isInteger(args.p_lap_count) || args.p_lap_count < 1 || args.p_lap_count > 50) {
+        throw new Error('lap count must be between 1 and 50');
       }
       if (!room || room.leader_id !== user.id || room.status !== 'lobby') {
         throw new Error('not leader or race running');
@@ -958,6 +958,9 @@ async function runTests() {
       await waitFor(()=>host.evalFn("!document.getElementById('roomCircuit').disabled"),5000,'host circuit unlocked');
       await host.evalFn(`document.getElementById('roomCircuit').click();document.getElementById('m'+APEX_MAPS.LIST.findIndex(m=>m.id==='${route}')).click()`);
       await waitFor(()=>guest.evalFn(`document.getElementById('roomOutline').src.endsWith('/${route}.svg')`),7000,'shared circuit '+route);
+      if(route==='spa')for(const client of [host,guest]){
+        assert.equal(await client.evalFn("document.getElementById('roomMapName').textContent"),'Spa Francorchamps');
+      }
       assert.equal(await host.evalFn("document.getElementById('picker').hidden"),true);
     }
     const preset=process.env.APEX_E2E_WEATHER==='rain'?'rain':'nightRain';
@@ -966,9 +969,11 @@ async function runTests() {
     const denied = await guest.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_condition',{p_condition:'night'})");
     assert.match(denied.error?.message || '', /not leader/);
     const invalidLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 0 })");
-    assert.match(invalidLapResult.error?.message || '', /between 1 and 20/, 'database rejects lap counts below 1');
-    const excessiveLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 21 })");
-    assert.match(excessiveLapResult.error?.message || '', /between 1 and 20/, 'database rejects lap counts above 20');
+    assert.match(invalidLapResult.error?.message || '', /between 1 and 50/, 'database rejects lap counts below 1');
+    const excessiveLapResult = await host.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 51 })");
+    assert.match(excessiveLapResult.error?.message || '', /between 1 and 50/, 'database rejects lap counts above 50');
+    await host.evalFn("const laps=document.getElementById('roomLapCount');laps.value='49';laps.nextElementSibling.click()");
+    await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').value === '50'"), 5000, 'guest sees 50 laps');
     await host.evalFn("document.getElementById('roomLapCount').value = '1'; document.getElementById('roomLapCount').dispatchEvent(new Event('change', { bubbles: true }))");
     await waitFor(() => guest.evalFn("document.getElementById('roomLapCount').value === '1'"), 5000, 'guest sees host lap selection');
     const guestLapResult = await guest.evalFn("window.__APEX_TEST_SUPA__.rpc('set_race_laps', { p_lap_count: 5 })");
@@ -1005,7 +1010,7 @@ async function runTests() {
     async function verifyModels(local,remote) {
       for(const [client,mine,theirs] of [[host,local,remote],[guest,remote,local]]) {
         assert.strictEqual(await client.evalFn('activeMap.id'),circuit);
-        const lit=preset==='nightRain'&&['monaco','sepang','singapore','shanghai','bahrain','cota','interlagos'].includes(circuit);
+        const lit=preset==='nightRain'&&['classic','monaco','sepang','singapore','shanghai','bahrain','cota','interlagos'].includes(circuit);
         assert.equal(await client.evalFn("!!mapGroup.getObjectByName('Circuit lights')"),lit,'client fixture state');
         const ids=await client.evalFn(`[pl.m.carId,onlineRemoteCars[0].model.carId,onlineRemoteCars[0].spec.id,onlineRemoteCars[0].model.group.visible]`);
         assert.deepStrictEqual(ids,[mine,theirs,theirs,true]);
@@ -1342,7 +1347,7 @@ async function runTests() {
     await hostBrowser.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }, solo.sessionId);
     await solo.navigate(`${baseUrl}/`);
     await waitFor(() => solo.evalFn(`typeof init === 'function' && !Loading.active`), 45000, 'solo load');
-    const cases=[[1,8,'w11',9,'rb20'],[3,9,'rb20',8,'w11'],[20,10,'w16',10,'w16'],[3,11,'499p',11,'499p'],[1,17,'terzo',18,'bolide'],[3,19,'huayra',19,'huayra'],[1,20,'evija',21,'neverar'],[2,22,'owl',23,'fulminea']];
+    const cases=[[1,8,'w11',9,'rb20'],[3,9,'rb20',8,'w11'],[50,10,'w16',10,'w16'],[3,11,'499p',11,'499p'],[1,17,'terzo',18,'bolide'],[3,19,'huayra',19,'huayra'],[1,20,'evija',21,'neverar'],[2,22,'owl',23,'fulminea']];
     for (const [count,index,id] of cases) {
       await solo.evalFn(`document.getElementById('b${index}').click()`);
       await solo.evalFn("document.getElementById('lapCount').value = '" + count + "'; document.getElementById('goBtn').click()");

@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
     }
     throw Error('Worker activation timed out, caches '+JSON.stringify(await caches.keys()));
    },version);
-   for(const file of ['index.html','circuits.js?v=48','singapore.js?v=50','venues.js?v=50','trackside.js?v=50','assets/shanghai.svg','assets/bahrain.svg','assets/cota.svg','assets/interlagos.svg','garage.js?v=49','vehicles.js?v=51','lobby-ui.js?v=49','graphics.js?v=48','effects.js?v=51','sound.js?v=42','dynamics.js?v=49','garage.css?v=51','driver.js?v=49','paddock.js?v=51','maps.js?v=50','environment.js?v=42','net-codec.js?v=46','net.js?v=47']){
+   for(const file of ['index.html','circuits.js?v=48','singapore.js?v=50','venues.js?v=50','trackside.js?v=50','assets/shanghai.svg','assets/bahrain.svg','assets/cota.svg','assets/interlagos.svg','garage.js?v=49','vehicles.js?v=51','lobby-ui.js?v=52','graphics.js?v=48','effects.js?v=51','sound.js?v=42','dynamics.js?v=52','garage.css?v=52','driver.js?v=52','paddock.js?v=52','maps.js?v=52','environment.js?v=42','net-codec.js?v=46','net.js?v=52']){
     assert(files.includes(origin+'/'+file),'uncached '+file);
    }
    assert(files.some(u=>u.endsWith('/three.min.js')),'missing cached Three.js');

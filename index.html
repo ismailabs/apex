@@ -259,7 +259,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 #recovery::backdrop{background:rgba(5,9,14,.86)}
 #recovery p{margin:0 0 16px}
 </style>
-<link href="garage.css?v=51" rel="stylesheet">
+<link href="garage.css?v=52" rel="stylesheet">
 </head>
 <body>
 <div id="loading">
@@ -443,7 +443,14 @@ const Loading=(()=>{
   <label class="opponentSetting" for="splitRivals" hidden><span>Rivals</span><span class="rivalGlyph"></span><select id="splitRivals" aria-label="Rivals"><option value="ai">AI</option><option value="duel">1v1</option></select></label>
   <button id="diffLabel"></button>
  <label class="lapSetting" for="condition">Weather <select id="condition"></select></label>
- <label class="lapSetting" for="lapCount">Laps <select id="lapCount" aria-label="Race laps"></select></label>
+ <div class="lapControl">
+   <label for="lapCount">Laps</label>
+   <div class="lapStepper">
+    <button type="button" aria-label="One fewer lap">−</button>
+    <input id="lapCount" type="number" inputmode="numeric" min="1" step="1" aria-label="Race laps">
+    <button type="button" aria-label="One more lap">+</button>
+   </div>
+  </div>
   <button class="go" id="goBtn">Start race</button>
  </div>
  <footer><span id="garageIndex"></span><span id="spinHint">Drag to rotate</span><button id="startGyroBtn">Gyro controls</button></footer>
@@ -494,7 +501,14 @@ const Loading=(()=>{
   <div id="roomSetup">
    <button id="roomCircuit" aria-haspopup="dialog"><img id="roomOutline" alt=""><span><small>Circuit</small><strong id="roomMapName"></strong></span></button>
    <label for="roomCondition">Weather<select id="roomCondition"></select></label>
-   <label for="roomLapCount">Laps<select id="roomLapCount" aria-label="Race laps"></select></label>
+   <div class="lapControl">
+   <label for="roomLapCount">Laps</label>
+   <div class="lapStepper">
+    <button type="button" aria-label="One fewer lap">−</button>
+    <input id="roomLapCount" type="number" inputmode="numeric" min="1" step="1" aria-label="Race laps">
+    <button type="button" aria-label="One more lap">+</button>
+   </div>
+  </div>
    <button type="button" class="sec" id="readyBtn">Ready</button>
    <button type="button" class="go" id="startRaceBtn" hidden>Start race</button>
   </div>
@@ -645,13 +659,13 @@ const Loading=(()=>{
 <script src="assets/nurburgring24h.js?v=13"></script>
 <script src="assets/suzuka.js?v=13"></script>
 <script src="circuits.js?v=48"></script>
-<script src="dynamics.js?v=49"></script>
+<script src="dynamics.js?v=52"></script>
 <script src="graphics.js?v=48"></script>
 <script src="singapore.js?v=50"></script>
 <script src="environment.js?v=42"></script>
 <script src="venues.js?v=50"></script>
 <script src="trackside.js?v=50"></script>
-<script src="maps.js?v=50"></script>
+<script src="maps.js?v=52"></script>
 <script src="net-codec.js?v=46"></script>
 <script>
 'use strict';
@@ -671,7 +685,7 @@ const dA=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; // fixed seed: same scenery every load
 
 /* ================= TRACK DATA ================= */
-const HW=8,CURB=1.5,WALL=14,MAX_LAPS=20,DEFAULT_LAPS=3;
+const HW=8,CURB=1.5,WALL=14,MAX_LAPS=50,DEFAULT_LAPS=3;
 let LAPS=DEFAULT_LAPS;
 const normalizeLapCount=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=MAX_LAPS?n:DEFAULT_LAPS};
 // Keep native selection, keyboard navigation and the lobby's change events.
@@ -708,14 +722,28 @@ for(const select of [$('condition'),$('roomCondition')]){
   select.add(option);
  }
 }
-for(const id of ['lapCount','roomLapCount']){
- const select=$(id);
- for(let count=1;count<=MAX_LAPS;count++){const option=document.createElement('option');option.value=String(count);option.textContent=String(count);select.appendChild(option)}
- select.value=String(DEFAULT_LAPS);
+function stepLaps(input,delta){
+ if(input.disabled)return;
+ const next=Math.min(MAX_LAPS,Math.max(1,normalizeLapCount(input.value)+delta));
+ if(input.valueAsNumber===next)return;
+ input.value=next;
+ input.dispatchEvent(new Event('change',{bubbles:true}));
 }
-let P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt,width,left,right,bank,station;
+for(const id of ['lapCount','roomLapCount']){
+ const input=$(id);
+ input.max=MAX_LAPS;input.value=DEFAULT_LAPS;
+ input.previousElementSibling.onclick=()=>stepLaps(input,-1);
+ input.nextElementSibling.onclick=()=>stepLaps(input,1);
+ input.onfocus=()=>input.select();
+ input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+ input.addEventListener('change',()=>{
+  const n=input.valueAsNumber;
+  input.value=Number.isFinite(n)?Math.max(1,Math.min(MAX_LAPS,Math.round(n))):DEFAULT_LAPS;
+ });
+}
+let P,N,LEN,SEG,T,NR,CURV,VL,LINE,racePath,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt,width,left,right,bank,station;
 let arc;
-function applyTrack(td){({P,N,LEN,SEG,T,NR,CURV,VL,LINE,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt,width,left,right,bank,station,arc}=td)}
+function applyTrack(td){({P,N,LEN,SEG,T,NR,CURV,VL,LINE,racePath,GRAVEL,BX,BZ,Y,slope,at,clearOf,yAt,width,left,right,bank,station,arc}=td)}
 const rail=(i,side)=>side<0?left[i]:right[i];
 // Locate the strip between two road cross sections. Follow the car's route
 // even when a different deck occupies the same XZ position at Suzuka.
@@ -949,6 +977,7 @@ function circuitJobs(i,condition=$('condition').value){
  };
  },()=>activeMap.buildEnv(scenery),()=>{
  if(activeMap.id!=='classic')buildTrackside(scenery);
+ else if(scenery.night)lightCircuit(scenery,[]);
  if(!obstacles.some(o=>o.update)){
   // Sepang's flag moves vertices and Monaco animates a texture offset.
   // Neither callback changes an object transform.
@@ -982,7 +1011,7 @@ function loadMap(i,condition){
 
 </script>
 <script>Loading.complete('renderer')</script>
-<script src="driver.js?v=49"></script>
+<script src="driver.js?v=52"></script>
 <script src="vehicles.js?v=51"></script>
 <script src="effects.js?v=51"></script>
 <script>
@@ -1088,42 +1117,70 @@ for(const [i,name] of ['Ines Costa','Ben Adams','Maya Silva','Idris Noor','Leo R
  AI_SPEC.push({...d,name,ph:d.ph+2.47,lane:-d.lane,pw:d.pw-.012,skill:d.skill-.012});
 }
 
-// Calibrated against the recoverable time per lap in tests/grid.test.js.
-// Braking confidence, line accuracy and temperament share the same vehicle limits.
+// Driver inputs and risk tolerance only. All competitive racers use the
+// same engine, steering response, surfaces, grip and brakes as the player.
 const DIFFS=[
  {id:'ignition',name:'IGNITION',tag:'Rookie',col:'#58d68d',desc:'Relaxed drivers leave space and brake early. Learn the circuit at your own pace.',
   pw:.76,corner:.81,brake:.76,line:1.25,wob:1.25,steer:1.08,look:.92,react:.85,gap:6.8,obsLook:10,obsClear:2.0,mistake:.018},
  {id:'slipstream',name:'SLIPSTREAM',tag:'1× Baseline',col:'#a8d65c',desc:'A brisk midfield battle with steady braking, smart passing and occasional slips.',
   pw:.90,corner:.96,brake:1.04,line:.95,wob:.95,steer:1.13,look:.98,react:.96,gap:6.0,obsLook:12,obsClear:2.2,mistake:.007},
- {id:'apex',name:'APEX',tag:'Competitive',col:'#f5c542',desc:'Fight for the top ten. Expect firm defence and decisive passes near the cut.',
-  pw:.934,corner:1.018,brake:1.17,line:.79,wob:.79,steer:1.18,look:1.04,react:1.10,gap:5.4,obsLook:13,obsClear:2.5,mistake:.002},
- {id:'redline',name:'REDLINE',tag:'Expert',col:'#ff8a3d',desc:'Podium hunters brake late and commit quickly to an opening.',
-  pw:.982,corner:1.119,brake:1.42,line:.42,wob:.42,steer:1.20,look:1.08,react:1.22,gap:4.9,obsLook:15,obsClear:2.7,mistake:.0005},
+ {id:'apex',name:'APEX',tag:'Competitive',col:'#f5c542',desc:'Rivals use the full track and defend the inside line.',
+  react:1.10,gap:5.4,obsLook:13,obsClear:2.5,mistake:.002},
+ {id:'redline',name:'REDLINE',tag:'Expert',col:'#ff8a3d',desc:'Late braking and close racing. Leave a gap and expect a pass.',
+  react:1.22,gap:4.9,obsLook:15,obsClear:2.7,mistake:.0005},
  {id:'overdrive',name:'OVERDRIVE',tag:'Extreme',col:'#ff3b30',desc:'Every driver races for victory. Qualifying pace and no deliberate mistakes.',
-  pw:1,corner:1.185,brake:1.57,line:.12,wob:.15,steer:1.22,look:1.12,react:1.35,gap:4.5,obsLook:16,obsClear:2.9,mistake:0}];
+  react:1.35,gap:4.5,obsLook:16,obsClear:2.9,mistake:0}];
 let selectedDiff=2; // APEX by default
 try{const sd=parseInt(localStorage.getItem('apexDiff'),10);if(sd>=0&&sd<DIFFS.length)selectedDiff=sd}catch(_){}
 const mkRng=seed=>{let s=seed>>>0||1;return()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)};
 // Corner density changes how much a given speed multiplier costs over a lap.
 // Corrections are fixed before the start, independent of the player's pace.
 const circuitPace={
- classic:[1.038,1.033,1.034,1.02,1.008],
- sepang:[.974,.981,.989,.992,.993],
- monaco:[1.014,1.009,1.005,1,.995],
- spa:[.938,.953,.959,.98,.991],
- silverstone:[.976,.985,.985,.995,.996],
- nurburgring24h:[1.023,1.012,1.003,.986,.981],
- suzuka:[1.036,1.027,1.018,1,.994],
- singapore:[1.01,1.015,1.011,1.002,1],
- shanghai:[1.005,1.009,1.005,1,.998],
- bahrain:[.979,.992,.995,.996,1],
- cota:[.994,1.005,1.002,1,.997],
- interlagos:[1.026,1.02,1.015,1.005,.999]
+ classic:[1.038,1.033],
+ sepang:[.974,.981],
+ monaco:[1.014,1.009],
+ spa:[.938,.953],
+ silverstone:[.976,.985],
+ nurburgring24h:[1.023,1.012],
+ suzuka:[1.036,1.027],
+ singapore:[1.01,1.015],
+ shanghai:[1.005,1.009],
+ bahrain:[.979,.992],
+ cota:[.994,1.005],
+ interlagos:[1.026,1.02]
+};
+// Offline fits from tools/train-ai.js. Lateral target (m/s²), planned
+// deceleration (m/s²), line width, steering gain and preview time scale.
+const qualifying={
+ classic:[49,32,1.32,1.84,1.48],
+ sepang:[49,40,0.9,1.28,1.38],
+ monaco:[49,43,1.2,1.84,1.48],
+ spa:[45,42,0.9,1.7,1.48],
+ silverstone:[48,42,1.2,1.84,1.48],
+ nurburgring24h:[37,48,1.08,1.42,1.48],
+ suzuka:[45,44,1.44,1.56,1.48],
+ singapore:[43,44,1.08,1.15,1.48],
+ shanghai:[47,42,0.9,1.84,1.48],
+ bahrain:[52,36,1,1.84,1.48],
+ cota:[50,42,1,1.84,1.48],
+ interlagos:[47,32,1,1.84,1.48]
 };
 function tuneAI(d){const D=DIFFS[selectedDiff];
+ if(selectedDiff>=2){
+  const level=selectedDiff-2,spread=[.62,.36,.13][level];
+  const [accel,braking,apex,steer,look]=qualifying[activeMap.id];
+  // Shorter queue spacing keeps Classic's rhythm and avoids pushing
+  // Sepang's midfield wide as cars fan out before corner entry.
+  const shortGap=activeMap.id==='classic'||activeMap.id==='sepang';
+  return {goal:1,raceLine:true,shortGap,pw:1,throttle:[.91,.966,1][level],
+    skill:[.84,.916,1][level]*(1-(1-d.skill)*spread),accel,
+    braking:braking*[.8,.9,1][level]*(1+(d.brk-1)*.4),apex,steer,look,
+    lane:d.lane*spread,wob:d.wob*spread*.38,ph:d.ph,react:D.react*d.agg,
+    gap:D.gap,obsLook:D.obsLook,obsClear:D.obsClear,mistake:D.mistake*d.err};
+ }
  const spread=.35+.65*D.line;
  const correction=circuitPace[activeMap.id]?.[selectedDiff]??1;
- return{goal:[32,16,10,3,1][selectedDiff],pw:Math.min(1,(1-(1-d.pw)*spread)*D.pw),skill:(1-(1-d.skill)*spread)*D.corner*correction,apex:clamp(1-(1-d.apex)*D.line,.3,1),lane:d.lane,wob:d.wob*D.wob,ph:d.ph,
+ return{goal:[32,16][selectedDiff],pw:Math.min(1,(1-(1-d.pw)*spread)*D.pw),skill:(1-(1-d.skill)*spread)*D.corner*correction,apex:clamp(1-(1-d.apex)*D.line,.3,1),lane:d.lane,wob:d.wob*D.wob,ph:d.ph,
   bm:clamp(D.brake*d.brk,.55,1.85),steer:D.steer,look:D.look,react:D.react*d.agg,gap:clamp(D.gap/d.agg,4.2,10),
   obsLook:D.obsLook,obsClear:D.obsClear,mistake:D.mistake*d.err}}
 const AI_CFG=Array.from({length:TOTAL_CARS},(_,s)=>s===PLAYER_SLOT?null:AI_SPEC[s<PLAYER_SLOT?s:s-1]);
@@ -1453,7 +1510,7 @@ function updateOnlineRemoteCars(now,dt=0,draw=true){
   }
   animateAero(r.model,r.spd,r.brake,dt);
   if(draw){
-   if(r.model.pivots){const stA=-r.st*(.42-Math.min(r.spd,70)*.0032);for(const p of r.model.pivots)p.rotation.y=stA}
+   if(r.model.pivots){const stA=-Dynamics.wheelAngle(r.st,r.spd);for(const p of r.model.pivots)p.rotation.y=stA}
    HC.poseDriver(r.model,r.st*WHEEL_LOCK,r.st,r.brake?-1:0);
   }
   if(multiplayerDebug){
@@ -1873,15 +1930,16 @@ function flashFor(pIdx,t,dur=2){const el=$(pIdx===1?'msg2':'msg1');if(el)el.text
 // through overlap, then blend back to the racing line once clear.
 function traffic(c,cs,sn,see,gap,ti){
  c.leftEdge=-Infinity;c.rightEdge=Infinity;
- let ahead=Infinity,lead=null,defend=0,leftFree=true,rightFree=true;
+ let ahead=Infinity,lead=null,defend=0,leftFree=true,rightFree=true,overlap=false;
+ let nearby=0,queueGap=Infinity,queueCar=null;
  // Count completed distance during the existing traffic scan. A target changes
  // passing and defence only. No boost, loss of grip or player-gap adjustment.
  let place=1;
- const progress=rankLap(c)*N+rankIndex(c);
+ const progress=c.raceLine?0:rankLap(c)*N+rankIndex(c);
  const reach=width[ti]-1.55;
  for(const o of cars){
   if(o===c)continue;
-  if(o.done||rankLap(o)*N+rankIndex(o)>progress)place++;
+  if(!c.raceLine&&(o.done||rankLap(o)*N+rankIndex(o)>progress))place++;
   if(o.done||!sameDeck(c,o))continue;
   const dx=o.x-c.x,dz=o.z-c.z,fw=dx*cs+dz*sn;
   if(fw < -16||fw>see)continue;
@@ -1890,7 +1948,8 @@ function traffic(c,cs,sn,see,gap,ti){
   const di=Math.abs(c.idx-o.idx);
   if(Math.min(di,N-di)*SEG>see+10)continue;
   const side=o.lat-c.lat;
-  if(fw>-6&&fw<8&&Math.abs(side)>1&&Math.abs(side)<4){
+  if(fw>(c.raceLine?-8:-6)&&fw<(c.raceLine?10:8)&&Math.abs(side)>1&&Math.abs(side)<(c.raceLine?6:4)){
+   overlap=true;
    if(side>0)c.rightEdge=Math.min(c.rightEdge,o.lat-2.55);
    else c.leftEdge=Math.max(c.leftEdge,o.lat+2.55);
   }
@@ -1900,45 +1959,89 @@ function traffic(c,cs,sn,see,gap,ti){
    if(side<-.8)leftFree=false;
    if(side>.8)rightFree=false;
   }
-  if(fw>0&&Math.abs(side)<2.65&&fw<ahead){
+  // Watch cars converging from another lane before their bodywork overlaps.
+  const converging=c.raceLine&&fw>7&&Math.abs(side)<5&&
+   Math.abs(side+((o.vz-c.vz)*NR[c.idx][1]+(o.vx-c.vx)*NR[c.idx][0])*.24)<2.6;
+  if(c.raceLine){
+   nearby++;
+   if(fw>9&&fw<queueGap&&Math.abs(side)<4.4){queueCar=o;queueGap=fw}
+  }
+  if(fw>0&&(Math.abs(side)<2.65||converging)&&fw<ahead){
    ahead=fw;lead=o;
-  }else if(fw<-6&&closing<-.7&&Math.abs(side)<3.5)defend=Math.sign(side);
+  }else if(fw<-6&&closing<-.7&&Math.abs(side)<3.5){
+   if(!c.raceLine||closing<-2&&fw< -9&&Math.abs(side)>.65)defend=Math.sign(side);
+  }
  }
+ // In a pack, anticipate staggered cars merging under braking. Against
+ // one rival, keep a clear adjacent lane open for a side-by-side pass.
+ if(nearby>1&&queueGap<ahead){lead=queueCar;ahead=queueGap}
  const chasing=place>c.goal,rookie=c.goal===32;
  const pressure=rookie?0:chasing||c.goal===1?1:.5;
- c.place=place;
+ if(!c.raceLine)c.place=place;
  c.follow=Infinity;
  if(lead){
   const left=lead.lat-3.25,right=lead.lat+3.25;
-  const room=!rookie||lead.spd+3<c.spd;
+  // Only pull off the fast line when closing, or when the slower car
+  // is within striking distance. Leave a way out through the next bend.
+  const closing=Math.max(0,c.spd-lead.spd);
+  const committed=c.commit>raceT&&c.pass;
+  const attack=closing>2&&!lead.brake&&ahead<14+closing*1.5&&c.limit>c.spd+2&&!overlap;
+  const room=c.raceLine ? committed||attack : !rookie||lead.spd+3<c.spd;
   const l=room&&leftFree&&left>=-reach,r=room&&rightFree&&right<=reach;
   if(l||r){
-   const inside=LINE[(ti+5)%N];
+   const inside=c.raceLine?racePath.offset[(ti+6)%N]:LINE[(ti+5)%N];
    const pickLeft=l&&(!r||(c.commit>raceT?c.pass<0:Math.abs(left-inside)<Math.abs(right-inside)));
-   c.pass=pickLeft?-1:1;c.commit=raceT+.34+.20*pressure;
+   c.pass=pickLeft?-1:1;c.commit=raceT+(c.raceLine ? .36 : .34+.20*pressure);
    c.destination=pickLeft?left:right;
   }else c.commit=0;
-  const closing=Math.max(0,c.spd-lead.spd);
   // Preserve a car length plus a driver-specific margin, especially when
   // both lanes are occupied. Avoid collapsing the top levels to one gap.
-  const clear=4.68+.38*gap+(1-pressure)*1.25+closing*.52+closing*closing/69;
-  if(ahead<clear+((l||r)?1:5))c.follow=lead.spd+(ahead-clear)*1.35;
+  if(c.raceLine){
+   // Match the leader's braking before turning in, but release the
+   // throttle constraint as soon as the passing lane is clear.
+   const queue=nearby>1&&!l&&!r&&!c.shortGap;
+   const margin=(l||r?6.3:queue?10:8.2)+closing*.36+closing*closing/86;
+   if(ahead<margin+6)c.follow=lead.spd+(ahead-margin)*1.5-(lead.brake?2:0);
+   else if(queue&&lead.brake)c.follow=lead.spd+Math.max(0,(ahead-15)*.6);
+   // Absorb compression early in a queue, before hard braking propagates
+   // down the grid. Drivers in a clear passing lane can still accelerate.
+   if(queue){
+    if(ahead<30&&lead.spd>8&&c.spd>12)c.follow=Math.min(c.follow,lead.spd+(ahead-15)*.8);
+   }else if(!l&&!r&&ahead<22&&lead.spd>12&&c.spd>20){
+    c.follow=Math.min(c.follow,lead.spd+(ahead-11)*.8);
+   }
+  }else{
+   const clear=4.68+.38*gap+(1-pressure)*1.25+closing*.52+closing*closing/69;
+   if(ahead<clear+((l||r)?1:5))c.follow=lead.spd+(ahead-clear)*1.35;
+  }
+ }else if(c.raceLine){
+  // One move before overlap, then hold. Never keep weaving in response
+  // to a following car or change lanes once the challenger draws level.
+  if(!overlap&&defend&&c.limit>c.spd+2&&!(c.commit>raceT)&&!(c.defendUntil>raceT)){
+   const corner=racePath.offset[(ti+8)%N];
+   const side=Math.abs(corner)>1?Math.sign(corner):defend;
+   if(side<0?leftFree:rightFree){
+    c.destination=clamp(c.lat+side*1.6,-reach,reach);c.commit=raceT+.38;
+    c.defendUntil=raceT+2.5;c.pass=0;
+   }
+  }
  }else if((c.commit??0)<raceT&&defend&&!rookie&&!chasing&&c.react>.92&&place<=c.goal){
   c.destination=c.lat+defend*Math.min(1.35,c.react);c.commit=raceT+.24;
  }
 }
 function ai(c,dt){
  const sp=c.spd,look=c.look??1,react=c.react??1,gap=c.gap??5.8,obsLook=c.obsLook??12,obsClear=c.obsClear??2.4,mistake=c.mistake??0,bm=c.bm??1,steer=c.steer??1.15;
- const ti=(c.idx+Math.round((8+sp*.29*look)/SEG))%N;
+ const preview=c.raceLine ? .39 : .29;
+ const ti=(c.idx+Math.round((8+sp*preview*look)/SEG))%N;
  const turn=LINE[ti],entry=LINE[(ti+Math.round((15+sp*.55)/SEG))%N];
  // Set up outside before turn-in, clip the apex, unwind through the exit.
- let lat=(turn*1.12-.48*entry)*c.apex+c.lane*(1-Math.min(1,Math.abs(turn)/4))+Math.sin(raceT*.37+c.ph)*c.wob;
+ let lat=(c.raceLine?racePath.offset[ti]:turn*1.12-.48*entry)*c.apex+c.lane*(1-Math.min(1,Math.abs(turn)/4))+Math.sin(raceT*.37+c.ph)*c.wob;
  if(!(c.scanAt>raceT)){
   traffic(c,Math.cos(c.a),Math.sin(c.a),(11+sp*.42)*react,gap,ti);
   c.scanAt=raceT+clamp(.10/react,.05,.17);
  }
  if(c.commit>raceT)lat=c.destination;
- c.targetLat=lerp(c.targetLat??c.lat,lat,damp(4*react,dt));
+ c.targetLat=lerp(c.targetLat??c.lat,lat,damp((c.raceLine?12:4)*react,dt));
  lat=c.leftEdge<=c.rightEdge?clamp(c.targetLat,c.leftEdge,c.rightEdge):c.lat;
  const follow=c.follow??Infinity;
  for(const ob of obstacles)if(ob.type==='solid'){const di=(ob.idx-c.idx+N)%N;if(di>0&&di<obsLook&&Math.abs(ob.lat-lat)<ob.r+obsClear)lat=ob.lat+(ob.lat>0?-3.8:3.8)}
@@ -1950,17 +2053,18 @@ function ai(c,dt){
  const d=dA(Math.atan2(dz,dx),c.a),dist=Math.max(5,Math.hypot(dx,dz));
  // Cache the backwards braking envelope for the current four-metre cell.
  if(c.planIndex!==c.idx){
-  const dec=46*bm*SEG,roof=c.wetRoof,wet=c.rainGrip||c.handling;
+  const dec=(c.raceLine?2*c.braking:46*bm)*SEG,roof=c.wetRoof,wet=c.rainGrip||c.handling;
   let square=VMAX*VMAX,spent=0;
   const grip=wet?.grip??1,brake=wet?.braking??1;
   for(let k=0;k<N&&spent<square;k++){
-   const i=(c.idx+k)%N,inside=roof&&roof[i],v=VL[i]*c.skill;
-   square=Math.min(square,v*v*(inside?1:grip)+spent);
+   const i=(c.idx+k)%N,inside=roof&&roof[i],v2=c.raceLine?c.accel*racePath.radius[i]:VL[i]*VL[i];
+   square=Math.min(square,v2*c.skill*c.skill*(inside?1:grip)+spent);
    spent+=dec*(inside?1:brake);
   }
   c.planIndex=c.idx;c.limit=Math.sqrt(square);
  }
  let lim=c.limit;
+ if(c.raceLine&&lim<VMAX&&c.commit>raceT)lim*=.96;
  if(c.mist>0&&c.mk===0)lim*=1.1;
  lim=Math.min(lim,Math.max(8,follow));
  c.stuck=sp<3?c.stuck+dt:0;if(c.stuck>3){respawn(c);c.stuck=0}
@@ -1968,9 +2072,9 @@ function ai(c,dt){
  // only in tight, clear hairpins with excess heading error.
  const slip=Math.atan2(c.vl,Math.max(10,c.vf));
  const st=clamp(2*Math.max(sp,8)*Math.sin(d-slip*.24)/dist/maxYaw(sp)*steer,-1,1);
- const hb=react>1&&follow===Infinity&&sp>15&&sp<32&&Math.abs(st)>.97&&Math.abs(d)>.49&&Math.abs(slip)<.19&&Math.abs(CURV[ti])>.032;
+ const hb=!c.raceLine&&react>1&&follow===Infinity&&sp>15&&sp<32&&Math.abs(st)>.97&&Math.abs(d)>.49&&Math.abs(slip)<.19&&Math.abs(CURV[ti])>.032;
  const input=c.aiInput??={};
- input.th=sp<lim&&!hb?1:0;input.br=sp>lim*1.025?clamp((sp-lim)/5,0,1):0;
+ input.th=sp<lim&&!hb?(c.throttle??1):0;input.br=sp>lim*1.025?clamp((sp-lim)/5,0,1):0;
  input.st=st;input.hb=hb;return input}
 
 // Sweep and prune on the X axis. Keep the race array in slot order.
@@ -3562,7 +3666,8 @@ const GAMEPAD=(()=>{
    if(rep('up')||rep('down')){moveFocus(root,btn.down?1:-1);navCd=.2}
    else if(rep('left')||rep('right')){
      const d=btn.right?1:-1;
-     if(root.contains(el)&&el.tagName==='SELECT'){
+     if(root.contains(el)&&el.closest('.lapStepper'))stepLaps(el.closest('.lapStepper').querySelector('input'),d);
+     else if(root.contains(el)&&el.tagName==='SELECT'){
        el.selectedIndex=clamp(el.selectedIndex+d,0,el.options.length-1);el.dispatchEvent(new Event('change',{bubbles:true}));
      }else if(root===$('start'))cycleGarage(d,el?.closest('#splitSetup')?1:0);
      else moveFocus(root,d);
@@ -4376,7 +4481,7 @@ if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);Loading.complete('controls');
 </script>
 <script src="garage.js?v=49"></script>
-<script src="paddock.js?v=51"></script>
+<script src="paddock.js?v=52"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -4441,7 +4546,7 @@ requestAnimationFrame(()=>{
 const directFile=location.protocol==='file:';
 let onlineAvailable=false;
 if(!directFile){
- try{await import('./lobby-ui.js?v=49');onlineAvailable=true}
+ try{await import('./lobby-ui.js?v=52');onlineAvailable=true}
  catch(error){console.warn('Online play unavailable',error);Paddock.session(null)}
 }
 if(!onlineAvailable){

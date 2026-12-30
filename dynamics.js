@@ -39,6 +39,11 @@ const Dynamics=(()=>{
     profiles[id].openWheel=true;
   }
   define('499p','Ferrari','3.0 L V6 Twin Turbo Hybrid',6,true,5,2,1.15,3.148,1030,.55,500,8500,340,[102,144,184,223,263,302,348]);
+  // Visual front-wheel lock, independent of the steering and yaw simulation.
+  function wheelAngle(steer,speed){
+    const turn=Math.max(-1,Math.min(1,steer));
+    return turn*(1.25-.25*Math.abs(turn))*(.58-.004*Math.min(70,Math.abs(speed)));
+  }
   function reset(c){
     c.gear=1;c.rpm=c.spec.idle;c.shiftTime=c.ax=c.ay=c.load=c.steerAngle=0;
   }
@@ -57,8 +62,8 @@ const Dynamics=(()=>{
     c.rpm+=(Math.min(target,1)*m.limit-c.rpm)*Math.min(1,dt*32);
     c.ax+=((c.vf-before)/dt-c.ax)*Math.min(1,dt*12);
     c.ay=-c.vl*(c.grip||0);
-    c.steerAngle=c.st*(.42-Math.min(c.spd,70)*.0032);
+    c.steerAngle=wheelAngle(c.st,c.spd);
   }
-  return {profiles,telemetry,reset};
+  return {profiles,telemetry,reset,wheelAngle};
 })();
 if(typeof module!=='undefined')module.exports=Dynamics;

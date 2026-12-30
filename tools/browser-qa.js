@@ -364,7 +364,7 @@ for(let i=0;i<24;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap
  $('roomCondition').value='nightRain';
  Garage.online(true);$('onlineSignIn').hidden=true;
  for(const id of ['roomLobby','startRaceBtn','retryPeersBtn'])$(id).hidden=false;
- $('roomCode').textContent='2034';$('roomLobbySignedIn').textContent='Signed in as Long user name';$('roomMapName').textContent='Spa, Belgium';$('roomMessage').textContent='A player is reconnecting.';
+ $('roomCode').textContent='2034';$('roomLobbySignedIn').textContent='Signed in as Long user name';$('roomMapName').textContent='Spa Francorchamps';$('roomMessage').textContent='A player is reconnecting.';
  $('roomOutline').src='assets/spa.svg';
  const drivers=CARS.slice(0,8).map((c,i)=>({car_id:c.id,user_id:String(i),display_name:'Racer '+(i+1)}));
  $('roomPlayers').innerHTML=drivers.map(({car_id,user_id,display_name},i)=>'<li data-user-id="'+user_id+'"><i class="conn-dot connected"></i><button class="previewCar"><canvas width="160" height="72" data-car-id="'+car_id+'"></canvas></button><span class="driverInfo">'+display_name+'<small>'+CARS[i].name+'</small></span><span class="ready-pill">Not Ready</span><button class="kick-btn">Remove</button></li>').join('');

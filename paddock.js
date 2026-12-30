@@ -80,7 +80,8 @@ window.Paddock=(()=>{
   function status(){
     if(page.hidden)return;
     const label=$('driverStatus');
-    const message=Driver.temporary?'Browser storage is unavailable. Keep this tab open.':
+    const message=Driver.nameTaken?'Name already taken. Choose another in Profile.':
+      Driver.temporary?'Browser storage is unavailable. Keep this tab open.':
       Driver.id?({syncing:'Syncing…',offline:'Saved on this device. Sync pending.',saved:'Synced with your account'})[Driver.status]:
       local?'Open the web game to sign in and sync.':!ready?'Checking sign-in…':
       !api?'Offline. Reload when connected.':'Guest progress stays on this device until you sign in.';
@@ -189,7 +190,8 @@ window.Paddock=(()=>{
       }
       edit.onclick=()=>editing(editor.hidden);
       editor.innerHTML='<label for="driverName">Public driver name</label><input id="driverName" maxlength="24" autocomplete="off" spellcheck="false" required><label>Icon</label><div id="badgeIcons" role="group" aria-label="Icon"></div><label>Colour</label><div id="badgeColours" role="group" aria-label="Colour"></div><div class="saveRow"><button class="saveDriver" id="saveDriver">Save profile</button><button id="cancelDriver">Cancel</button><span role="status" id="saveNote"></span></div>';
-      $('cancelDriver').onclick=()=>editing(false);
+      if(Driver.nameTaken)message.textContent='That name is taken.';
+      $('cancelDriver').onclick=()=>{Driver.dismissNameError();editing(false)};
       editing(false,false);
       function change(){dirty=true;$('saveNote').textContent='';preview()}
       $('driverName').oninput=e=>{draft.name=e.target.value;change()};
@@ -252,12 +254,13 @@ window.Paddock=(()=>{
     rail.scrollTop=scroll;
     const c=circuits[chosen],rows=rankings.filter(r=>r.track===c.id);
     const mine=rows.find(r=>r.mine),localBest=Driver.data.laps[c.id];
+    const bestMs=Math.min(localBest?.ms??Infinity,mine?.ms??Infinity);
     const panel=$('standings');
     const top=add(panel,'div','','trackHero');
     top.style.setProperty('--track','url("assets/'+c.id+'.svg")');
     add(top,'small',circuitDistances[chosen]+'   /   Fastest lap');
     trackName(top,'h3',chosen);
-    add(top,'span','Personal best   '+clockText(localBest?.ms??mine?.ms)+(mine?'   ·   #'+mine.rank:''));
+    add(top,'span','Personal best   '+clockText(Number.isFinite(bestMs)?bestMs:null)+(mine&&mine.ms===bestMs?'   ·   #'+mine.rank:''));
     const list=add(panel,'div','','lapRows');
     if(waiting||unavailable||!rows.length){
       const info=add(list,'div','','timingNote');
@@ -286,6 +289,13 @@ window.Paddock=(()=>{
     status();
     if(tab==='profile'){
       if(!!Driver.id!==!!$('driverName'))profile();
+      else if(Driver.nameTaken&&!dirty&&$('editDriver')?.hidden){
+        $('editProfile').click();
+        $('driverName').value=Driver.nameTaken;
+        $('driverName').dispatchEvent(new Event('input'));
+        $('saveNote').textContent='Name taken. Try another.';
+        $('driverName').select();
+      }
       else{
         personalBests();
         if(!dirty){draft={...Driver.profile};if($('driverName'))$('driverName').value=draft.name;preview()}

@@ -1,3 +1,59 @@
+## Ranked laps, Classic nights and competitive AI | v52 local checks
+
+### Records and race setup
+
+- [x] `node tools/driver-db-qa.js` passed on disposable PostgreSQL. The new [migration](supabase/migrations/20261230060356_ranked_laps_and_driver_names.sql) preserves existing personal bests and tie timestamps. It ranks distinct millisecond times from the same driver on each circuit. Duplicate uploads keep one row. Each account retains its best 50 distinct times per circuit. The public list shows 50 positions plus the signed-in driver's personal best if it falls outside the list.
+- [x] Ismail Studio held P1 and P2 at 33.442 and 33.600 seconds in all 12 database fixtures. The local browser test showed both rows for the same account and kept the P1 personal best. Earlier versions discarded slower laps, so the migration has no second lap to recover from a best-only save.
+- [x] Duplicate names are checked in PostgreSQL across case, spacing, compatibility forms and invisible separators. The earliest account keeps a conflicting custom name. Other duplicates and old Racer placeholders receive an unused Racer number. New accounts get a random four-digit number on first sync, with longer numbers if the pool fills. A rejected edit restores the saved identity while laps and paints still sync. Rooms read the registered name.
+- [x] `node tools/driver-qa.js` used simulated Google sessions with local PostgreSQL. Guest imports, split-screen laps, both leaderboard positions, duplicate-name feedback, offline retry, sign-out, profile, paint and camera checks passed. The driver unit tests also cover an unsynced pre-upgrade guest lap followed by a faster finish.
+- [x] `node tools/conditions-qa.js menu` and `node tools/classic-qa.js` covered keyboard, mouse, touch emulation, direct numeric input and lap buttons from 640×360 to 2560×1080, including 1024×560 split. Spa Francorchamps retains the `spa` ID. The longer name fits in the circuit list, garage, profile and leaderboard, including the compact rail. The track banner also uses the full name.
+- [x] Classic has 64 lamps in night and night rain. Every asphalt vertex had a positive fixture value with a minimum of 0.577. Switching to sunny removed the light pass. Front lock at rest increased from 0.42 to 0.58 rad, with straight rear wheels. Local and remote vehicles share the visual steering curve. Original driving physics passed the 24-car regression.
+- [x] `node tools/file-qa.js` passed local driving, restart and map changes. `node tools/cache-qa.js` verified an upgrade from v51 and a fresh v52 install, each with 46 cached files and a working offline garage.
+
+### AI training and race results
+
+`node tools/train-ai.js` ran an offline coordinate search over 879 candidate setups on the 12 circuits. Each candidate drove a standing lap and a flying lap. The search rejected resets, off-track samples and impacts above 3 m/s. The score combines total time and best lap. The fitted values control corner targets, braking points, line width, steering and look-ahead. The top three levels use the player's power setting and the same 120 Hz driving function, with difficulty expressed through inputs. No player-gap boost is used.
+
+`node tests/grid.test.js` ran 60 seeded one-lap grids with 32 cars each. All 1,920 entries finished without a reset. The winner, tenth-place finisher and median lap improved at each tier on each circuit. Across 36 upgraded fields, winning times fell 7.6–21.3% versus `5a9c0ba` with a mean reduction of 14.4%. Median lap times fell 15.5% on average. The Monaco wet test crossed 64 grip transitions.
+
+Times below are in seconds. The first four time columns include a standing start. The final column is the best solo Overdrive lap in a two-lap run.
+
+| Circuit | Apex | Redline | Overdrive | Previous Overdrive | Flying |
+|---|---:|---:|---:|---:|---:|
+| Classic | 37.74 | 35.78 | 34.62 | 39.17 | 32.07 |
+| Monte Carlo | 60.93 | 58.32 | 57.13 | 66.07 | 54.48 |
+| Nürburgring 24h | 401.25 | 383.92 | 370.31 | 444.11 | 367.55 |
+| Spa Francorchamps | 107.73 | 103.72 | 101.47 | 110.73 | 98.72 |
+| Silverstone | 92.62 | 88.82 | 86.37 | 97.03 | 83.85 |
+| Suzuka | 92.82 | 88.93 | 86.32 | 107.51 | 83.61 |
+| Interlagos | 70.16 | 67.40 | 65.98 | 77.94 | 63.29 |
+| COTA | 91.96 | 88.34 | 86.13 | 103.61 | 83.47 |
+| Marina Bay | 86.33 | 83.02 | 80.87 | 94.42 | 78.17 |
+| Bahrain | 86.97 | 84.02 | 82.23 | 94.31 | 79.44 |
+| Sepang | 91.53 | 88.08 | 86.68 | 93.86 | 83.95 |
+| Shanghai | 89.82 | 86.42 | 84.77 | 98.73 | 82.16 |
+
+`node tools/ai-duels.js` started the old full-power reference driver on pole. Each upgraded tier started second and won on every circuit over two laps. Overdrive recorded zero impacts above 3 m/s in the duels. Apex recorded 31 and Redline 16. The benchmark uses simulated drivers. Human win rates are unknown.
+
+In the 32-car grids, longer braking gaps when surrounded reduced pileups. Classic and Sepang keep a shorter gap based on the traffic trials. The combined number of impacts above 3 m/s fell from 3,278 to 1,182 across the three upgraded tiers. Nürburgring impacts fell from 432 to 123. Marina Bay recorded 231 compared with 220 previously. Occasional contact and off-track excursions remain in traffic. Across the 12 fields per tier, 83 Apex, 107 Redline and 135 Overdrive drivers made a defensive move. Solo qualifying runs had zero off-track samples and zero measured impacts.
+
+### Regression and frame times
+
+- [x] `node --test --test-concurrency=1 tests/*.test.js` with `APEX_GPU=1 APEX_EV_TEST=1 APEX_E2E_TRACK=classic` passed 90/90 with no skips in 221.99 s.
+- [x] Local coordinator and two Edge clients covered Classic night rain, Spa Francorchamps on both clients, 50 laps, rejected 51, guest lock, roster, ready state, controls, weather, vehicle swaps, disconnect and missing event recovery, results, rematch and kick. Solo and split both started 50-lap races. Loopback delivered 576/576 updates at 115.2 Hz. Concurrent clients sent 111 and 105 updates/s. Both averaged 56 FPS. Host p50/p95/p99 were 16.7/32.9/50.3 ms. Guest p50/p95/p99 were 16.7/18.9/83.3 ms.
+- [x] Timed the numerical simulation across all 12 circuits with 32 Overdrive cars, alternating baseline and current code. Three runs per track with 1,800 steps each, discarding the first 360, gave 51,840 timed 120 Hz steps per version. Aggregate p50/p95/p99 were 0.1025/0.2292/0.3974 ms before and 0.1049/0.2361/0.4074 ms after. Some tails were higher, including Classic p99 at 0.71 ms versus 0.56 ms. These are CPU times for the race loop alone.
+
+Full frames in Edge on Intel UHD Graphics (0x00008A56, D3D11) via `APEX_WEATHER=night` and `node tools/circuit-frames.js classic bahrain`. Warm cockpit views at 1280×720, Medium, mirrors and shadows enabled, LaFerrari. Percentiles are p50/p95/p99 in ms.
+
+| Track and view | Before frames | Before FPS | Before ms | After frames | After FPS | After ms |
+|---|---:|---:|---|---:|---:|---|
+| Classic solo | 355 | 59.2 | 16.7/16.8/17.0 | 360 | 60.1 | 16.6/16.8/17.0 |
+| Classic split, 32 cars | 289 | 47.4 | 16.7/33.2/116.2 | 331 | 55.2 | 16.6/16.9/33.3 |
+| Bahrain solo | 360 | 60.1 | 16.6/16.8/17.0 | 360 | 60.1 | 16.7/16.8/17.0 |
+| Bahrain split, 32 cars | 341 | 56.9 | 16.7/17.9/33.5 | 354 | 59.1 | 16.7/16.9/33.2 |
+
+Average frame rates held or improved in these samples. Split-screen still falls short of sustained 60 FPS. Full GPU comparisons covered these two circuits only. Physical mobile devices, controllers, cross-network play and interactive Google OAuth were untested. No linked database changes or deployment were made.
+
 ## Circuit picker and rear lamps | v51 release checks
 
 The circuit grid, host's room selector, Profile and Leaderboard use the same fixed order. Classic stays first. The next positions follow the number of distinct drivers with a saved best at release time. Nine tracks tied, so their order follows the [2021 Global F1 Fan Survey, GP importance chart](https://cdn-1.motorsportnetwork.com/survey/2021/2021-f1-global-fan-survey-motorsportnetwork.pdf#page=24). This is a snapshot. Guest laps kept only on a device are outside that count. Circuit IDs, saved indices and distances remain unchanged.

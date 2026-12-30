@@ -152,8 +152,8 @@ export async function setRaceCondition(condition) {
 }
 
 export async function setRaceLaps(lapCount) {
-  if (!Number.isInteger(lapCount) || lapCount < 1 || lapCount > 20) {
-    throw new RangeError('Lap count must be between 1 and 20.');
+  if (!Number.isInteger(lapCount) || lapCount < 1 || lapCount > 50) {
+    throw new RangeError('Lap count must be between 1 and 50.');
   }
   const { error } = await client.rpc('set_race_laps', { p_lap_count: lapCount });
   if (error) throw error;

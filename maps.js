@@ -53,7 +53,7 @@ const APEX_MAPS = (() => {
       ground: { base: 0x8a8372, particle: [138, 131, 114], road: 0x2b2b30, curb: [0xd61f1f, 0xf4f4f4], barrier: 0xe6e6e6 },
       weather: { type: 'none', count: 0, color: 0xffffff, size: 1, speed: 0 } },
 
-    { id: 'spa', name: 'Spa, Belgium', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
+    { id: 'spa', name: 'Spa Francorchamps, Belgium', desc: 'Ardennes classic: Eau Rouge climb, Kemmel straight and pine forests.',
       difficulty: 'Hard', weatherLabel: 'Clear',
       ...GPData.layout('spa'),
       sky: { horizon: 0xd3e3ec, top: 0x3d86cf, sunColor: 0xfff1d0, sunDir: [-0.3, 0.8, 0.3], sunIntensity: 1.1,
@@ -243,15 +243,16 @@ const APEX_MAPS = (() => {
 
     // Light poles
     const poles = [], arms = [], lamps = [];
-    for (let i = 5, k = 0; i < N; i += 11, k++) {
+    for (let i = 5, k = 0; i < N; i += ctx.night ? 8 : 11, k++) {
       const s = k % 2 ? 1 : -1, p = at(i, s * (WALL + 1.4)); if (clearOf(p[0], p[1]) < WALL + 1) continue;
       const dx = -NR[i][0] * s, dz = -NR[i][1] * s, r = Math.atan2(-dz, dx);
       poles.push({ x: p[0], y: 5, z: p[1] }); arms.push({ x: p[0] + dx * 1.3, y: 9.9, z: p[1] + dz * 1.3, r }); lamps.push({ x: p[0] + dx * 2.6, y: 9.75, z: p[1] + dz * 2.6, r });
     }
+    ctx.lamps=lamps;
     added.push(
       instanced(new THREE.CylinderGeometry(0.13, 0.2, 10, 6), lam(0x565d68), poles, true),
       instanced(new THREE.BoxGeometry(2.8, 0.14, 0.14), lam(0x565d68), arms, false),
-      instanced(new THREE.BoxGeometry(0.8, 0.2, 0.5), lam(0xfff6d0, 0x77704a), lamps, false)
+      instanced(new THREE.BoxGeometry(0.8, 0.2, 0.5), lam(0xfff6d0, ctx.night ? 0xe3f5ff : 0x77704a), lamps, false)
     );
 
     // Trees
@@ -2046,7 +2047,7 @@ function mcPrism(THREE, w, h, d) {
       put(mergeBoxes(THREE, [[0, 3.5, 0, 140, 7, 11], [-52, 12.5, 0, 8, 18, 8], [-52, 22.5, 0, 9, 4.5, 9]]), lam(0xdfe3e6), 0, 0, 0);
       put(mergeBoxes(THREE, [[0, 5.2, 0, 140.4, 2.4, 11.4], [-52, 22.5, 0, 9.4, 2.6, 9.4]]), lam(0x2d4156), 0, 0, 0);
       put(new THREE.BoxGeometry(142, 0.8, 15.5), lam(0xc4262b), 0, 7.6, 1.8);
-      const ban = tex(1024, 56, (cc, w, h) => { cc.fillStyle = '#f4f4f4'; cc.fillRect(0, 0, w, h); cc.fillStyle = '#c4262b'; cc.fillRect(0, h - 10, w, 10); cc.fillStyle = '#16181c'; cc.font = 'bold 34px Arial, Helvetica, sans-serif'; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('CIRCUIT DE SPA-FRANCORCHAMPS', w / 2, h / 2 - 3); });
+      const ban = tex(1024, 56, (cc, w, h) => { cc.fillStyle = '#f4f4f4'; cc.fillRect(0, 0, w, h); cc.fillStyle = '#c4262b'; cc.fillRect(0, h - 10, w, 10); cc.fillStyle = '#16181c'; cc.font = 'bold 34px Arial, Helvetica, sans-serif'; cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText('CIRCUIT DE SPA FRANCORCHAMPS', w / 2, h / 2 - 3); });
       put(new THREE.PlaneGeometry(64, 3.5), new THREE.MeshBasicMaterial({ map: ban }), 0, 9.6, 9.62);
       const teams = [0xe8002d, 0xb7bcc2, 0x1e41ff, 0xff8000, 0x00a19b, 0x006f62, 0xffffff, 0x0a1f44, 0x2b2b2b, 0xff87bc], doors = [];
       for (let k = 0; k < 14; k++) {
@@ -2894,7 +2895,37 @@ function mcPrism(THREE, w, h, d) {
           return (2 * f3 - 3 * f2 + 1) * Y[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * Y[j] + (f3 - f2) * m1;
         }
       : (i, f = 0) => { i = ((i % N) + N) % N; return lerp(Y[i], Y[(i + 1) % N], f); };
-    return { ...section, P, N, LEN, arc, SEG, T, NR, CURV, VL, LINE, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
+    const racePath = planRacePath(P, NR, section.width, SEG);
+    return { ...section, P, N, LEN, arc, SEG, T, NR, CURV, VL, LINE, racePath, GRAVEL, BX, BZ, Y, slope, at, clearOf, yAt };
+  }
+
+  // Relax a closed path from broad arcs down to individual samples. Move
+  // each point only along its road normal. Smoothing changes of curvature
+  // lets the driver use the outside on entry and exit without cutting corners.
+  function planRacePath(P, NR, width, step) {
+    const n=P.length, x=Float64Array.from(P,p=>p[0]), z=Float64Array.from(P,p=>p[1]);
+    const offset=new Float32Array(n), radius=new Float32Array(n);
+    for(const stride of [12,7,4,2,1]){
+      for(let pass=0;pass<12;pass++)for(let i=0;i<n;i++){
+        const a=(i+n-stride)%n,b=(i+stride)%n,c=(a+n-stride)%n,d=(b+stride)%n;
+        const dx=4*(x[a]+x[b])-x[c]-x[d]-6*x[i];
+        const dz=4*(z[a]+z[b])-z[c]-z[d]-6*z[i];
+        const edge=width[i]-2.4;
+        const shift=Math.max(-edge,Math.min(edge,offset[i]+(dx*NR[i][0]+dz*NR[i][1])/6));
+        offset[i]=shift;
+        x[i]=P[i][0]+shift*NR[i][0];
+        z[i]=P[i][1]+shift*NR[i][1];
+      }
+    }
+    // Menger curvature over a wheelbase-independent 24 m chord.
+    const r=Math.round(12/step);
+    for(let i=0;i<n;i++){
+      const a=(i+n-r)%n,b=(i+r)%n;
+      const u=x[i]-x[a],v=z[i]-z[a],w=x[b]-x[i],q=z[b]-z[i];
+      const area=2*Math.abs(u*q-v*w);
+      radius[i]=Math.min(400,Math.sqrt((u*u+v*v)*(w*w+q*q)*((u+w)**2+(v+q)**2))/Math.max(area,.001));
+    }
+    return {offset,radius};
   }
 
   const api = { LIST, loop, buildTrackData, outlinePath };

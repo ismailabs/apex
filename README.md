@@ -16,11 +16,12 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 - **Choose your car** — select from 24 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
 - **Customise your paint** — choose from ten colours or restore Original on 18 cars, including the Lotus Evija, Rimac Nevera R, Aspark Owl, Estrema Fulminea and Lamborghini Terzo Millennio. Each split-screen player can save a different finish for the same car.
-- **Race on 12 circuits** — choose Classic, Monte Carlo, Nürburgring 24h, Spa, Silverstone, Suzuka, Interlagos, Circuit of the Americas, Marina Bay, Bahrain, Sepang or Shanghai.
+- **Race on 12 circuits** — choose Classic, Monte Carlo, Nürburgring 24h, Spa Francorchamps, Silverstone, Suzuka, Interlagos, Circuit of the Americas, Marina Bay, Bahrain, Sepang or Shanghai.
 - **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
-- **Configure your race** — choose 1–20 laps and switch from Auto graphics to Low, Medium, High, Ultra or Epic.
+- **Circuit leaderboards** — each distinct lap time can earn a place, even for the same driver. The profile keeps your fastest lap per circuit. New accounts get a unique Racer number. You can change it in Profile.
+- **Configure your race** — type 1–50 laps or use the − and + buttons and switch from Auto graphics to Low, Medium, High, Ultra or Epic.
 - **Choose how you control the car** — use a keyboard, gamepad, touch controls or mobile gyroscope steering.
 - **Race with sound and race information** — read the centred tachometer, speed, gear and lap times. Under HUD, choose Full circuit or Follow driver. Split screen gives each player a map.
 

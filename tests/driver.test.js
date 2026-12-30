@@ -40,7 +40,8 @@ test('Original restores one car and carries a pending reset through reload and l
 test('Guest import is persistent, takes the faster time and never migrates to another user',async()=>{
   const storage=store(),guest=create(storage);
   assert(guest.lap('spa','svj',124000));
-  assert(!guest.lap('spa','chiron',130000));
+  assert(guest.lap('spa','chiron',130000));
+  assert.equal(guest.data.laps.spa.ms,124000);
   assert(!guest.setProfile('Driver',1,1));
   guest.setPaint(0,'svj',0);
   const d=create(storage);
@@ -51,7 +52,7 @@ test('Guest import is persistent, takes the faster time and never migrates to an
   assert.deepEqual(d.data.paints,{'0:svj':0,'1:svj':4});
   d.session(null);cloud=base();d.session({id:'b'});await tick();
   assert.deepEqual(d.data,base());
-  for(const profile of [['   ',0,0],['x',20,2],['x',0,10],['x'.repeat(25),0,0]])assert(!d.setProfile(...profile));
+  for(const profile of [['\u200b',0,0],['   ',0,0],['x',20,2],['x',0,10],['x'.repeat(25),0,0]])assert(!d.setProfile(...profile));
   assert(d.setProfile('  Apex  ',19,9));await tick();
   assert.equal(cloud.profile.name,'Apex');
 });
@@ -82,4 +83,45 @@ test('Failed sync keeps pending changes until the same account retries',async()=
   other.connect(async(_,args)=>merge(base(),args.p_patch));
   other.session({id:'a'});await tick();
   assert.equal(other.paint(0,'laferrari'),4);assert.equal(other.status,'saved');
+});
+
+test('Guest and offline laps retain distinct board times through reload and mid-save finishes',async()=>{
+  const storage=store(),guest=create(storage);
+  for(const ms of [33442,33600,35200])assert(guest.lap('classic','laferrari',ms));
+  assert(!guest.lap('classic','laferrari',33600));
+  const d=create(storage),calls=[];
+  d.connect((_,args)=>new Promise(resolve=>calls.push({patch:args.p_patch,resolve})));
+  d.session({id:'a'});await tick();
+  assert.deepEqual(calls[0].patch.runs.classic.map(l=>l.ms),[33442,33600,35200]);
+  d.lap('classic','w16',34000);
+  const saved=merge(base(),calls[0].patch);
+  calls[0].resolve(saved);await tick();
+  assert.deepEqual(calls[1].patch.runs.classic,[{car:'w16',ms:34000}]);
+  calls[1].resolve(saved);await tick();
+  assert.equal(d.data.laps.classic.ms,33442);
+  assert.equal(d.status,'saved');
+  const reload=create(storage);
+  reload.connect(async(_,args)=>{assert(!args.p_patch.runs?.classic);return saved});
+  reload.session({id:'a'});await tick();
+  assert.equal(reload.status,'saved');
+});
+
+test('A rejected name restores the registered profile without blocking other saves',async()=>{
+  const d=create(store());
+  d.connect(async(_,args)=>({...merge(base(),{laps:args.p_patch.laps}),nameTaken:!!args.p_patch.profile}));
+  d.session({id:'a'});await tick();
+  d.setProfile('Ismail Studio',1,1);d.lap('classic','laferrari',33600);await tick();
+  assert.equal(d.nameTaken,'Ismail Studio');assert.equal(d.profile.name,'Driver');
+  assert.equal(d.data.laps.classic.ms,33600);assert.equal(d.status,'saved');
+});
+
+test('A pre-upgrade guest record survives a faster lap before sign-in',async()=>{
+  const storage=store(),previous={laps:{classic:{car:'laferrari',ms:33600}},paints:{}};
+  storage.setItem('apexDriver1.guest',JSON.stringify({data:previous,pending:previous}));
+  const d=create(storage);
+  d.lap('classic','laferrari',33442);
+  let runs;
+  d.connect(async(_,args)=>{runs=structuredClone(args.p_patch.runs);return merge(base(),args.p_patch)});
+  d.session({id:'a'});await tick();
+  assert.deepEqual(runs.classic.map(lap=>lap.ms),[33442,33600]);
 });
