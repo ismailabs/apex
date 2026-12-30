@@ -36,6 +36,7 @@ fs.mkdirSync(dir,{recursive:true});
     const result=await page.evaluate(([i,checkRig])=>{
       Graphics.prefs.quality='Ultra';Graphics.stats.pressure=0;
       pick(i);
+      if(!studioQA.room.background)Garage.render();
       const {room,cache}=studioQA,cam=new THREE.PerspectiveCamera(19,16/9,.05,60);
       const car=cache[i],out={};
       const suit=car.getObjectByName('raceSuit');
@@ -45,13 +46,17 @@ fs.mkdirSync(dir,{recursive:true});
       const sheet=document.createElement('canvas'),ctx=sheet.getContext('2d');sheet.width=1120;sheet.height=630;
       for(const [j,[name,x,y,z]] of [['front',1,.121,0],['side',0,.139,-1],['rear',-1,.102,0],['high',-.68,1.25,.89],['hero',.89,.28,-1],['back',-.91,.26,-1],['other',0,.139,1],['overhead',.02,1,0]].entries()){
         const dir=new V3(x,y,z).normalize();
-        cam.position.copy(dir.multiplyScalar(j===0||j===2?7.86:j===3?12.7:10.22));cam.position.y+=.55;
+        cam.position.copy(dir.multiplyScalar(j===0||j===2?7.86:j===3?12.7:j===7?16.4:10.22));cam.position.y+=.55;
         cam.lookAt(0,.55,0);car.rotation.y=0;
         renderer.info.reset();renderer.render(room,cam);
         out[name]=renderer.domElement.toDataURL('image/jpeg',.95);
         if(j>1&&j<6)ctx.drawImage(renderer.domElement,((j-2)%2)*560,Math.floor((j-2)/2)*315,560,315);
       }
       out.sheet=sheet.toDataURL('image/jpeg',.94);
+      let modelTriangles=0;
+      car.traverseVisible(o=>{
+        if(o.isMesh)modelTriangles+=(o.geometry.index||o.geometry.attributes.position).count/3;
+      });
       const levels={};
       {
         cam.position.set(.89,.28,-1).normalize().multiplyScalar(10.22);cam.position.y+=.55;
@@ -77,8 +82,9 @@ fs.mkdirSync(dir,{recursive:true});
         setHardtop({carId:'jesko',group:car},false);
       }
       if(checkRig){
+        if(!P?.length)loadMap(0);
         const car=POOL_A[i],other=POOL_B[i];
-        if(['terzo','bolide','huayra'].includes(car.carId)){
+        if(['terzo','bolide','huayra','evija','neverar','owl','fulminea'].includes(car.carId)){
           const spec=Dynamics.profiles[car.carId],bounds=new THREE.Box3();
           car.group.updateMatrixWorld(true);
           const inverse=new THREE.Matrix4().copy(car.group.matrixWorld).invert(),p=new V3();
@@ -92,9 +98,9 @@ fs.mkdirSync(dir,{recursive:true});
           if(![size.x/spec.length,size.y/spec.height,size.z/spec.width].every(t=>Math.abs(1-t)<.1))
             throw Error('Invalid dimensions '+car.carId+' '+size.toArray());
           if(car.wheels.length!==4||car.pivots.length!==2||
-             Math.abs(car.wheels[2].parent.position.x-car.wheels[0].parent.position.x-spec.base)>.001)
+             Math.abs(car.wheels[0].parent.position.x-car.wheels[2].parent.position.x-spec.base)>.001)
             throw Error('Incorrect axles '+car.carId);
-          if(car.lampCenters.length!==2||car.outlets.length!==(spec.electric?0:4)||
+          if(car.distant.children[1].material!==car.rain||!car.midCar.children.some(o=>o.material===car.rain)||car.outlets.length!==(spec.electric?0:4)||
              car.outlets.some(([x,y,z])=>x>-2||y<.3||Math.abs(z)>.21))
             throw Error('Light or exhaust placement '+car.carId);
           for(const mesh of [car.midCar,car.distant.children[0]]){
@@ -128,7 +134,13 @@ fs.mkdirSync(dir,{recursive:true});
         const rig=car.cockpit;
         for(const st of [-1,1,0]){
           HC.poseDriver(car,st*WHEEL_LOCK,st,0);
-          rig.update({m:car,st,spec:Dynamics.profiles[car.carId],gear:1,spd:0,vf:0,rpm:1800,idx:0});
+          // Cockpit navigation needs a player even in this isolated studio.
+          const previous=pl;
+          try{
+            pl={m:car,st,spec:Dynamics.profiles[car.carId],gear:1,spd:0,vf:0,rpm:1800,idx:0,
+              x:P[0][0],z:P[0][1],a:0,isP:true,liv:CARS[i].liv,best:Infinity,maxLaps:1,lapStart:0};
+            rig.update(pl);
+          }finally{pl=previous}
           for(const root of [rig.root,car.driver.wheel.parent]){
             const hands=root.getObjectByName('gloves');
             if(!hands||hands.parent.rotation.x!==st*WHEEL_LOCK)throw Error('Hands off wheel '+car.carId);
@@ -137,7 +149,7 @@ fs.mkdirSync(dir,{recursive:true});
               const upper=root.getObjectByName('upper'+s),lower=root.getObjectByName('sleeve'+s);
               const elbow=new V3(0,1,0).applyMatrix4(upper.matrixWorld);
               const wrist=new V3(0,1,0).applyMatrix4(lower.matrixWorld);
-              const grip=new V3(-.051,0,s*(Dynamics.profiles[car.carId].openWheel||['499p','valkyrie','m4gt3','solus','rb17','gt3rs','f80','z06gt3','terzo','bolide','huayra'].includes(car.carId)?.135:.151)).applyMatrix4(hands.matrixWorld);
+              const grip=new V3(-.051,0,s*(HC.sportWheel(car.carId)?.135:.151)).applyMatrix4(hands.matrixWorld);
               if(!(elbow.distanceTo(lower.getWorldPosition(new V3()))<.0001&&grip.distanceTo(wrist)<.0001))
                 throw Error('Detached arm '+car.carId+' at '+st);
             }
@@ -145,7 +157,7 @@ fs.mkdirSync(dir,{recursive:true});
         }
         if(other.driver.wheel.rotation.x!==initial)throw Error('Crossed control inputs');
       }
-      return {out,stats:{calls,triangles,levels}};
+      return {out,stats:{calls,triangles,modelTriangles,levels}};
     },[i,process.argv.includes('--rig')]);
     for(const [name,data] of Object.entries(result.out))fs.writeFileSync(path.join(dir,id+'-'+name+'.jpg'),Buffer.from(data.split(',')[1],'base64'));
     console.log(id,JSON.stringify(result.stats));

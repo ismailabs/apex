@@ -651,6 +651,12 @@ const APEX_MAPS = (() => {
       glass: rx => tex(256, 64, (g, w, h) => {          // dark glazing band with white mullions (upper floor / hospitality)
         const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2c4658'); gr.addColorStop(1, '#16232d');
         g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(190,225,240,.18)'; g.fillRect(0, 6, w, 8);
+        if(ctx.night){
+          for(let x=4;x<w;x+=64){
+            g.fillStyle=x===132?'#203242':x===68?'#d5a66c':'#73b0c0';g.fillRect(x,5,58,39);
+            g.fillStyle='#ffffe6';g.fillRect(x+4,6,50,4);
+          }
+        }
         g.fillStyle = '#eef3f4'; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 4, h); g.fillRect(0, h - 5, w, 5);
       }, rx, 1),
       garage: rx => tex(256, 64, (g, w, h) => {         // ground floor: white piers, dark garage bays, small teal numbers
@@ -699,7 +705,7 @@ const APEX_MAPS = (() => {
     addSepangRake(ctx, g, side, X0, X1, 20.8, 11.8, 36, 19.6, crowdMat, 32, 2);
 
     // glazed hospitality band between the tiers
-    const gm = []; for (let k = 0; k < 6; k++) gm.push(k === face ? new THREE.MeshLambertMaterial({ map: T0.glass(L / 12) }) : bm(0xdfe6e8));
+    const gm = []; for (let k = 0; k < 6; k++) gm.push(k === face ? new (ctx.night?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({ map: T0.glass(L / 12) }) : bm(0xdfe6e8));
     disposeList.push(...gm);
     const hg = new THREE.BoxGeometry(L, 4.4, 4.4); disposeList.push(hg);
     const hb = new THREE.Mesh(hg, gm); hb.position.set(0, 9.6, q(18.6)); g.add(hb);
@@ -750,7 +756,7 @@ const APEX_MAPS = (() => {
       return new THREE.Mesh(geo, [white, mat]);
     }
     const white = bm(0xeef2f3), dark = bm(0x232a31);
-    const gMat = new THREE.MeshLambertMaterial({ map: T0.garage(L / 12) }), uMat = new THREE.MeshLambertMaterial({ map: T0.glass(L / 12) }); disposeList.push(gMat, uMat);
+    const gMat = new THREE.MeshLambertMaterial({ map: T0.garage(L / 12) }), uMat = new (ctx.night?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({ map: T0.glass(L / 12) }); disposeList.push(gMat, uMat);
     const lo = new THREE.BoxGeometry(L, 4.4, 11), up = new THREE.BoxGeometry(L, 4.2, 11), roof = new THREE.BoxGeometry(L + 4, 0.5, 22), fas = new THREE.BoxGeometry(L + 4, 0.7, 0.6);
     disposeList.push(lo, up, roof, fas);
     const m1 = pitBox(lo, face, gMat); m1.position.set(0, 2.2, 0); g.add(m1);
@@ -1633,11 +1639,14 @@ function mcPrism(THREE, w, h, d) {
         const pines = [0x3f6b36, 0x4a7a3e, 0x35602f, 0x567f43], palmG = [0x5b8a3a, 0x4c7a30];
         const plant = (x, z, kind) => {
           const y = surfaceAt(x, z); if (y < -0.2) return false;
+          // Keep the entire root plate off the cut between the two roads.
+          const skirt = [surfaceAt(x-2,z),surfaceAt(x+2,z),surfaceAt(x,z-2),surfaceAt(x,z+2)];
+          if (skirt.some(h=>Math.abs(h-y)>1.25)) return false;
           const s = 0.8 + rand() * 0.5;
-          if (kind === 0) { const h = (6 + rand() * 3) * s; trunks.push({ x, y: y + h / 2, z, sx: 0.5 * s, sy: h, sz: 0.5 * s, c: 0x6b5a45 }); crowns.push({ x, y: y + h + 0.6, z, sx: 5.6 * s, sy: 1.9 * s, sz: 5.6 * s, c: pines[(rand() * 4) | 0] }); }
-          else if (kind === 1) { const h = (8 + rand() * 4) * s; trunks.push({ x, y: y + h / 2, z, sx: 0.36 * s, sy: h, sz: 0.36 * s, c: 0x8a7658 }); crowns.push({ x, y: y + h + 0.3, z, sx: 4.4 * s, sy: 1.1 * s, sz: 4.4 * s, c: palmG[(rand() * 2) | 0] }); }
+          if (kind === 0) { const h = (6 + rand() * 3) * s; trunks.push({ x, y: y + h / 2-.65, z, sx: 0.5 * s, sy: h+1.3, sz: 0.5 * s, c: 0x6b5a45 }); crowns.push({ x, y: y + h + 0.6, z, sx: 5.6 * s, sy: 1.9 * s, sz: 5.6 * s, c: pines[(rand() * 4) | 0] }); }
+          else if (kind === 1) { const h = (8 + rand() * 4) * s; trunks.push({ x, y: y + h / 2-.65, z, sx: 0.36 * s, sy: h+1.3, sz: 0.36 * s, c: 0x8a7658 }); crowns.push({ x, y: y + h + 0.3, z, sx: 4.4 * s, sy: 1.1 * s, sz: 4.4 * s, c: palmG[(rand() * 2) | 0] }); }
           else if (kind === 2) { const h = (9 + rand() * 4) * s; cones.push({ x, y: y + h / 2, z, sx: 1.5 * s, sy: h, sz: 1.5 * s, c: 0x2f5a32 }); }
-          else { const h = (3 + rand() * 2) * s; trunks.push({ x, y: y + h / 2, z, sx: 0.4 * s, sy: h, sz: 0.4 * s, c: 0x6b5a45 }); crowns.push({ x, y: y + h + 1.4, z, sx: 3.4 * s, sy: 3.2 * s, sz: 3.4 * s, c: 0x4f8040 }); }
+          else { const h = (3 + rand() * 2) * s; trunks.push({ x, y: y + h / 2-.65, z, sx: 0.4 * s, sy: h+1.3, sz: 0.4 * s, c: 0x6b5a45 }); crowns.push({ x, y: y + h + 1.4, z, sx: 3.4 * s, sy: 3.2 * s, sz: 3.4 * s, c: 0x4f8040 }); }
           return true;
         };
         for (const [x, z] of gardenSpots) plant(x, z, 1);
@@ -2079,7 +2088,9 @@ function mcPrism(THREE, w, h, d) {
       const i=track.station(795+j*3),l=track.right[i]+12+(j*17%26);
       const [x,z]=track.at(i,l);
       if(track.clearOf(x,z)<18)continue;
-      trees.push({x,y:gAt(x,z)-1,z,s:1.22+rand()*.87,r:rand()*6,c:greens[j%4]});
+      const y=gAt(x,z)-1,s=1.22+rand()*.87;
+      trees.push({x,y,z,s,r:rand()*6,c:greens[j%4]});
+      trunks.push({x,y:y+1.5*s,z,s});
     }
     const crown=new THREE.PlaneGeometry(4.8,12).translate(0,6,0);
     const treeMat=foliage(ctx,true);
@@ -2383,6 +2394,7 @@ function mcPrism(THREE, w, h, d) {
           }
         }
         let ridge=y;
+        const grades=[];
         for(const [j,distance] of [0,5,16,44,115].entries()){
           const metres=Math.min(distance,span);
           const [x,z]=at(i,off+side*metres);
@@ -2395,6 +2407,7 @@ function mcPrism(THREE, w, h, d) {
             if(q.d<metres-2)h=Math.min(h,q.y-(q.d<22?8:3));
             if(j===4)h=forest?Math.min(h,y)-16:h-16;
           }
+          grades.push([metres,h]);
           if(j===2)ridge=h;
           pos.push(x,h,z);
           const tint=grass.clone().lerp(grassShade,shades[j]+rand()*.085);
@@ -2411,8 +2424,12 @@ function mcPrism(THREE, w, h, d) {
           const u=4+row*10+rand()*(6+row*6);
           const [x,z]=at(i,off+side*u);
           const q=nearest(x,z);
-          if(q.d<Math.max(left[q.i],right[q.i])+6.4)continue;
-          const base=y+rise*Math.min(24,u)-3.1,ht=12+rand()*9+row*2;
+          if(u>=span||q.d<Math.max(left[q.i],right[q.i])+6.4)continue;
+          // Sample the actual chord on this row of the bank, including
+          // the flattened shoulder and the drop towards the next valley.
+          const j=grades.findIndex(g=>g[0]>=u);
+          const [a,ha]=grades[j-1],[b,hb]=grades[j];
+          const base=ha+(hb-ha)*(u-a)/(b-a)-2.1,ht=12+rand()*9+row*2;
           const color=[0x1d3925,0x2c4528,0x25472b,0x385029,0x435b2f,0x233f2a][Math.floor(rand()*6)];
           crowns.push({x,z,y:base+ht*.5,r:rand()*6.28,sx:3+rand()*3,sy:ht,sz:3+rand()*3,c:color});
           if(row===0)trunks.push({x,z,y:base+ht*.18,sx:.36,sy:ht*.44,sz:.36});
@@ -2520,6 +2537,7 @@ function mcPrism(THREE, w, h, d) {
     const frame=new THREE.Group();
     frame.position.set(x,Y[origin]+34,z);frame.rotation.y=-.80;scene.add(frame);
     const white=lam(0xe5e6e2),red=lam(0xbe182d);
+    if(ctx.night){red.emissive.setHex(0xe42042);white.emissive.setHex(0x67788b)}
     const rim=new THREE.TorusGeometry(29,.52,6,56);
     disposeList.push(rim);
     for(const dz of [-1.6,1.6]){
@@ -2547,7 +2565,9 @@ function mcPrism(THREE, w, h, d) {
         const [tx,tz]=at(i,side*off);
         if(nearest(tx,tz).d<off-2||rand()<.28)continue;
         const h=5+rand()*6;
-        const base=Y[i]+.09*off;
+        const base=Y[i]+track.bank[i]*side*(side>0?right:left)[i]-.14+
+          (.09+.14*(Math.sin(d*.012+side*1.9)*.45+Math.sin(d*.024)*.12))*
+          (off-(side>0?right:left)[i]);
         trees.push({x:tx,z:tz,y:base+h*.62,sx:h*.55,sy:h*.59,sz:h*.54,
           c:rand()<.5?0x395b28:0x295434});
         trunks.push({x:tx,z:tz,y:base+1,sx:.65,sy:9,sz:.65});
@@ -2613,7 +2633,7 @@ function mcPrism(THREE, w, h, d) {
     const c=new G.Color(ground.base);
     const {heightAt}=addTerrain(ctx,{nearest:near,rough:desert?23:texas?18:brazil?21:6,
       colours:[c.clone().multiplyScalar(.61).toArray(),c.clone().multiplyScalar(1.13).toArray()]});
-    const trees=[],trunks=[],blocks=[];
+    const trees=[],trunks=[];
     // Keep views from the grid and the tower unobstructed. Scatter farther
     // shelter belts in clumps, leaving open ground between groups of trees.
     if(!desert){
@@ -2634,37 +2654,102 @@ function mcPrism(THREE, w, h, d) {
     if(brazil||id==='shanghai'){
       // Apartment clusters with setbacks, rooftop tanks and recessed windows.
       const palette=brazil?[0xf1d4b0,0xb7a39a,0xc8bfa8,0xb78563]:[0x859aa6,0x6b8799,0x9fa9aa,0xacb5bd];
+      const facades=cityFacades(ctx),roofs=[],sites=[],plinths=[];
       for(let j=0;j<52;j++){
         const a=j*2.4,r=(brazil?620:820)+rand()*245;
         const x=r*Math.cos(a),z=r*.82*Math.sin(a);
         if(near(x,z).d<180)continue;
         for(let k=0;k<3;k++){
-          const cx=x+k*32,cz=z+rand()*32,h=35+rand()*(brazil?70:99),paint=palette[(j+k)%4];
-          blocks.push({x:cx,z:cz,y:h/2-8,sx:19+k*3,sy:h+20,sz:18,c:paint,r:a*.17});
+          const cx=x+k*36,cz=z+rand()*32,h=35+rand()*(brazil?70:99),paint=palette[(j+k)%4];
+          const sx=19+k*3,sz=18,radius=Math.hypot(sx,sz)*.5;
+          if(near(cx,cz).d<110+radius||sites.some(o=>Math.hypot(cx-o.x,cz-o.z)<radius+o.radius+2))continue;
+          sites.push({x:cx,z:cz,radius});
+          const ground=heightAt(cx,cz),top=ground+h;
+          const base=ground+1.5;
+          const foot=Math.min(-9,ground-6);
+          plinths.push({x:cx,z:cz,r:a*.17,c:0x626c74,sx:sx+.7,sz:sz+.7,y:(base+foot)/2,sy:base-foot});
+          const part={x:cx,z:cz,r:a*.17,c:paint};
+          facades.tower({...part,sx,sz,y:(top+base)/2,sy:top-base},sites.length);
+          roofs.push({...part,sx:sx+.7,sz:sz+.7,y:top,sy:1.3},
+            {...part,sx:sx*.45,sz:10,y:top+2,sy:4,c:0x66717c});
         }
       }
-      const windows=tex(128,512,(g,w,h)=>{
-        g.fillStyle='#dededd';g.fillRect(0,0,w,h);
-        for(let y=8;y<h;y+=20){
-          g.fillStyle='#a1a8a9';g.fillRect(0,y+13,w,2);
-          for(let x=5;x<w;x+=16){
-            g.fillStyle=ctx.night&&rand()<.24?'#ffdf94':rand()<.7?'#46515e':'#67758a';
-            g.fillRect(x,y,11,11);
-          }
-        }
-        g.fillStyle='#efebe6';
-        for(const x of [0,59,121])g.fillRect(x,0,7,h);
-      });
-      const facade=new G.MeshLambertMaterial({map:windows,emissiveMap:ctx.night?windows:null,
-        emissive:ctx.night?0x201b14:0});
-      instanced(new G.BoxGeometry(),facade,blocks,false,360,true);
+      facades.build();
+      instanced(new G.BoxGeometry(),lam(0xffffff),roofs.concat(plinths),false,0,true);
     }
     ctx.gp={base,accent,title,near,heightAt};
   }
+  // All floors share one pair of tiled atlases. The UV origin changes by
+  // elevation, even on the curved towers. Windows are the only emitters.
+  function cityFacades(ctx){
+    const {THREE:G,night,scene,tex,disposeList}=ctx;
+    const pos=[],uv=[],colors=[],idx=[],paint=new G.Color();
+    function atlas(lights){
+      let seed=9257;
+      const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      return tex(512,512,(g,w,h)=>{
+        g.fillStyle=lights?'#000':night?'#1b2634':'#b4bfca';g.fillRect(0,0,w,h);
+        for(let y=0;y<h;y+=16){
+          const occupied=random(),warm=random()<.52;
+          for(let x=0;x<w;x+=16){
+            const on=random()<.09+occupied*.6,blind=random(),temp=random(),dim=random();
+            if(lights&&!on)continue;
+            g.fillStyle=lights?(warm!==(temp<.15)?'#ffd482':'#bce5ff'):
+              (night?'#071528':blind<.35?'#4f7289':'#66889a');
+            g.globalAlpha=lights ? .54+dim*.46 : 1;
+            g.fillRect(x+1,y+2,14,11);
+            g.fillStyle=lights?'#fff':'#98b1c0';g.fillRect(x+1,y+2,14,2);
+            if(blind<.42){g.fillStyle=lights?'#140e0d':'#3b5466';g.fillRect(x+1,y+4,14,4)}
+            if(x%64===0){g.fillStyle=lights?'#000':'#37485a';g.fillRect(x+7,y+2,1,11)}
+          }
+        }
+        g.globalAlpha=1;
+      },1,1);
+    }
+    // Corners run from bottom left to bottom right, then top right to top left.
+    function face(a,b,c,d,tint,columns,rows,u=0,v=0){
+      const k=pos.length/3;
+      paint.setHex(tint);
+      for(const p of [a,b,c,d]){pos.push(...p);colors.push(paint.r,paint.g,paint.b)}
+      uv.push(u,v,u+columns,v,u+columns,v+rows,u,v+rows);
+      idx.push(k,k+1,k+2,k,k+2,k+3);
+    }
+    function tower({x,y,z,sx,sy,sz,c,r=0},n){
+      const dx=Math.cos(r),dz=-Math.sin(r);
+      const v=(i,j,h)=>[x+dx*i*sx/2-dz*j*sz/2,y+h*sy/2,z+dz*i*sx/2+dx*j*sz/2];
+      const sides=[[1,1],[-1,1],[-1,-1],[1,-1]];
+      for(let i=0;i<4;i++){
+        const a=sides[i],b=sides[(i+1)%4];
+        face(v(...a,-1),v(...b,-1),v(...b,1),v(...a,1),c,
+          Math.round((i%2?sz:sx)/2.6),Math.round(sy/3.6),n*7%32+i*3,n*11%32);
+      }
+    }
+    function build(){
+      if(!pos.length)return;
+      const geo=new G.BufferGeometry();
+      geo.setAttribute('position',new G.Float32BufferAttribute(pos,3));
+      geo.setAttribute('uv',new G.Float32BufferAttribute(uv.map(f=>f/32),2));
+      geo.setAttribute('color',new G.Float32BufferAttribute(colors,3));
+      geo.setIndex(idx);geo.computeVertexNormals();
+      const mat=new G.MeshLambertMaterial({map:atlas(false),vertexColors:true,side:G.DoubleSide,
+        emissiveMap:night?atlas(true):null,emissive:night?(ctx.mapDef.id==='singapore'?0x829fc1:0xfff9ef):0});
+      // Fade bright upper floors a little later in clear weather only.
+      if(night&&ctx.mapDef.sky.far>700){
+        mat.onBeforeCompile=skylineFog;
+      }
+      const mesh=new G.Mesh(geo,mat);mesh.name='City windows';scene.add(mesh);disposeList.push(geo,mat);
+    }
+    function skylineFog(shader){
+      shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>',
+        '#include <fog_vertex>\n#ifdef USE_FOG\nfogDepth *= 0.83;\n#endif');
+    }
+    return {tower,face,build,skylineFog};
+  }
+
   const BUILDERS = {
     nurburgring24h:buildEifel,suzuka:buildSuzuka,
     shanghai:buildGrandPrix,bahrain:buildGrandPrix,cota:buildGrandPrix,interlagos:buildGrandPrix,
-    singapore:ctx=>(typeof module!=='undefined'?require('./singapore.js'):buildMarinaBay)(ctx,buildCommonTrack),
+    singapore:ctx=>(typeof module!=='undefined'?require('./singapore.js'):buildMarinaBay)(ctx,buildCommonTrack,cityFacades),
     classic: buildClassic,
     sepang: buildSepang, monaco: buildMonaco, spa: buildSpa, silverstone: buildSilverstone
   };

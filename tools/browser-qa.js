@@ -57,7 +57,7 @@ fs.mkdirSync(folder,{recursive:true});
       });
     },mobile);
     console.log('Lenses',lamps);
-    assert(lamps.length===20&&lamps.every(([,l,r])=>l&&r));
+    assert(lamps.length===24&&lamps.every(([,l,r])=>l&&r));
     const states=await p.evaluate(()=>{
       if(!weather.night||!weather.wet)throw Error('Missing combined condition');
       window.moveDriver=d=>{
@@ -234,9 +234,9 @@ fs.mkdirSync(folder,{recursive:true});
       console.log(name,'dimension ratios',length,height,width,base);
       assert(Math.abs(base-1)<.01&&Math.abs(length-1)<.06&&Math.abs(height-1)<.06&&Math.abs(width-1)<.13);
     }
-    for(let i=0;i<20;i++){
+    for(let i=0;i<24;i++){
       await p.evaluate(i=>pick(i),i);
-      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Attack','911 GT3 R rennsport','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50','M4 GT3 EVO','RB17','Solus GT','F80','Corvette Z06 GT3.R','Terzo Millennio','Bolide','Huayra R Evo'];
+      const expected=['F1-75','LaFerrari Aperta','W16 Mistral','Jesko Attack','911 GT3 R rennsport','Aventador SVJ','Valkyrie','Speedtail','AMR22','RB20','W16','499P #50','M4 GT3 EVO','RB17','Solus GT','F80','Corvette Z06 GT3.R','Terzo Millennio','Bolide','Huayra R Evo','Evija','Nevera R','Owl','Fulminea'];
       assert.equal(await p.textContent('#model'),expected[i]);
       await snap('studio-'+i);
       for(const [name,radians] of [['side',.656],['front',-1.57],['rear',Math.PI]]){
@@ -244,7 +244,8 @@ fs.mkdirSync(folder,{recursive:true});
           const el=document.getElementById('spinZone');
           const capture=el.setPointerCapture;
           el.setPointerCapture=()=>{};
-          el.onpointerdown({clientX:0});el.onpointermove({clientX:t/.011});el.onlostpointercapture();
+          const pointerId=1;
+          el.onpointerdown({pointerId,clientX:0});el.onpointermove({pointerId,clientX:t/.011});el.onlostpointercapture({pointerId});
           el.setPointerCapture=capture;
         },radians);
         await snap(name+'-'+i);
@@ -288,13 +289,16 @@ fs.mkdirSync(folder,{recursive:true});
   const c={spec,x:0,z:0,spd:0,gear:1,onTrack:true,thr:0,a:0,load:0,rpm:spec.idle};
   for(let i=0;i<120;i++){
     t=i/60;c.thr=c.load=t>=.25&&t<1.55?.99:0;
-    c.gear=t>=1&&t<1.8?2:1;c.shiftTime=i>=60&&i<65?.06:0;
+    if(!spec.electric){c.gear=t>=1&&t<1.8?2:1;c.shiftTime=i>=60&&i<65?.06:0;}
     c.rpm=spec.idle+(spec.limit-spec.idle)*Math.max(0,Math.min(1,t<1?(t-.25)/.75:t<1.55?.65+(t-1)*.6:1-(t-1.55)*2));
+    // Motor pitch and level track road speed. Exercise the full reduction.
+    if(spec.electric)c.spd=spec.gears[0]/3.6*c.rpm/spec.limit;
     update(true,c,[],false,false,0);
   }
   const data=(await ctx.startRendering()).getChannelData(0);
   const peak=Math.max(...data.map(Math.abs)),rms=Math.sqrt(data.reduce((s,x)=>s+x*x,0)/data.length);
   if(!Number.isFinite(peak)||peak>1||rms<.01)throw Error(spec.id+' peak '+peak+' RMS '+rms);
+  if(spec.electric&&(peak>.17||rms>.06))throw Error(spec.id+' EV too loud, peak '+peak+' RMS '+rms);
   out.push({id:spec.id,peak:peak.toFixed(2),rms:rms.toFixed(3),data:Array.from(data,n=>Math.round(n*32767))});
  }
  // Measure stereo energy with the other driver across the circuit and no AI.
@@ -326,7 +330,7 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
     await p.click('#diffLabel');await p.click('#d1');await p.click('#closePicker');
     assert.deepEqual(await p.evaluate(()=>[selected,selectedMap,selectedDiff]),[2,4,1]);
     assert.deepEqual(await p.locator('#mapList small').allTextContents(),
-      ['2.047 km','5.542 km','3.337 km','7.004 km','5.891 km','25.344 km','5.810 km','4.940 km','5.451 km · 16 turns','5.412 km · 15 turns','5.513 km · 20 turns','4.309 km · 15 turns']);
+      ['2.047 km','3.337 km','25.344 km','7.004 km','5.891 km','5.810 km','4.309 km','5.513 km','4.940 km','5.412 km','5.542 km','5.451 km']);
     await p.selectOption('#opponents','solo');
     assert(await p.isHidden('#diffLabel'));
     await p.evaluate(()=>{pickMap(0);LAPS=1;init()});
@@ -353,7 +357,7 @@ console.log(rendered.map(o=>[o.id,o.peak,o.rms]));
  if(w===844){await p.evaluate(()=>toggleSettings(true));await snap('settings');await p.evaluate(()=>toggleSettings(false))}
 }
 await p.setViewportSize({width:900,height:510});
-for(let i=0;i<20;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
+for(let i=0;i<24;i++){await p.evaluate(i=>{setMode(false);pick(i)},i);await snap('car'+i)}
 
     }
     await p.evaluate(()=>{

@@ -75,7 +75,15 @@ body:not(.racing) #tools,body.mobile:not(.racing) #tools{top:0;bottom:auto;left:
 #mapList .routeCredit br{display:none}
 #mapList .routeCredit a+a,#mapList .routeCredit br+a{margin-left:1em}
 #mapList .routeCredit a{color:inherit;text-decoration:underline}
-#start #picker #mapList{grid-template-columns:repeat(4,minmax(0,1fr));max-height:72dvh;overflow-y:auto}
+#start #picker #mapList{
+ grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr)) auto;
+ flex:1;min-height:0;gap:clamp(4px,1.2dvh,12px);margin:0
+}
+#start #picker #mapList button{min-height:0;padding:clamp(2px,1dvh,12px) 0}
+#start #picker #mapList button:focus-visible{outline-offset:-3px}
+@media(max-width:560px) and (orientation:portrait){
+ #start #picker #mapList{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr)) auto}
+}
 #start #picker #mapList .routeCredit{grid-column:1/-1;align-self:center;text-align:center}
 @media(max-width:850px){
  #start #gridSetup #circuit{font-size:clamp(11px,1.8vw,15px);white-space:normal;line-height:1.05}
@@ -226,10 +234,9 @@ em,i{font-style:normal}
 #start #picker .lv button:hover{background:#2d3a4b}
 #start #picker :is(#carList,#carListP2) button,#start #carListP2 button{box-shadow:inset 0 -3px var(--c)}
 #start #picker :is(#carList,#carListP2) button{font-size:clamp(15px,1.65vw,26px)}
-#picker #mapList{gap:.9vw}
-#picker #mapList button{padding:1.25vh 0}
-#picker #mapList b{line-height:1.1}
-#picker #mapList img{height:clamp(48px,12vh,124px)}
+#picker #mapList b{flex:none;line-height:1.1;padding:clamp(2px,.7dvh,7px) 2px}
+#picker #mapList small{flex:none;margin:0}
+#picker #mapList img{flex:1;min-height:0;height:0;max-height:140px}
 #picker .pickerTitle strong{letter-spacing:.03em}
 #picker #diffDesc{margin:1vh auto 0;font-size:clamp(15px,1.5vw,24px)}
 #start #closePicker,#settingsClose,#soundToggle{border-radius:3px;padding:.4em .75em;white-space:nowrap}
@@ -412,10 +419,17 @@ body.split.mobile .dial{bottom:4px}
 .raceIcon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #picker #closePicker{min-height:38px;flex:none}
 #picker #closePicker:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#picker #mapList{overscroll-behavior:contain;touch-action:pan-y}
-#picker[data-list="mapList"]{max-height:94dvh;display:flex;flex-direction:column}
+#picker[data-list="mapList"]{
+ top:50%;display:flex;flex-direction:column;box-sizing:border-box;overflow:visible;
+ height:min(94dvh,760px);max-height:94dvh;width:min(92vw,1040px);padding:clamp(8px,2.3dvh,24px)
+}
 #picker[data-list="mapList"][hidden]{display:none}
-#picker[data-list="mapList"] .pickerTitle{flex:none}
+#picker[data-list="mapList"] .pickerTitle{flex:none;margin-bottom:clamp(5px,1.6dvh,16px);font-size:clamp(22px,4dvh,40px)}
+@media(max-height:440px){
+ #picker[data-list="mapList"] #closePicker{min-height:32px;font-size:14px;padding:4px 12px}
+ #picker #mapList b{font-size:14px}
+ #picker #mapList small{font-size:12px}
+}
 body:has(#picker:not([hidden])) #tools{visibility:hidden}
 #start #picker #diffList button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:.35em;padding:clamp(7px,1.5vh,18px) 1px;line-height:1.1}
 #diffList .raceIcon{width:clamp(26px,5vh,52px);height:auto;color:var(--c)}
@@ -556,6 +570,9 @@ body.painting #start #spinZone{inset:0}
  #personalBests .bestRow{padding-inline:5vw}
 }
 #trackRail,#standings,.lapRows,#editDriver,.gbox>section{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50657c transparent;touch-action:pan-y}
+/* Keep wheel, touch and keyboard navigation for the longer driver lists. */
+#trackRail,#personalBests,.driverPage[data-view=profile] #driverContent{scrollbar-width:none}
+#trackRail::-webkit-scrollbar,#personalBests::-webkit-scrollbar,.driverPage[data-view=profile] #driverContent::-webkit-scrollbar{display:none}
 #trackRail{display:grid;grid-auto-rows:minmax(62px,1fr);border-right:1px solid #ffffff22}
 #trackRail button{display:flex;align-items:center;gap:1vw;text-align:left;border:0;border-radius:0;border-bottom:1px solid #ffffff15;background:#121c29;min-width:0;justify-content:flex-start;padding:6px 1.45vw}
 #trackRail button[aria-pressed=true]{background:linear-gradient(100deg,#562231,#2e1e2a);box-shadow:inset 4px 0 var(--acc)}

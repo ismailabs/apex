@@ -1,10 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'apex-v48';
+const CACHE_NAME = 'apex-v51';
 const PRECACHE = [
   '/assets/barlow-condensed-500.woff2', '/assets/barlow-condensed-700.woff2', '/assets/barlow-condensed-800.woff2',
-  '/assets/nurburgring24h.js?v=13', '/assets/suzuka.js?v=13', '/circuits.js?v=48', '/singapore.js?v=32', '/venues.js?v=48', '/trackside.js?v=48', '/maps.js?v=48', '/environment.js?v=42', '/dynamics.js?v=40', '/graphics.js?v=48', '/sound.js?v=42',
-  '/driver.js?v=40', '/paddock.js?v=48', '/vehicles.js?v=43', '/effects.js?v=40', '/garage.js?v=42', '/garage.css?v=48', '/net-codec.js?v=46', '/lobby-ui.js?v=48', '/net.js?v=47',
+  '/assets/nurburgring24h.js?v=13', '/assets/suzuka.js?v=13', '/circuits.js?v=48', '/singapore.js?v=50', '/venues.js?v=50', '/trackside.js?v=50', '/maps.js?v=50', '/environment.js?v=42', '/dynamics.js?v=49', '/graphics.js?v=48', '/sound.js?v=42',
+  '/driver.js?v=49', '/paddock.js?v=51', '/vehicles.js?v=51', '/effects.js?v=51', '/garage.js?v=49', '/garage.css?v=51', '/net-codec.js?v=46', '/lobby-ui.js?v=49', '/net.js?v=47',
   ...['classic', 'monaco', 'sepang', 'spa', 'silverstone', 'nurburgring24h', 'suzuka', 'singapore', 'shanghai', 'bahrain', 'cota', 'interlagos'].map(id => '/assets/' + id + '.svg'),
   '/CIRCUIT-LICENSE.md', '/', '/index.html', '/favicon.svg', '/google-logo.svg', '/manifest.webmanifest',
   '/icons/icon-192.png?v=2', '/icons/icon-512.png?v=2', '/icons/icon-maskable-512.png?v=2',

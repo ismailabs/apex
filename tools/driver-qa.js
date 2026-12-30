@@ -73,7 +73,7 @@ const {database,id}=require('./driver-db-qa');
       }
       pick(1);return {combinations,locked};
     });
-    assert.deepEqual(count,{combinations:140,locked:6});console.log(count);
+    assert.deepEqual(count,{combinations:180,locked:6});console.log(count);
     for(const [id,name] of [['z06gt3','corvette'],['solus','solus']]){
       await p.evaluate(id=>pick(CARS.findIndex(c=>c.id===id)),id);
       await click('#carLabel');await click('#swatches [aria-label="Purple"]');await snap(name+'-purple');
@@ -156,10 +156,10 @@ const {database,id}=require('./driver-db-qa');
     await click('#profileBtn');
     assert.equal(await p.locator('#personalBests .circuitFlag').count(),12);
     assert.equal(await p.locator('#personalBests .circuitFlag').first().evaluate(f=>getComputedStyle(f).stroke),'none');
-    assert.equal(await p.locator('#personalBests .bestRow b').nth(1).textContent(),'1:40.800');
+    assert.equal(await p.locator('#personalBests .bestRow:has(img[src="assets/sepang.svg"]) b').textContent(),'1:40.800');
     assert.equal(await p.locator('dialog[open]').count(),0);
     assert(await p.isVisible('#modeList'));assert(!(await p.isVisible('#machine')));
-    await click('#personalBests .bestRow:nth-child(3)');await p.waitForSelector('.lapRow');
+    await click('#personalBests .bestRow:has(img[src="assets/sepang.svg"])');await p.waitForSelector('.lapRow');
     assert.equal(await p.locator('#trackRail .circuitFlag').count(),12);
     assert.equal(await p.locator('.trackHero h3').textContent(),'Sepang');
     async function fullscreen(){
@@ -198,8 +198,12 @@ const {database,id}=require('./driver-db-qa');
     await click('#boardBtn');await p.waitForSelector('.lapRow');
     assert.equal(new URL(p.url()).hash,'#leaderboard');
     assert.equal(await p.locator('#driverPage').evaluate(el=>el.offsetWidth),1366);
+    const ordered=await p.evaluate(()=>circuitMenu.map(i=>APEX_MAPS.LIST[i].name.split(',')[0]));
+    assert.deepEqual(await p.locator('#trackRail strong').allTextContents(),ordered);
     for(let i=0;i<tracks.length;i++){
       await p.locator('#trackRail button').nth(i).click();
+      assert.equal(await p.locator('.trackHero h3').textContent(),ordered[i]);
+      assert(await p.evaluate(()=>document.activeElement.matches('#trackRail [aria-pressed=true]')));
       assert.equal(await p.locator('.medal').count(),3);
       const winner=p.locator('.lapRow').first();
       const name=await winner.locator('strong').textContent();

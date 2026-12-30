@@ -46,7 +46,7 @@ const {chromium}=require('playwright-core'),path=require('node:path'),assert=req
    if(names.size!==32||lamps.size!==32||new Set(cars.map(c=>c.m.group)).size!==32)throw Error('shared driver state');
    for(const c of cars){
     const m=c.m;
-    if((c.spec.electric?m.outlets.length:!m.outlets?.length)||!m.lampCenters.length||!m.midCar.children.some(o=>o.material===m.rain))throw Error('missing geometry '+m.carId);
+    if((c.spec.electric?m.outlets.length:!m.outlets?.length)||m.distant.children[1].material!==m.rain||!m.midCar.children.some(o=>o.material===m.rain))throw Error('missing geometry '+m.carId);
     accelerate(5,c);
     for(const [br,hb,vl,vf,want] of [[1,false,0,5,true],[0,false,0,-2,true],[0,true,0,0,true],[0,false,6,30,true],[0,false,0,12,false]]){
      phys(c,STEP,{th:0,st:0,br,hb});c.vl=vl;c.vf=vf;c.spd=Math.abs(vf);fx(c);
@@ -54,10 +54,10 @@ const {chromium}=require('playwright-core'),path=require('node:path'),assert=req
     }
     for(let gear=1;gear<=Math.min(7,c.spec.gears.length);gear++){
      Object.assign(c,{gear,vf:58,st:0,load:1,rpm:c.spec.limit*.9});exhaustPulse(c,STEP);
-     if(!!c.burst!==(gear>=3))throw Error('exhaust '+m.carId+' '+gear);
+     if(!!c.burst!==(!c.spec.electric&&gear>=3))throw Error('exhaust '+m.carId+' '+gear);
     }
    }
-   return POOL_A.map(c=>[c.carId,c.outlets.length,c.lampCenters.length]);
+   return POOL_A.map(c=>[c.carId,c.outlets.length,c.distant.children[1].geometry.attributes.position.count/6]);
   }));
   await p.evaluate(()=>{startCheck(1,0,'solo','High');accelerate(58);runInput(9,0,0,false)});
   await shot('flame');

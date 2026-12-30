@@ -11,8 +11,8 @@ const base=()=>({profile:{name:'Driver',icon:8,colour:1},paints:{},laps:{}});
 
 test('Only approved models and slots accept the ten finishes',()=>{
   const d=create(store());
-  assert.equal(paintable.size,14);
-  for(const id of ['terzo','bolide','huayra'])assert(paintable.has(id));
+  assert.equal(paintable.size,18);
+  for(const id of ['terzo','bolide','huayra','evija','neverar','owl','fulminea'])assert(paintable.has(id));
   for(const id of paintable)for(let n=0;n<10;n++){
     assert(d.setPaint(0,id,n));assert(d.setPaint(1,id,9-n));
     assert.equal(d.paint(0,id),n);assert.equal(d.paint(1,id),9-n);

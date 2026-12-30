@@ -1,3 +1,138 @@
+## Circuit picker and rear lamps | v51 release checks
+
+The circuit grid, host's room selector, Profile and Leaderboard use the same fixed order. Classic stays first. The next positions follow the number of distinct drivers with a saved best at release time. Nine tracks tied, so their order follows the [2021 Global F1 Fan Survey, GP importance chart](https://cdn-1.motorsportnetwork.com/survey/2021/2021-f1-global-fan-survey-motorsportnetwork.pdf#page=24). This is a snapshot. Guest laps kept only on a device are outside that count. Circuit IDs, saved indices and distances remain unchanged.
+
+- [x] `node tools/conditions-qa.js menu` passed for mouse and keyboard at 640×360, 808×587, 1024×560, 1366×768 and 2560×1080, plus touch emulation at 640×360 and 844×390. All 12 outlines and distances fit. The final selection survived a reload. Wheel and touch gestures left the grid in place.
+- [x] `node tools/driver-qa.js` exercised 180 paint combinations, split controls and profile links. All 12 leaderboard buttons opened the correct circuit and retained keyboard focus. The driver lists still support scrolling on short screens.
+- [x] Playwright CLI `run-code --filename=tools/lamps-qa.js` on an open game tab checked 24 cars, sunny and night conditions, brakes on and off, and 0, 45 and 130 m. All 288 checks passed. No lamp particles appeared, each car had an independent light material at all detail levels, and the Bahrain night capture showed the Evija's rear rings without orbs.
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed 87/87 with no skips in 381.4 s. Edge ran two WebRTC clients against a local coordinator on Singapore at night in rain with the new EVs, route changes, disconnect recovery, results and rematch. Host and guest sent 93 and 92 updates/s. Rendering was slower with both browsers sharing this machine, at 27 and 26 FPS with p95 frame intervals of 66.6 and 83.1 ms.
+- [x] `node tools/file-qa.js` passed. `node tools/cache-qa.js` verified a v48 upgrade and a fresh v51 install, each with 46 cached resources and an offline garage.
+- [x] `node tools/driver-db-qa.js` passed in disposable PostgreSQL. The linked production push applied only [20261229120000](supabase/migrations/20261229120000_electric_hypercars.sql). Migration history and both validated constraints include the EV update. A second dry run found no pending changes.
+
+### Bahrain night performance
+
+`node tools/circuit-frames.js bahrain` with Evija and Nevera R on Edge, Intel UHD Graphics 0x00008A56, D3D11, Medium, 1280×720. Warm cockpit frames include mirrors and shadows. These short samples exclude loading and shader warmup.
+
+| View | Frames | FPS | p50 ms | p95 ms | p99 ms | Draws | Triangles |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Solo | 360 | 60.1 | 16.7 | 16.8 | 17.2 | 82 | 278,880 |
+| Split, 32 cars | 322 | 53.6 | 16.7 | 33.3 | 33.5 | 241 | 670,212 |
+
+## Marina Bay and circuit lighting | v50 local checks
+
+This scenery pass keeps the v49 cars, course definitions, collision boundaries, 120 Hz simulation and multiplayer protocol. Classic uses its previous environment. This pass used the `apex-v50` cache. The EV migration shipped with v51.
+
+### What to look for
+
+| Circuit | Changes and inspection points |
+|---|---|
+| Marina Bay | Look for the lit hospitality galleries, canopy and yellow pit markings at the grid. The parkway crosses the approach to the city on piers. Separate blocks, setbacks and trees frame the back straight. At 2,845 m look for Anderson Bridge and the stepped Fullerton facade. At 3,025 m look across the bay towards the three curved Sands towers and SkyPark. Follow Esplanade Drive past the paired sunshade domes. At 4,340 m look up at the Flyer's twin rims, cables and 28 capsules. |
+| Shanghai | From the cockpit at 454 m, compare lit and unlit floors in the skyline. On the main straight, check the cylindrical bridge cores and pit suites. |
+| Interlagos | Staggered apartment blocks have foundations down through the terrain, roof setbacks and a mix of occupied and dark rooms. Check the hill near 3,950 m and the pits. |
+| Monaco | Check Portier's projecting hotel and the quayside. A tree hanging above the lower road at 2,224 m was removed by checking the terrain across the root area and embedding trunks. |
+| Sepang | The projecting pit gallery now connects to garage bays and columns. Check the illuminated tower and suites, plus the lotus stand near the back straight. |
+| Spa | Check the pits, timing tower, chalet and supported tree line at Eau Rouge. |
+| Silverstone | Check the Wing, timing booth, supporting base and lit bridge over Hamilton Straight. |
+| Nürburgring 24h | Trees now follow the bank mesh and stop at the edge between neighbouring roads. The suites, lower gallery and race-control turret have night glazing. |
+| Suzuka | Check the two illuminated decks on the straight, lit wheel, bank vegetation and crossover clearance. |
+| Bahrain | Look for the stacked suite lights behind the blue rings of the Sakhir tower and around the pit straight. |
+| COTA | Check the pit foundations up the hill, observation deck and glazing under the red canopy. |
+
+The waterfront uses shaped land and water meshes, raised quay edges and a camera-dependent approximation of reflections from the shore. The city shares a diffuse atlas and a separate night mask. Floor and bay offsets vary across buildings. Pit windows use a shared vertex-colour batch. No additional per-window lights or reflection passes are needed. The clear-night skyline fades later than the road. Rain retains its usual fog and view limit. Landmark dimensions and positions are visual estimates in the game's coordinate system.
+
+### Reference study
+
+The linked [conversation](https://chatgpt.com/c/6b33c106-a4c0-83ec-b166-c45321924a43) retained ten searches. The original image files were unavailable. One result from each search was inspected, so the precise carousel images may differ. The [2024 circuit park plan](https://storage.singaporegp.sg/web/2024/circuit-park-map/circuit-park-map.pdf?v=3#page=1) guided placement. All new geometry, textures and shading are procedural. No third-party photographs or meshes are distributed.
+
+- The lighting study covered the [circuit from above](https://www.luxuo.com/lifestyle/luxury-itineraries-for-formula-1-singapore-2025.html), the [driver’s view](https://www.formula1.com/en/video/2023-singapore-gp-fp2-onboard-with-carlos-sainz-for-the-fastest-lap-of-friday-practice-at-the-marina-bay-circuit.1777124074927898463) and the [starting grid](https://luxury.saisoncard.co.jp/experience/detail/resio4dflf/).
+- Waterfront references included [water reflections](https://www.aircharterservice.com/about-us/news-features/blog/charter-a-private-jet-to-the-singapore-grand-prix), the [Raffles Place skyline](https://4travel.jp/os_shisetsu/10452586) and the [Sands roof and towers](https://www.menslife.com/travel/top-10-samykh-krasivykh-oteley-na-planete.html).
+- Architectural details came from the [Flyer rim and supports](https://you.ctrip.com/sight/singapore53/61017.html), [Esplanade roof](https://www.modlar.com/photos/9746/esplanade-theatres-on-the-bay/), [Fullerton on race night](https://www.thepeakmagazine.com.sg/lifestyle/most-luxurious-hotel-packages-f1-singapore-grand-prix-2023) and [bridge railings](https://www.trip.com/moments/detail/singapore-53-15063114/).
+
+### Verification checklist
+
+- [x] Compared all 20,156 stations across 12 circuits with the saved v49 input using the same course data. Track points, lengths, tangents, normals, curvature, AI lines, speed profiles, widths, boundaries, banks and heights were identical.
+- [x] `node tools/conditions-qa.js matrix` rendered all 72 circuit and weather combinations at Medium. Checked weather ID, grip, floodlight fixtures, draw activity and WebGL error state. The separate lap checks below exercise the window masks.
+- [x] `node tools/scenery-qa.js <directory>` captured 420 matched High views per version across the 11 non-Classic venues, including chase, cockpit and rear cameras at 960 × 540. Night, sunny and night rain all rendered. Repeated the changed venues after the final supports and planting pass. The separate local comparison gallery decoded all 840 images and passed a 360 px layout check.
+- [x] `node tools/scenery-qa.js --laps` used AI inputs for the player at 120 Hz. All 27 solo laps covered 64/64 sectors with zero resets, context losses or WebGL errors over 1,139 sampled renders. All 11 venues ran at least once. Singapore and Shanghai ran Low, Medium, High, Epic, Ultra and Auto, switching between night, day and wet night across the presets. Three further swaps to Medium night settled at 154 geometries and 31 textures for Singapore, 140 and 34 for Shanghai. Checks include mask contrast, daytime removal and release of the previous canvas.
+- [x] Playwright CLI `run-code --filename=tools/circuit-contact.js` passed on all 12 circuits at Low and High. Across 24 cars and 3,869,952 tyre samples, the maximum gap was 0.719 mm. No hits in the sampled paths for triangle surfaces or instanced boxes. These checks do not exhaust every possible line or object.
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed 87/87, no skips, in 339.2 seconds with `APEX_EV_TEST=1`, `APEX_GPU=1` and `APEX_E2E_TRACK=singapore`. Two local Edge clients covered night rain, track changes, both pairs of new EVs, collision, reconnect, saved laps, results and rematch. Local coordinator and WebRTC probe delivered 600/600 packets with p95 latency 2.1 ms. External networks, physical devices and production authentication were outside this run.
+- [x] `node tools/venue-qa.js --electric` completed 36 races and 288 car finishes across the four newer GP tracks. Checked weather, paint, duels, 32-car grids, split racing, no exhaust on EVs, one gear and retained guest records.
+- [x] `file-qa.js` passed direct launch. `cache-qa.js` loaded the offline garage after both a v49 upgrade and a clean v50 install, with 46 cached entries each.
+- [x] `camera-qa.js`, `results-qa.js`, `vehicle-controls-qa.js`, `garage-fit.js` and `conditions-qa.js menu` passed camera swaps, mirrors, navigation, controls, clipping and split-view coverage. Checked 640 × 360 through 2560 × 1080, 390 × 844 portrait and 1024 × 560 split.
+
+### Night frame timings
+
+Edge on ANGLE Intel UHD Graphics 0x00008A56, Direct3D 11. Medium at 1280 × 720. `APEX_WEATHER=night`, `APEX_CARS=evija,neverar` and `node tools/circuit-frames.js singapore shanghai`. The v49 run used `APEX_SCENERY_SOURCE` with copies of the four previous scenery scripts. The cars and renderer were identical. Includes cockpit mirrors, shadows and both split views. The harness starts on a race frame, warms up for 1.5 seconds and samples roughly six seconds. Draw calls and triangles are from the last frame and can vary with the grid and track position.
+
+| Venue | Version | Cars | Frames | FPS | p50 ms | p95 ms | p99 ms | Draws | Tris |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Singapore | v49 | 1 | 357 | 59.6 | 16.7 | 16.8 | 17.1 | 74 | 226,632 |
+| Singapore | v50 | 1 | 359 | 59.9 | 16.6 | 16.8 | 17.0 | 78 | 262,132 |
+| Singapore | v49 | 32 split | 226 | 36.3 | 16.7 | 49.6 | 164.5 | 297 | 702,258 |
+| Singapore | v50 | 32 split | 232 | 38.7 | 16.8 | 33.6 | 66.6 | 302 | 842,424 |
+| Shanghai | v49 | 1 | 306 | 50.3 | 16.7 | 33.4 | 67.9 | 139 | 372,902 |
+| Shanghai | v50 | 1 | 333 | 55.6 | 16.7 | 16.8 | 17.1 | 141 | 384,014 |
+| Shanghai | v49 | 32 split | 241 | 40.3 | 16.8 | 49.7 | 83.3 | 316 | 870,966 |
+| Shanghai | v50 | 32 split | 340 | 57.0 | 16.7 | 17.2 | 33.5 | 224 | 736,732 |
+
+These short samples do not establish sustained 60 FPS. Both split runs exceeded the 33.3 ms fallback at p99. Startup and scene changes can hitch. An earlier 48-frame Singapore solo sample including startup reached 268.9 ms, and the local two-browser multiplayer test recorded a 265.9 ms frame. No browser crash or persistent freeze was observed. Conditions, driver load and camera affect the result.
+
+## Electric hypercars | v49 local checks
+
+The garage now has 24 cars. The four new IDs follow the existing roster. All five EVs use quiet motor audio, one forward gear, no exhaust emitters and the same arcade handling rules as the rest of the field. The network version is `apex20`. The nine snapshot fields and 120 Hz simulation are unchanged.
+
+### Reference and model review
+
+The new meshes are original procedural interpretations of the supplied photos and public references. No photos, manufacturer CAD or third-party meshes are bundled. The Evija, Nevera R and Fulminea use the raised wing pose. Axle offsets, some wheelbases, concept dimensions, mass distribution and gearing are estimates for the game.
+
+- [Lotus Evija specifications](https://www.lotuscars.com/en/press/models/evija?channel=app) informed the proportions and rear tunnels.
+- [Rimac Nevera R](https://www.rimac-automobili.com/NeveraR/), [dimensions](https://www.evspecs.org/tech-specs/rimac/nevera/r) and [weight](https://www.rimacofnaples.com/models/nevera-r/) informed the silhouette, side inlets and wing.
+- [Aspark Owl](https://asparkcompany.com/owl/) informed the low canopy, wheelbase and arched fenders.
+- [Estrema specifications](https://fulminea.com/press-release-may-13-2021/) and [design process](https://fulminea.com/design-process/) informed the Fulminea body, fin and aero panels.
+- [Lamborghini Terzo Millennio](https://www.lamborghini.com/en-en/models/concept/terzo-millennio?mod=article_inline) and the supplied wheel close-ups informed the lighting, side passages and copper vanes.
+
+- [x] `node tools/car-review.js final --rig --race` captured eight exterior angles plus cockpit and chase views. Checked axle order and wheelbase, steering, arms, brake lights, paint, exhaust outlets and detail changes in both directions. Included the Bolide and Huayra in the rig checks.
+- [x] `node tools/browser-qa.js --views` checked roster, bounds, axle alignment, cameras and previews. The review rig now initializes the player before the cockpit run. The pointer test supplies a consistent pointer ID.
+
+Triangle counts exclude the two background triangles. Draws include the review scene. The original Terzo scene drew 183,556 triangles in 23 calls. The new distant scenes use three calls each.
+
+| Model | Ultra tris | Close tris | Mid tris | Far tris | Ultra draws |
+|---|---:|---:|---:|---:|---:|
+| Lotus Evija | 439,498 | 109,876 | 14,432 | 1,294 | 21 |
+| Rimac Nevera R | 455,770 | 113,944 | 12,776 | 1,326 | 22 |
+| Aspark Owl | 421,970 | 105,494 | 12,318 | 1,378 | 26 |
+| Estrema Fulminea | 425,026 | 106,264 | 13,568 | 1,414 | 27 |
+| Lamborghini Terzo Millennio | 417,522 | 104,382 | 14,086 | 1,258 | 27 |
+
+### Driving and compatibility
+
+- [x] `node --test --test-concurrency=1 tests/*.test.js` passed 87/87 twice with zero skips. Used `APEX_EV_TEST=1`, `APEX_GPU=1` and `APEX_E2E_TRACK` set to cota (237.4 s) and then bahrain (326.8 s) after the final shell refinements. The initial run exposed a stale W16 preview assertion. The test now waits for the selected guest thumbnail and checks the actual pair.
+- [x] Two local Edge processes used WebRTC with the local room coordinator. Verified night rain, circuit changes, visible local and remote Evija and Nevera R, driving, collision, reconnect, results, saved laps, rematch with Owl and painted Fulminea, and leader kick. The five-second WebRTC probes delivered 582/582 and 600/600 packets, p95 latency 2.10 and 1.60 ms. In-race send rates were 108/112 and 65/63 Hz with no rejects.
+- [x] `node tools/venue-qa.js --electric` finished 36 simulated races with 288 entries. Each new model ran nine cases at 1024×560 Low on its assigned circuit (Shanghai, Bahrain, COTA or Interlagos). Covered six solo presets, independently painted same-car duels and 32-car single and split grids. AI inputs drove player slots at 120 Hz between sampled renders. All 64 sectors passed with zero resets, WebGL errors, EV exhaust or extra forward gears. Guest times survived reload.
+- [x] Playwright CLI ran `tools/circuit-contact.js` across 12 tracks, 24 cars and Low and High settings. 3,869,952 contact samples found a maximum separation of 0.719 mm and no scenery intrusions.
+- [x] `browser-qa.js --audio` rendered 24 two-second offline mixes. All five EVs swept through their road speed range with peak 0.10–0.11 and RMS 0.030. Combustion peaks were 0.26–0.48 in the stationary throttle and gear test. Split stereo separation and `audio-automation-qa.js` passed.
+- [x] `driver-qa.js`, `driver-db-qa.js`, `split-paint-qa.js` and `results-qa.js` checked 180 paint combinations, six locked designs, Original, independent split slots, local profiles, record validation, grants and rankings in disposable PGlite. The [new migration](supabase/migrations/20261229120000_electric_hypercars.sql) was pending until v51.
+- [x] `garage-fit.js`, `conditions-qa.js menu`, `vehicle-controls-qa.js` and `camera-qa.js` covered titles, clipping, scrolling, navigation, keyboard, touch, rotation, synthetic gyro, split controls and camera swaps from 640×360 through 2560×1080, including 390×844 portrait and 1024×560 split.
+- [x] `file-qa.js`, `cache-qa.js`, `loading-qa.js` and `recovery-qa.js` covered direct launch, restart, v48 upgrade and fresh offline cache (46 entries), loading retry, audio reset and WebGL context loss in the menu and wet split race. Three cold runs took 2.43–4.59 s to boot, 3.13–3.70 s to enter solo and 3.80–4.36 s to enter a full grid.
+
+### Frame measurements
+
+Edge, Three.js r128, ANGLE Intel UHD Graphics 0x00008A56, Direct3D 11. `node tools/circuit-frames.js shanghai` used Medium at 1280×720 with cockpit mirrors and shadows active. `APEX_CARS` selects the pair for each run. Timing includes all views. Draw and triangle counts are from the last sampled frame. The v48 default cars differ from the EVs, so these short runs give context only.
+
+| Cars | Grid | Frames | FPS | p50 ms | p95 ms | p99 ms | Draws | Tris |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| v48 default | 1 | 48 | 55.3 | 16.7 | 17.8 | 66.7 | 90 | 210,746 |
+| v48 default split | 32 | 70 | 38.2 | 16.7 | 66.6 | 116.5 | 306 | 593,572 |
+| Evija | 1 | 61 | 56.4 | 16.7 | 16.8 | 66.6 | 89 | 299,680 |
+| Owl | 1 | 78 | 57.1 | 16.6 | 16.8 | 66.9 | 88 | 291,492 |
+| Terzo | 1 | 69 | 56.8 | 16.7 | 16.8 | 66.6 | 141 | 378,450 |
+| Evija / Nevera R | 32 | 118 | 53.3 | 16.7 | 33.2 | 33.7 | 239 | 619,620 |
+| Owl / Fulminea | 32 | 83 | 53.6 | 16.7 | 33.3 | 83.2 | 233 | 575,590 |
+| Terzo / Evija | 32 | 132 | 54.3 | 16.7 | 33.3 | 33.6 | 299 | 708,690 |
+
+- [ ] Frame time exceeded the 16.7 ms target and sometimes the 33.3 ms fallback. Two concurrent browser clients on this GPU were slower. COTA ran at 30/30 FPS with p50/p95/p99 of 33.3/34.3/49.8 and 33.3/34.3/50.6 ms. Bahrain ran at 39/23 FPS with 17.2/50.4/83.4 and 33.6/132.3/148.8 ms.
+- [ ] Physical phones and controllers, sustained eight-device play, external networks, TURN, live Google authentication and hosted persistence remain unverified for v49. No release or live database update was made.
+
 ## Four-circuit release checks | v48
 
 - [x] Matched all 12 circuit picker buttons to the same distance-only format under the name. Verified visible text, tooltip and accessible name with `node tools/conditions-qa.js menu` at four desktop sizes and two touch sizes. The 26 focused map, route, cache and metadata tests passed.

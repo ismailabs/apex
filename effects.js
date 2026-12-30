@@ -1,5 +1,5 @@
 // World-space effects for all cameras. Persistent smoke and short-lived
-// contact fragments share one pool. Lamps and jets are sampled at draw time
+// contact fragments share one pool. Exhaust jets are sampled at draw time
 // so even at 88 m/s their roots stay attached to the rendered chassis.
 const MAXP=1800,fxCapacity=MAXP+2200;
 const pGeo=new THREE.BufferGeometry();
@@ -33,7 +33,7 @@ const pMat=new THREE.ShaderMaterial({
  uniform float scale;
  void main(){
   vec4 mv=modelViewMatrix*vec4(position,1.);
-  gl_PointSize=clamp(style.x*scale/max(.5,-mv.z),style.w>3.5?4.:1.,320.);
+  gl_PointSize=clamp(style.x*scale/max(.5,-mv.z),style.w>4.5?4.:1.,320.);
   gl_Position=projectionMatrix*mv;
   float angle=style.z;
   if(style.w==1.){
@@ -79,9 +79,6 @@ const pMat=new THREE.ShaderMaterial({
   }else if(shape.y>4.5){
    float droplets=texture2D(cloud,q*1.4).r;
    opacity*=(.16+.84*smoothstep(.43,.72,droplets))*(1.-smoothstep(.08,.96,r));
-  }else if(shape.y>3.5){
-   opacity*=exp(-4.5*r*r);
-   color+=vec3(.15,.32,.22)*exp(-17.*r*r);
   }else opacity*=exp(-5.*r*r);
   if(opacity<.012)discard;
   gl_FragColor=vec4(color,opacity);
@@ -176,40 +173,20 @@ function putPoint(x,y,z,size,color,alpha,angle,type){
  a.position.setXYZ(i,x,y,z);a.col.setXYZ(i,color[0],color[1],color[2]);
  a.style.setXYZW(i,size,alpha,angle,type);
 }
-const pipeTip=new V3(),hot=[1,.61,.09],blueCore=[.04,.32,1],flame=[1,.19,.01],tipRed=[1,.046,.009],yellow=[1,.88,.26],lampRed=[1,.006,.012];
+const pipeTip=new V3(),hot=[1,.61,.09],blueCore=[.04,.32,1],flame=[1,.19,.01],tipRed=[1,.046,.009],yellow=[1,.88,.26];
 function attachedEffects(c,q,dt){
  const m=c.m;
- if(!m.group.visible)return;
- const distance=fxDistance(c),night=weather.night;
- if(distance>80){
-  if(night&&distance<420){
-   m.group.updateWorldMatrix(true,false);
-   pipeTip.copy(m.distant.children[1].position).applyMatrix4(m.group.matrixWorld);
-   const fade=Math.min(1,(420-distance)/95);
-   putPoint(pipeTip.x,pipeTip.y,pipeTip.z,c.lit?3.7:2,lampRed,(c.lit?1:.86)*fade,0,4);
-   if(c.lit)putPoint(pipeTip.x,pipeTip.y,pipeTip.z,5.4,lampRed,.56*fade,0,4);
-  }
-  return;
- }
+ if(!m.group.visible||!m.outlets.length)return;
+ const distance=fxDistance(c);
+ if(distance>80)return;
  const root=m.shell||m.body,heat=c.heat||0,flow=c.flow||.11,phase=c.phase||0;
  const stage=c.plume||0,smoke=c.gear===2?1:c.gear===1?.38:.22;
- const vapor=m.outlets.length>0&&(distance<35||heat>.14);
+ const vapor=distance<35||heat>.14;
  if(vapor)c.vapour=(c.vapour||0)+dt*(5+flow*(10+smoke*22))*(distance>12?.32:1);
  const emit=vapor&&c.vapour>=1;
  if(emit)c.vapour%=1;
- if(!night&&!(c.lit&&q>=2)&&heat<.012&&!emit)return;
+ if(heat<.012&&!emit)return;
  root.updateWorldMatrix(true,false);
- if(night||c.lit&&q>=2){
-  for(const anchor of m.lampCenters){
-   pipeTip.copy(anchor).applyMatrix4(root.matrixWorld);
-   if(night){
-    const size=(c.lit?.96:.66)+distance*.014;
-    putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size*.33,lampRed,1,0,4);
-    putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size,lampRed,c.lit?.94:.55,0,3);
-    if(c.lit)putPoint(pipeTip.x,pipeTip.y,pipeTip.z,size*1.85,lampRed,.37,0,3);
-   }else putPoint(pipeTip.x,pipeTip.y,pipeTip.z,.64,lampRed,.58,0,3);
-  }
- }
  const strength=heat*clamp((80-distance)/25,0,1);
  const length=(.16+(1.19+stage*.158)*strength)*(1+.028*Math.sin(phase)+.017*Math.sin(phase*2));
  const spread=.18+stage*.03;

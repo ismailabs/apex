@@ -32,7 +32,7 @@ const only=process.argv[2],run=name=>!only||only===name;
  const shot=(p,name)=>p.screenshot({path:path.join(out,name+'.jpg'),quality:90});
  if(run('menu'))for(const touch of [false,true]){
   const p=await page(touch),click=sel=>touch?p.tap(sel):p.click(sel);
-  for(const [width,height] of (touch?[[640,360],[844,390]]:[[640,360],[1024,560],[1366,768],[2560,1080]])){
+  for(const [width,height] of (touch?[[640,360],[844,390]]:[[640,360],[808,587],[1024,560],[1366,768],[2560,1080]])){
    await p.setViewportSize({width,height});
    await p.selectOption('#opponents','ai');
    await click('#diffLabel');
@@ -63,7 +63,8 @@ const only=process.argv[2],run=name=>!only||only===name;
    await shot(p,'setup'+width+(touch?'t':''));
    await click('#chooseMap');
    assert(await p.evaluate(()=>[...$('mapList').querySelectorAll('button')].every((b,i)=>
-    b.querySelector('small').textContent===circuitDistances[i]&&
+    b.id==='m'+circuitMenu[i]&&b.querySelector('small').textContent===circuitDistances[circuitMenu[i]]&&
+    b.querySelector('img').height>10&&b.scrollHeight<=b.clientHeight+1&&
     !/\bturns?\b/i.test([b.textContent,b.title,b.getAttribute('aria-label')].join(' ')))));
    await click('#m2');
    await p.keyboard.press('Escape');
@@ -83,20 +84,20 @@ const only=process.argv[2],run=name=>!only||only===name;
    }
    await p.waitForTimeout(240);
    assert(await p.evaluate(()=>!$('picker').hidden&&selectedMap===2&&
-    ['picker','mapList'].every(id=>{const el=$(id);return el.scrollHeight<=el.clientHeight+1||el.scrollTop>0})));
+    ['picker','mapList'].every(id=>{const el=$(id);return el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1&&el.scrollTop===0})));
    if(touch)await click('#closePicker');
    else{await p.focus('#closePicker');await p.keyboard.press('Enter')}
    assert(await p.evaluate(()=>$('picker').hidden&&document.activeElement===$('chooseMap')));
    await click('#chooseMap');
    // The final row must be reachable by both pointer and touch, even in landscape.
-   await p.locator('#m11').scrollIntoViewIfNeeded();
+   await p.locator('#m8').scrollIntoViewIfNeeded();
    assert(await p.evaluate(()=>{
-    const el=$('m11'),r=el.getBoundingClientRect();
+    const el=$('m8'),r=el.getBoundingClientRect();
     return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&
       [r.top+5,r.bottom-5].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,y)));
    }));
-   await click('#m11');
-   assert(await p.evaluate(()=>selectedMap===11&&$('m11').ariaPressed==='true'&&!$('picker').hidden));
+   await click('#m8');
+   assert(await p.evaluate(()=>selectedMap===8&&$('m8').ariaPressed==='true'&&!$('picker').hidden));
    const outside=await p.evaluate(()=>{
     const modal=$('picker').getBoundingClientRect();
     for(const id of ['goBtn','settingsBtn','prevCar','nextCar','diffLabel']){
@@ -113,7 +114,7 @@ const only=process.argv[2],run=name=>!only||only===name;
   }
   await p.reload({waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active);
-  assert.deepEqual(await p.evaluate(()=>[selectedMap,selectedDiff]),[11,touch?4:3]);
+  assert.deepEqual(await p.evaluate(()=>[selectedMap,selectedDiff]),[8,touch?4:3]);
   await p.close();
  }
  if(run('matrix')){

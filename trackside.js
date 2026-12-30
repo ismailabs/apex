@@ -17,6 +17,8 @@ function buildTrackside(ctx){
   function block(x,h,l,w,b,z,c){
    const layer=y=>[p(x-w/2,y,l-z/2),p(x+w/2,y,l-z/2),p(x+w/2,y,l+z/2),p(x-w/2,y,l+z/2)];
    solid(layer(h-b/2),layer(h+b/2),c);
+   if(night&&(c===glass||c===0x254259||c===0x435363)&&b>1.6&&
+     (id!=='monaco'||d===1560))glazing(p,x,h,l,w,b,z,d+x+h);
   }
   return {p,block};
  }
@@ -43,6 +45,26 @@ function buildTrackside(ctx){
  function lightPane(a,b,c,d,paint){
   color.setHex(paint);
   for(const p of [a,b,c,a,c,d])lit.push(p.x,p.y,p.z,color.r,color.g,color.b);
+ }
+ // Project bays onto an existing glazed surface, keeping mullions and
+ // unoccupied rooms dark. Same elevations in the rain and at every detail.
+ function suites(surface,cols,floors,seed){
+  if(!night)return;
+  for(let i=0;i<cols;i++)for(let j=0;j<floors;j++){
+   const n=Math.abs((seed*13+i*17+j*7+i*j*11)|0);
+   if(n%7===0||n%11===2)continue;
+   const p=(u,v)=>surface((i+u)/cols,(j+v)/floors);
+   lightPane(p(.08,.21),p(.92,.21),p(.92,.81),p(.08,.81),
+     [0xd7b080,0x7fa9b8,0x506980,0xa0cadd,0xf9da9e][n%5]);
+   lightPane(p(.13,.77),p(.87,.77),p(.87,.85),p(.13,.85),0xfff9e4);
+  }
+ }
+ function glazing(p,x,h,l,w,b,z,seed){
+  const rows=Math.max(1,Math.round(b/3.5));
+  for(const s of [-1,1]){
+   if(w>1)suites((u,v)=>p(x+(u-.5)*w,h+(v-.5)*b,l+s*(z/2+.055)),Math.ceil(w/3.4),rows,seed+s);
+   if(z>1)suites((u,v)=>p(x+s*(w/2+.055),h+(v-.5)*b,l+(u-.5)*z),Math.ceil(z/3.4),rows,seed-s);
+  }
  }
  function mast(d,l,h,colors,vertical=false){
   const {block}=frame(d);
@@ -146,6 +168,7 @@ function buildTrackside(ctx){
  }
  function sepang(){
   spectators(-87,-1,19,3.1,7,180,.72,1.22);
+  glazing(frame(-90).p,95,23.6,t.WALL+20,11,3.4,11,9);
   // Tension cables converge above the centre of each scallop.
   for(let d=-204;d<36;d+=30){
    const {p,block}=frame(d);
@@ -181,10 +204,17 @@ function buildTrackside(ctx){
    block(x,7.3,-25,.36,15,.36,white);
    // Shading fins, mullions and open gallery in front of pit glazing.
    block(x+7,6.9,24,14.8,3.6,.32,glass);
-   block(x+7,5.2,23.2,15,.35,3,white);
+   // Carry the projecting gallery back to the garage body at l=28.5.
+   block(x+7.5,5.2,25.55,15.06,.35,7.7,white);
+   block(x+7.5,1.6,26.7,15.05,6.9,4.7,slate);
+   for(const bay of [2.5,7.5,12.5]){
+    block(x+bay,2.2,24.3,4.64,4.3,.26,0x485667);
+    block(x+bay,4.61,24.1,4.77,.32,.37,0x008b83);
+   }
+   block(x,1.52,23.45,.5,7.25,.65,white);
    for(let k=0;k<5;k++)block(x+k*3,6.9,23.72,.14,3.6,.23,0xb9d5dc);
    beam(p(x,4.9,23),p(x+2.8,8.9,18),.36,white);
-   block(x,4.1,20,.54,8.4,.54,steel);
+   block(x,3.44,20,.54,10.7,.54,steel);
    block(x+7.5,9.7,19,14.8,1.06,1.4,white);
   }
   for(let d=-330;d<=250;d+=32)for(const s of [-1,1]){
@@ -313,6 +343,9 @@ function buildTrackside(ctx){
     quad(ridge(k,-90),ridge(k),ridge(k+1),ridge(k+1,-90),[0x32543c,0x476759,0x5f7770][j]);
    }
   }
+  const pits=frame(0).p;
+  glazing(pits,0,5.2,-t.WALL-20,140.4,2.4,11.4,12);
+  glazing(pits,-52,22.5,-t.WALL-20,9.4,2.6,9.4,19);
   // Ardennes chalet with a steep half-timbered gable, verandah and forest edge.
   const {p,block}=frame(939);
   block(0,3,-38,24,20,15,0xeee0bf);
@@ -390,8 +423,11 @@ function buildTrackside(ctx){
    beam(p(x,4,29),p(x+3,11,25),.29,red);
    block(x,7,29.75,.19,6,.45,white);
   }
+  glazing(p,78,31.5,t.WALL+26,12,5,12,31);
+  block(0,-1.75,t.WALL+26,180,3.6,13.6,slate);
   // Glazed bridge across Hamilton Straight.
   const bridge=frame(113);
+  suites((u,v)=>bridge.p(-3.18,9.05+2.7*v,52*u-26),17,1,45);
   bridge.block(0,10.2,0,6,4,54,slate);
   bridge.block(-3,10.4,0,.24,2.7,52,0x839eab);
   for(let j=-8;j<=8;j++)beam(bridge.p(-3.25,9,j*3),bridge.p(-3.25,11.8,j*3+(j%2?3:-3)),.21,white);
@@ -412,11 +448,13 @@ function buildTrackside(ctx){
   }
   for(let d=-100;d<195;d+=36){
    const {p,block}=frame(d);
+   block(0,11.7,16,36,2.15,9,steel);
    block(0,16,16,36,7,9,glass);
    for(let j=0;j<5;j++)beam(p(-18+j*8,12,11.3),p(-14+j*8,19,11.3),.32,white);
    block(0,19.7,16,36,.64,12,white);
    mast(d,13,23,[0x121518,red,0xffca2c]);
   }
+  for(let d=-96;d<=192;d+=24)glazing(frame(d).p,0,9,20,24.1,2.8,16,d+1);
   // Suspension fans on the main tribune and a round race-control turret.
   for(let d=-96;d<=210;d+=48){
    const {p,block}=frame(d);
@@ -440,6 +478,7 @@ function buildTrackside(ctx){
    const arc=(n,h,r)=>p(r*Math.cos(n*Math.PI/9),h,23+r*Math.sin(n*Math.PI/9));
    for(const [lo,hi,r,c] of [[9,19,7,white],[19,20,9,red],[20,26,8,glass],[26,27,9,white],[27,28,7,slate]])
     quad(arc(j,lo,r),arc(j,hi,r),arc(j+1,hi,r),arc(j+1,lo,r),c);
+   suites((u,v)=>arc(j+u,20+6*v,8.12),1,2,j);
    beam(arc(j,20,8),arc(j,26,8),.24,white);
   }
   sign(13,23,16,13,3,'NÜRBURGRING','#15171e','#fff',0,-7.5);
@@ -544,6 +583,16 @@ function buildTrackside(ctx){
    for(let k=0;k<12;k++)block(0,2.93+k*.76,l+k*1.32,1.46,.42,1.33,0xb6babe);
    block(0,13,l+15.8,12,.5,1.2,white);
   }
+  // Stand canopy, front fascia and cantilevered tie rods.
+  for(let d=-84;d<=336;d+=24){
+   const {p,block}=frame(d),l=right[station(d)]+5;
+   block(0,15.8,l+15.4,.52,6.5,.72,white);
+   beam(p(0,18.6,l+15.4),p(0,15.1,l+1.5),.22,steel);
+   beam(p(0,15.1,l+1.5),p(0,14,l+15.4),.26,white);
+   quad(p(-12,15,l+1),p(12,15,l+1),p(12,14,l+18),p(-12,14,l+18),0xf0f2ee);
+   block(0,15,l+1,24.1,.49,.29,red);
+   if(night)lightPane(p(-11,14.71,l+.82),p(11,14.71,l+.82),p(11,14.95,l+.82),p(-11,14.95,l+.82),0xffefe3);
+  }
   // Diagonal wall ties and landing rails on the back of the temporary stand.
   for(let d=-95;d<=348;d+=24){
    const {block,p}=frame(d),l=right[station(d)]+5;
@@ -567,7 +616,7 @@ function buildTrackside(ctx){
   }
  }
  const build={sepang,monaco,spa,silverstone,nurburgring24h:eifel,suzuka,singapore}[id];
- if(ctx.gp)buildVenue(ctx,{frame,point,quad,beam,solid,sign,lightPane,lamp,pylon,tribune,spectators});
+ if(ctx.gp)buildVenue(ctx,{frame,point,quad,beam,solid,sign,lightPane,suites,lamp,pylon,tribune,spectators});
  else if(build)build();
  else return;
  // Break the bare sky line behind the GP paddocks. These distant ridges

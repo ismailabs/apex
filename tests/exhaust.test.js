@@ -7,11 +7,15 @@ const pulse=new Function(`
  ${effects.slice(effects.indexOf('function exhaustPulse'),effects.indexOf('let particleCount'))}
  return exhaustPulse;
 `)();
+assert.deepEqual(Object.keys(profiles).filter(id=>profiles[id].electric).sort(),['evija','fulminea','neverar','owl','terzo']);
 for(const spec of Object.values(profiles)){
  const c={spec,gear:1,vf:0,load:0,rpm:spec.idle};
  const advance=(seconds,hz=120)=>{for(let i=0;i<Math.round(seconds*hz);i++)pulse(c,1/hz)};
  if(spec.electric){
+  assert.deepEqual([spec.cyl,spec.idle,spec.gears.length],[0,0,1]);
   c.load=1;c.rpm=spec.limit;c.boost=1;advance(1);
+  assert.equal(c.heat,0);assert.equal(c.flow,0);assert(!c.fireId);
+  c.load=c.boost=0;advance(.05);
   assert.equal(c.heat,0);assert.equal(c.flow,0);assert(!c.fireId);
   continue;
  }

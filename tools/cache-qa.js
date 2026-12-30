@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
     }
     throw Error('Worker activation timed out, caches '+JSON.stringify(await caches.keys()));
    },version);
-   for(const file of ['index.html','circuits.js?v=48','venues.js?v=48','trackside.js?v=48','assets/shanghai.svg','assets/bahrain.svg','assets/cota.svg','assets/interlagos.svg','garage.js?v=42','vehicles.js?v=43','lobby-ui.js?v=48','graphics.js?v=48','effects.js?v=40','sound.js?v=42','dynamics.js?v=40','garage.css?v=48','driver.js?v=40','paddock.js?v=48','maps.js?v=48','environment.js?v=42','net-codec.js?v=46','net.js?v=47']){
+   for(const file of ['index.html','circuits.js?v=48','singapore.js?v=50','venues.js?v=50','trackside.js?v=50','assets/shanghai.svg','assets/bahrain.svg','assets/cota.svg','assets/interlagos.svg','garage.js?v=49','vehicles.js?v=51','lobby-ui.js?v=49','graphics.js?v=48','effects.js?v=51','sound.js?v=42','dynamics.js?v=49','garage.css?v=51','driver.js?v=49','paddock.js?v=51','maps.js?v=50','environment.js?v=42','net-codec.js?v=46','net.js?v=47']){
     assert(files.includes(origin+'/'+file),'uncached '+file);
    }
    assert(files.some(u=>u.endsWith('/three.min.js')),'missing cached Three.js');
@@ -58,7 +58,7 @@ const assert=require('node:assert/strict');
     console.error(await page.evaluate(()=>({three:!!window.THREE,garage:!!window.Garage,loading:document.getElementById('loading')?.innerText})));
     throw error;
    });
-   assert.equal(await page.evaluate(()=>CARS.length),20);
+   assert.equal(await page.evaluate(()=>CARS.length),24);
    await page.click('#modeSplitBtn');
    await page.selectOption('#splitRivals','duel');
    assert(await page.evaluate(()=>splitNoAi&&$('diffLabel').hidden&&

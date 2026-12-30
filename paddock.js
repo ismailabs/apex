@@ -145,7 +145,8 @@ window.Paddock=(()=>{
   function personalBests(){
     const list=$('personalBests');list.replaceChildren();
     add(list,'h3','Personal bests');
-    for(const [i,c] of circuits.entries()){
+    for(const i of circuitMenu){
+      const c=circuits[i];
       const best=Driver.data.laps[c.id];
       const row=add(list,'button','','bestRow');
       row.title='Open '+tracks[i]+' leaderboard';
@@ -238,7 +239,8 @@ window.Paddock=(()=>{
     const scroll=$('trackRail')?.scrollTop||0;
     box.innerHTML='<nav id="trackRail" aria-label="Circuits"></nav><section id="standings" aria-live="polite"></section>';
     const rail=$('trackRail');
-    circuits.forEach((c,i)=>{
+    for(const i of circuitMenu){
+      const c=circuits[i];
       const best=rankings.find(r=>r.track===c.id);
       const b=add(rail,'button','');b.setAttribute('aria-pressed',chosen===i);
       const img=add(b,'img','');img.src='assets/'+c.id+'.svg';img.alt='';
@@ -246,7 +248,7 @@ window.Paddock=(()=>{
       if(best)add(b,'b',clockText(best.ms));
       else if(Driver.data.laps[c.id])add(group,'small',clockText(Driver.data.laps[c.id].ms));
       b.onclick=()=>{chosen=i;drawBoard();railFocus()};
-    });
+    }
     rail.scrollTop=scroll;
     const c=circuits[chosen],rows=rankings.filter(r=>r.track===c.id);
     const mine=rows.find(r=>r.mine),localBest=Driver.data.laps[c.id];
@@ -275,7 +277,7 @@ window.Paddock=(()=>{
     }
     rail.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  function railFocus(){$('trackRail').children[chosen].focus({preventScroll:true})}
+  function railFocus(){$('trackRail').querySelector('[aria-pressed=true]').focus({preventScroll:true})}
   window.addEventListener('apex-driver',()=>{
     const btn=$('profileBtn');
     if(!btn.original)btn.original=btn.innerHTML;

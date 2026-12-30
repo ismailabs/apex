@@ -3,7 +3,7 @@
   'use strict';
   const names=['Red','Orange','Yellow','Green','Blue','Purple','Pink','White','Grey','Black'];
   const colours=['#ea1226','#ff6909','#ffcf08','#00ad62','#1764ed','#8936db','#ff519b','#f0f4fa','#818993','#12141a'];
-  const paintable=new Set('499p laferrari chiron jesko svj valkyrie m720s rb17 solus f80 z06gt3 terzo bolide huayra'.split(' '));
+  const paintable=new Set('499p laferrari chiron jesko svj valkyrie m720s rb17 solus f80 z06gt3 terzo bolide huayra evija neverar owl fulminea'.split(' '));
   const validPaint=n=>Number.isInteger(n)&&n>=0&&n<10;
   const paintKey=(slot,car)=>slot+':'+car;
   const empty=()=>({paints:{},laps:{}});

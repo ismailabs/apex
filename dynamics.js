@@ -23,7 +23,13 @@ const Dynamics=(()=>{
   define('m720s','McLaren','4.0 L V8 Twin Turbo Hybrid',8,true,4.543,1.93,1.196,2.67,1495,.58,530,8500,341,[93,142,192,240,284,322,368]);
   // The electric concept uses estimated dimensions and a single reduction.
   define('terzo','Lamborghini','Four electric wheel motors',0,false,4.86,2.12,1.08,3.02,1450,.52,900,18000,360,[360]);
-  Object.assign(profiles.terzo,{electric:true,idle:0});
+  // Four-motor EVs share the single-speed telemetry and sound path. Final
+  // reduction, axle offset and weight distribution are game approximations.
+  define('evija','Lotus','Quad electric motors',0,false,4.459,2,1.122,2.68,1894,.55,1500,18000,350,[350]);
+  define('neverar','Rimac','Quad electric motors',0,false,4.75,1.986,1.208,2.745,2265,.52,1571,18000,412,[412]);
+  define('owl','Aspark','Quad electric motors',0,false,4.792,1.935,1,2.757,2050,.55,1456,15000,413,[413]);
+  define('fulminea','Estrema','Quad electric motors',0,false,4.683,2.052,1.148,2.79,1500,.54,1500,18000,350,[350]);
+  for(const id of ['terzo','evija','neverar','owl','fulminea'])Object.assign(profiles[id],{electric:true,idle:0});
   define('bolide','Bugatti','8.0 L W16 Quad Turbo',16,true,4.76,2,1.01,2.75,1240,.58,1361,7100,390,[86,136,186,232,282,327,390]);
   define('huayra','Pagani','6.0 L V12-R Evo',12,false,5.18,2.077,1.164,2.792,1060,.56,662,9200,350,[98,145,196,249,302,350]);
   profiles.mp44.openWheel=true;

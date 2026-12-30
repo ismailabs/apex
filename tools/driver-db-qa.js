@@ -2,7 +2,7 @@
 'use strict';
 const {PGlite}=require('@electric-sql/pglite');
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const sql=['20261227072242_driver_records.sql','20261227144241_hypercar_roster.sql','20261229060523_gp_circuits.sql']
+const sql=['20261227072242_driver_records.sql','20261227144241_hypercar_roster.sql','20261229060523_gp_circuits.sql','20261229120000_electric_hypercars.sql']
  .map(file=>fs.readFileSync('supabase/migrations/'+file,'utf8')).join('\n');
 const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 async function database(){
@@ -51,7 +51,7 @@ if(require.main===module)(async()=>{
   assert.equal((await call(id(1),'apex_leaderboard'))[1].mine,true);
   assert.deepEqual((await save(2,{})).paints,{});
   await assert.rejects(db.transaction(async tx=>tx.exec('set local role authenticated;select * from apex_drivers.paints')),/permission denied/);
-  for(const [i,car] of ['terzo','bolide','huayra'].entries()){
+  for(const [i,car] of ['terzo','bolide','huayra','evija','neverar','owl','fulminea'].entries()){
     const paints={['0:'+car]:7,['1:'+car]:3};
     const result=await save(4,{paints,laps:{spa:{car,ms:90000-i}}});
     assert.equal(result.laps.spa.car,car);

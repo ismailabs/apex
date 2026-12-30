@@ -14,9 +14,9 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 
 ### What you can do
 
-- **Choose your car** — select from 20 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
-- **Customise your paint** — choose from ten colours or restore Original on 14 cars, including the Lamborghini Terzo Millennio, Bugatti Bolide and Pagani Huayra R Evo. Each split-screen player can save a different finish for the same car.
-- **Race on 12 circuits** — choose Classic, Sepang, Monaco, Spa, Silverstone, Nürburgring 24h, Suzuka, Marina Bay, Shanghai, Bahrain, Circuit of the Americas or Interlagos.
+- **Choose your car** — select from 24 cars with shared arcade handling, individual styling and distinct engine sounds. Each local player can fit or remove the Jesko Attack’s roof.
+- **Customise your paint** — choose from ten colours or restore Original on 18 cars, including the Lotus Evija, Rimac Nevera R, Aspark Owl, Estrema Fulminea and Lamborghini Terzo Millennio. Each split-screen player can save a different finish for the same car.
+- **Race on 12 circuits** — choose Classic, Monte Carlo, Nürburgring 24h, Spa, Silverstone, Suzuka, Interlagos, Circuit of the Americas, Marina Bay, Bahrain, Sepang or Shanghai.
 - **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
@@ -69,11 +69,11 @@ The game is intentionally kept straightforward to run and explore. The main game
 | --- | --- |
 | `index.html` | Loading screens, 120 Hz arcade handling, race loop, Three.js scene, AI, collisions, HUD and input |
 | `garage.js`, `garage.css` | 3D showroom, race configuration and settings |
-| `singapore.js` | Procedural night scenery for Marina Bay. |
+| `singapore.js` | Marina Bay waterfront, landmarks, city blocks and race lighting. |
 | `trackside.js`, `venues.js` | Circuit landmarks, country flags, spectator stands, signs and baked floodlighting |
 | `circuits.js`, `assets/` | Local circuit coordinates and previews. See [data licence](CIRCUIT-LICENSE.md). Regenerate outlines with `node tools/previews.js` |
 | `vehicles.js`, `dynamics.js` | Original car meshes, levels of detail, dimensions and engine telemetry |
-| `effects.js` | Pooled tyre smoke, impact debris, rear lamp glow and exhaust jets |
+| `effects.js` | Pooled tyre smoke, impact debris and exhaust jets |
 | `graphics.js`, `sound.js` | Adaptive graphics, preferences and original Web Audio synthesis |
 | `maps.js` | Circuit definitions, track-data generation, environments, weather and map outlines |
 | `net.js` | Supabase integration, online room state, shared race clock and peer networking bridge |
@@ -116,7 +116,7 @@ For the browser-based PeerJS loopback check, serve the project locally and open 
 
 Append `?debug=1` to the game URL to display multiplayer diagnostics, including connection state, packet rates, remote snapshots and FPS. Browser-console messages are also available for network troubleshooting.
 
-See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 20-car registry and builders live in vehicles.js. The older hypercars.js is historical.
+See [QA.md](QA.md) for validation, hardware results and outstanding work. The active 24-car registry and builders live in vehicles.js. The older hypercars.js is historical.
 
 ## Multiplayer and compatibility notes
 
@@ -126,6 +126,7 @@ Some parts of the game communicate through shared interfaces, so changes need to
 - `net.js` exposes `window.APEX_MULTIPLAYER_NET` for peer links, snapshots and race-control messages.
 - Fast PeerJS snapshots use a **9-value Float32 packet**: sequence, position (x/y/z), yaw, speed, steering, laps and track index. Keep the encoder, decoder, sender, receiver and tests in sync if this format changes.
 - Supabase manages identity, room/player state, leader and map selection, and the shared race clock. PeerJS/WebRTC carries live race data.
+- Apply the [electric hypercar migration](supabase/migrations/20261229120000_electric_hypercars.sql) before publishing this roster so signed-in drivers can save paints and records for the four new cars.
 - Circuit IDs, car IDs, database RPC names, columns and browser globals are integration contracts. Check all their callers before changing them.
 
 ## Contributing

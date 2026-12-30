@@ -40,9 +40,15 @@ window.Garage=(()=>{
     const light=new THREE.DirectionalLight(col,intensity);light.position.set(x,y,z);room.add(light);
   }
   // Keep only transforms in the showroom. Race meshes own all GPU resources.
+  // One running-light material for the studio. The race controls its
+  // brake lights independently, even after a return from a night session.
+  const rearLED=new THREE.MeshBasicMaterial({color:0xff2035,side:THREE.DoubleSide});
   const cache=lazyList(CARS,(_,i)=>{
     const m=POOL_A[i];
     const group=m.group.clone();
+    if(Dynamics.profiles[m.carId].electric)group.traverse(o=>{
+      if(o.material===m.rain)o.material=rearLED;
+    });
     group.position.set(0,0,0);group.rotation.set(0,0,0);
     group.visible=true;
     if(m.cockpit){

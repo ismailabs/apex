@@ -1,6 +1,6 @@
 // Run via playwright-cli run-code --filename=tools/circuit-contact.js.
 // Compare actual transformed tyre contact points against the game surface.
-// Check non-instanced scenery triangles above three lateral paths. Use a
+// Check scenery triangles and instanced boxes above three lateral paths. Use a
 // 12 m spatial index so the 25 km loop doesn't need an all-pairs scan.
 async page=>{
  await page.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
@@ -29,7 +29,33 @@ async page=>{
    }
   }
   mapGroup.traverse(o=>{
-    if(!o.isMesh||o.isInstancedMesh)return;
+    if(o.isInstancedMesh){
+      // Test even thin rotated supports against the drivable corridor.
+      // Read the source cells once, ignoring render-time merged copies.
+      const g=o.geometry;
+      if(g.type!=='BoxGeometry'||o.userData.mask!==undefined)return;
+      if(!g.boundingBox)g.computeBoundingBox();
+      const world=new THREE.Matrix4(),inverse=new THREE.Matrix4(),bounds=new THREE.Box3(),local=new THREE.Vector3();
+      for(let k=0;k<o.count;k++){
+        o.getMatrixAt(k,world);world.premultiply(o.matrixWorld);
+        bounds.copy(g.boundingBox).applyMatrix4(world);
+        inverse.copy(world).invert();
+        const {min,max}=bounds;
+        for(let ix=Math.floor(min.x/12);ix<=Math.floor(max.x/12);ix++)
+        for(let iz=Math.floor(min.z/12);iz<=Math.floor(max.z/12);iz++)
+        for(const [x,z,y,i,l] of samples.get(ix*10000+iz)||[]){
+          if(x<min.x||x>max.x||z<min.z||z>max.z||max.y<y+.24||min.y>y+2.5)continue;
+          for(const h of [.24,1,1.75,2.5]){
+            local.set(x,y+h,z).applyMatrix4(inverse);
+            if(!g.boundingBox.containsPoint(local))continue;
+            over++;if(hit.length<4)hit.push([i,l,h,'box',min.toArray(),max.toArray()]);
+            break;
+          }
+        }
+      }
+      return;
+    }
+    if(!o.isMesh)return;
     // Include chase-camera clearance on the four GP venues and Silverstone.
     const clearance=activeMap.turns||o.name==='silverstone architecture'?6:2.5;
     const g=o.geometry,idx=g.index?.array;

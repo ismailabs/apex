@@ -259,7 +259,7 @@ body.split #tools{top:50%;bottom:auto;transform:translateY(-50%);left:max(12px,e
 #recovery::backdrop{background:rgba(5,9,14,.86)}
 #recovery p{margin:0 0 16px}
 </style>
-<link href="garage.css?v=48" rel="stylesheet">
+<link href="garage.css?v=51" rel="stylesheet">
 </head>
 <body>
 <div id="loading">
@@ -645,13 +645,13 @@ const Loading=(()=>{
 <script src="assets/nurburgring24h.js?v=13"></script>
 <script src="assets/suzuka.js?v=13"></script>
 <script src="circuits.js?v=48"></script>
-<script src="dynamics.js?v=40"></script>
+<script src="dynamics.js?v=49"></script>
 <script src="graphics.js?v=48"></script>
-<script src="singapore.js?v=32"></script>
+<script src="singapore.js?v=50"></script>
 <script src="environment.js?v=42"></script>
-<script src="venues.js?v=48"></script>
-<script src="trackside.js?v=48"></script>
-<script src="maps.js?v=48"></script>
+<script src="venues.js?v=50"></script>
+<script src="trackside.js?v=50"></script>
+<script src="maps.js?v=50"></script>
 <script src="net-codec.js?v=46"></script>
 <script>
 'use strict';
@@ -982,9 +982,9 @@ function loadMap(i,condition){
 
 </script>
 <script>Loading.complete('renderer')</script>
-<script src="driver.js?v=40"></script>
-<script src="vehicles.js?v=43"></script>
-<script src="effects.js?v=40"></script>
+<script src="driver.js?v=49"></script>
+<script src="vehicles.js?v=51"></script>
+<script src="effects.js?v=51"></script>
 <script>
 // Presentation order is independent of the roster indices used for saved
 // selections, liveries, multiplayer and grid allocation.
@@ -2030,8 +2030,8 @@ function fx(c,dt=STEP){
  c.skid=c.tyreSlip>.055;
  c.lit=!!(c.brake||c.hb||c.vf<-.25||c.skid);
  c.m.rain.color.setHex(weather.night?(c.lit?0xff7462:0xff0914):c.lit?0xff1831:0x820818);
- // Night running lights, including distant cars, share the particle draw.
- c.m.distant.children[1].visible=c.lit&&!weather.night;
+ // The low-detail model uses the same per-car LED material.
+ c.m.distant.children[1].visible=c.lit||weather.night;
  exhaustPulse(c,dt);
  const wetness=weather.wet&&c.onTrack&&sp>4?weather.wetness(c):0;
  const spray=wetness>0;
@@ -2141,7 +2141,7 @@ function syncModel(c,dt=0){
  for(const p of m.pivots)p.rotation.y=-(c.steerAngle||0);
  animateAero(m,c.spd,c.brk,dt);
  HC.poseDriver(m,(c.st||0)*WHEEL_LOCK,clamp((c.ay||0)*.04,-1,1),clamp((c.ax||0)*.05,-1,1));
- if(!dt){m.rain.color.setHex(weather.night?0xff0914:0x820818);m.distant.children[1].visible=false}}
+ if(!dt){m.rain.color.setHex(weather.night?0xff0914:0x820818);m.distant.children[1].visible=weather.night}}
 
 /* ================= SIMULATION STEP (fixed 120 Hz) ================= */
 /* Steering help (tilt only): follows the road near your current lane. Full tilt always overrides it. */
@@ -2431,6 +2431,10 @@ const seats={
  z06gt3:   [.108,1.074,-.249,67,.443,.224],
  rb17:     [.245,.958,-.168,70,.391,.205],
  solus:    [.177,.974,0,69,.405,.207],
+ evija:    [.077,.953,-.243,69,.393,.204],
+ neverar:  [.035,1.015,-.255,67,.427,.22],
+ owl:      [.101,.87,-.231,70,.399,.19],
+ fulminea: [.096,.975,-.225,68,.411,.206],
  terzo:    [.076,.927,-.21,70,.402,.204],
  bolide:   [.117,.882,-.175,70,.387,.191],
  huayra:   [.082,.964,-.237,68,.408,.213],
@@ -2499,6 +2503,8 @@ function buildCockpitRig(m,compact=mobileUI&&!splitRace){
   jesko:['#ff7814','JESKO',2],gt3rs:['#f25463','911 R',0],svj:['#bbf032','SVJ',2],
   valkyrie:['#77ffda','VALKYRIE',1],m720s:['#ff922c','SPEEDTAIL',2],'499p':['#ffbf2b','499P',1],
   m4gt3:['#57b4ff','M4 GT3 EVO',2],rb17:['#ffd024','RB17',0],solus:['#ff9417','SOLUS GT',1],
+  evija:['#ffcf19','EVIJA',1],neverar:['#89ebd7','NEVERA R',2],
+  owl:['#ffd380','OWL',0],fulminea:['#4cc3ff','FULMINEA',1],
   terzo:['#ff7832','TERZO EV',2],bolide:['#32adff','BOLIDE',1],huayra:['#ffe0a1','V12-R EVO',0],
   f80:['#ff433c','F80',2],z06gt3:['#ffce27','Z06 GT3.R',1]
  }[id];
@@ -2508,6 +2514,8 @@ function buildCockpitRig(m,compact=mobileUI&&!splitRace){
   laferrari:[.94,.051,.026,.482],chiron:[1,.06,.031,.512],jesko:[.92,.064,.018,.501],
   gt3rs:[1,.071,.014,.456],svj:[.87,.061,.017,.506],valkyrie:[.89,.049,.027,.393],
   m720s:[.92,.065,.025,.488],'499p':[1,.066,.013,.426],m4gt3:[1,.083,.016,.542],
+  evija:[.86,.051,.019,.46],neverar:[.97,.058,.024,.509],
+  owl:[.89,.043,.016,.454],fulminea:[.91,.067,.019,.48],
   terzo:[.84,.062,.016,.476],bolide:[.82,.042,.014,.391],huayra:[.94,.057,.026,.463],
   z06gt3:[.96,.058,.015,.506],rb17:[.85,.044,.02,.394],solus:[.9,.054,.012,.415],f80:[.81,.069,.022,.459]
  }[id];
@@ -3079,7 +3087,10 @@ try{const sm=parseInt(localStorage.getItem('apexMap'),10);if(sm>=0&&sm<APEX_MAPS
 function pickMap(i){
  selectedMap=i;
  try{localStorage.setItem('apexMap',String(i))}catch(_){}
- document.querySelectorAll('#mapList button').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',k===i)});
+ for(const b of document.querySelectorAll('#mapList button')){
+  const active=b.id==='m'+i;
+  b.classList.toggle('on',active);b.setAttribute('aria-pressed',active);
+ }
  if(onlineRaceMode||S!=='menu'){if(activeMapIdx!==i||!mapGroup.children.length)loadMap(i);newGrid();camYaw=T[0]}
  if(window.Garage)Garage.refresh();
 }
@@ -4324,8 +4335,14 @@ function circuitFlag(id){
  }
  return '<svg class="circuitFlag" aria-hidden="true" viewBox="0 0 36 24">'+art+'</svg>';
 }
+// Display order only. Saves, distances and multiplayer use the original LIST indices.
+// Classic first, then distinct timed drivers, with Global F1 Fan Survey 2021 ties.
+const circuitMenu=['classic','monaco','nurburgring24h','spa','silverstone','suzuka',
+ 'interlagos','cota','singapore','bahrain','sepang','shanghai']
+ .map(id=>APEX_MAPS.LIST.findIndex(m=>m.id===id));
 const mList=$('mapList');
-APEX_MAPS.LIST.forEach((m,i)=>{
+for(const i of circuitMenu){
+ const m=APEX_MAPS.LIST[i];
  const b=document.createElement('button');
  b.id='m'+i; b.setAttribute('aria-pressed',i===selectedMap);
  if(i===selectedMap)b.className='on';
@@ -4334,7 +4351,7 @@ APEX_MAPS.LIST.forEach((m,i)=>{
  b.innerHTML='<img src="assets/'+m.id+'.svg" alt=""><b>'+circuitFlag(m.id)+m.name.split(',')[0]+'</b><small>'+circuitDistances[i]+'</small>';
  b.onclick=()=>pickMap(i);
  mList.appendChild(b);
-});
+}
 const routeCredit=document.createElement('div');
 routeCredit.className='routeCredit';
 routeCredit.innerHTML='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><br><a href="CIRCUIT-LICENSE.md" target="_blank" rel="noopener">Route &amp; elevation credits</a>';
@@ -4358,8 +4375,8 @@ pickDiff(selectedDiff);
 if(isMobile)enableMobileUI();else checkOrientation();
 GYRO.syncUI();setMute(muted);Loading.complete('controls');
 </script>
-<script src="garage.js?v=42"></script>
-<script src="paddock.js?v=48"></script>
+<script src="garage.js?v=49"></script>
+<script src="paddock.js?v=51"></script>
 <script>
 window.APEX_MULTIPLAYER = Object.freeze({
  getSelectedCarId:()=>CARS[selected].id,
@@ -4424,7 +4441,7 @@ requestAnimationFrame(()=>{
 const directFile=location.protocol==='file:';
 let onlineAvailable=false;
 if(!directFile){
- try{await import('./lobby-ui.js?v=48');onlineAvailable=true}
+ try{await import('./lobby-ui.js?v=49');onlineAvailable=true}
  catch(error){console.warn('Online play unavailable',error);Paddock.session(null)}
 }
 if(!onlineAvailable){

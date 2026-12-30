@@ -44,7 +44,7 @@ function venueFlag(id){
 // All dimensions are metres in the local frame of a circuit station. Positive
 // lateral offsets are on the driver's right. Trackside owns the GPU batches.
 function buildVenue(ctx,kit){
- const {frame,quad,beam,sign,lightPane,lamp,pylon,tribune,spectators}=kit;
+ const {frame,quad,beam,sign,lightPane,suites,lamp,pylon,tribune,spectators}=kit;
  const {mapDef:{id},track:t,night,rand,gp:{title,base,near,heightAt}}=ctx;
  const {station,at,Y,left,right,SEG,N}=t;
  const china=id==='shanghai',desert=id==='bahrain',texas=id==='cota',brazil=id==='interlagos';
@@ -68,6 +68,9 @@ function buildVenue(ctx,kit){
    quad(v(i,r,y),v(i,top,y+h),v(i+1,top,y+h),v(i+1,r,y),c);
    quad(v(i,top,y+h),v(i+1,top,y+h),p(x,y+h,z),p(x,y+h,z),c);
   }
+ }
+ function roundSuites(p,z,r,y,h,rows){
+  suites((u,v)=>p(r*Math.cos(tau*u),y+h*v,z+r*Math.sin(tau*u)),48,rows,z+y);
  }
  function trim(p,x,l,y,length,c){
   const a=p(x-length/2,y,l),b=p(x+length/2,y,l);
@@ -95,6 +98,8 @@ function buildVenue(ctx,kit){
  for(let d=lo;d<=hi;d+=24){
   const {p,block}=frame(d),s=pit;
   block(0,-2.35,23*s,24.5,4.4,20,0x656a6e);
+  // Extend foundations through the service apron to the sloping turf.
+  block(0,-3.25,38*s,24.1,6.5,17,steel);
   block(0,2.4,37*s,24,7.1,16,silver);
   for(let j=-8;j<=8;j+=8){
    block(j,2.15,28.9*s,7.5,4.4,.25,0x192131);
@@ -178,6 +183,7 @@ function buildVenue(ctx,kit){
   for(const d of [-188,124]){
    const {p,block}=frame(d);
    drum(p,0,38,-3,15,29,0x24515e);
+   roundSuites(p,38,15.08,4,21,7);
    for(let h=4;h<26;h+=3)drum(p,0,38,h,15.4,.42,steel);
    for(let k=0;k<16;k++){
     const a=k*tau/16;
@@ -220,6 +226,7 @@ function buildVenue(ctx,kit){
    const y=5+5*j,r=13.3+j*.55;
    drum(p,0,z,y,r,1.28,white);
    drum(p,0,z,y+1.3,r-.9,3.65,0x1b3148);
+   roundSuites(p,z,r-.82,y+1.3,3.65,1);
    const edge=(i,h)=>p((r+.08)*Math.sin(i*tau/32),h,z+(r+.08)*Math.cos(i*tau/32));
    for(let k=0;k<32;k++){
     (night?lightPane:quad)(edge(k,y),edge(k+1,y),edge(k+1,y+.86),edge(k,y+.86),night?0x219bff:blue);
@@ -281,6 +288,7 @@ function buildVenue(ctx,kit){
   }
   block(0,68,z,16,3,17,slate);
   block(0,70,z,16,1.35,17,glass);
+  suites((u,v)=>p(-8.06,69.36+1.28*v,z+(u-.5)*17),8,1,7);
   trim(p,0,z-8.7,68.9,16,0xd3e6fa);
   for(const x of [-6,6])block(x,72,z,.42,6,.42,white);
   const path=[[-12,74],[-4,76],[4,76],[8,73],[9,65],[10,47],[11,33],[13,25],[18,20],[26,18],[38,17],[55,17],[70,18]];
@@ -289,7 +297,9 @@ function buildVenue(ctx,kit){
    for(let x=-8;x<=8;x+=ctx.quality==='low'?2:1)beam(v(k,x),v(k+1,x),.52,0xe02132);
    if(k<3||k>=9)quad(v(k,-8),v(k,8),v(k+1,8),v(k+1,-8),red);
   }
-  block(0,6,z+45,42,16,32,slate);
+  block(0,4,z+45,42,20,32,slate);
+  suites((u,v)=>p((u-.5)*40,5+7*v,z+28.9),12,2,31);
+  suites((u,v)=>p(-21.1,5+7*v,z+30+30*u),10,2,39);
   block(0,14,z+46,49,1.2,36,red);
   for(let j=-2;j<=2;j++)block(10*j,8,z+28,.6,15,.6,white);
   sign(d,z+28,10,31,3.7,'AUSTIN   •   TEXAS','#142653','#fff',1);
