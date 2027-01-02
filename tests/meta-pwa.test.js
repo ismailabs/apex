@@ -60,19 +60,21 @@ for (const icon of manifest.icons) {
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert(serviceWorker.split('const THREE_URL')[0].includes("'/google-logo.svg'"), 'precache the sign-in icon for offline reloads');
 assert(html.includes('<title>ApexGP</title>'));
-assert(serviceWorker.includes("const CACHE_NAME = 'apex-v52'"), 'service worker cache version must be bumped');
+assert(serviceWorker.includes("const CACHE_NAME = 'apex-v60'"), 'service worker cache version must be bumped');
+const worldRoad=require('../world-road');
+assert.equal(worldRoad.LENGTH,200000);
+assert.equal(worldRoad.revision,5);
+assert(html.includes("circuitDistances.push('200 km')")&&serviceWorker.includes("'/assets/world.svg'"));
 const lobby=fs.readFileSync(path.join(root,'lobby-ui.js'),'utf8');
 assert(lobby.includes("from './net.js?v=52'")&&serviceWorker.includes("'/net.js?v=52'"),'cache the matching room transport');
-for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','maps.js','venues.js','trackside.js','singapore.js','circuits.js','environment.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','driver.js','paddock.js','lobby-ui.js','net-codec.js']){
-  const version=file.startsWith('assets/')?13:
-    ['garage.css','paddock.js','maps.js','driver.js','dynamics.js','lobby-ui.js'].includes(file)?52:
-    ['venues.js','trackside.js','singapore.js'].includes(file)?50:
-    ['vehicles.js','effects.js'].includes(file)?51:
-    ['circuits.js','graphics.js'].includes(file)?48:
-    file==='garage.js'?49:
+for(const file of ['assets/nurburgring24h.js','assets/suzuka.js','assets/circuit-light.js','circuit-fx.js','circuit-render.js','maps.js','venues.js','trackside.js','singapore.js','circuits.js','environment.js','graphics.js','sound.js','effects.js','vehicles.js','dynamics.js','garage.js','garage.css','world-terrain.js','world-sim.js','world-art.js','world-road.js','world-scene.js','world-run.js','driver.js','paddock.js','lobby-ui.js','net-codec.js']){
+  const version=['assets/circuit-light.js','circuit-fx.js','circuit-render.js','graphics.js','garage.js','garage.css','environment.js','maps.js','singapore.js','venues.js','trackside.js'].includes(file)?60:file.startsWith('assets/')?13:
+    ['paddock.js','world-run.js','world-road.js','world-sim.js','world-terrain.js','world-scene.js'].includes(file)?58:
+    file.startsWith('world-')||['vehicles.js','dynamics.js','sound.js','effects.js','lobby-ui.js'].includes(file)?57:
+    file==='driver.js'?59:file==='circuits.js'?48:
     file==='net-codec.js'?46:
-    ['environment.js','sound.js'].includes(file)?42:
-    32;
+    null;
+  assert(version,'missing expected version for '+file);
   const asset=file+'?v='+version;
   assert(html.includes(asset)&&serviceWorker.includes('/'+asset),'cache matches '+file);
 }

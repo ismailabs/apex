@@ -64,6 +64,12 @@ const Dynamics=(()=>{
     c.ay=-c.vl*(c.grip||0);
     c.steerAngle=wheelAngle(c.st,c.spd);
   }
-  return {profiles,telemetry,reset,wheelAngle};
+  // World-only collision envelopes. These never enter the selectable roster.
+  const street=Object.fromEntries([
+    ['sedan',5.02,1.96,1.53,1620],['suv',5.18,2.06,1.93,2340],['coupe',4.77,1.98,1.39,1550],
+    ['pickup',5.94,2.08,1.94,2580],['van',6.08,2.08,2.73,3150],['truck',9.4,2.53,3.72,8200],
+    ['lorry',16.48,2.55,4,22400],['coach',12.25,2.54,3.59,13200]
+  ].map(([id,length,width,height,mass])=>[id,{id,length,width,height,mass,inertia:mass*(length**2+width**2)/12}]));
+  return {profiles,street,telemetry,reset,wheelAngle};
 })();
 if(typeof module!=='undefined')module.exports=Dynamics;

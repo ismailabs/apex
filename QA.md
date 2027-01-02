@@ -1,3 +1,513 @@
+## Combined release v60 | 2 January 2027
+
+Tested the integrated 12-circuit renderer, 200 km Around the World solo drive and per-driver leaderboards against the v52 release at `734090f`. The earlier sections below include historical iterations. The current solo drive supersedes the previous World race and save options. The current public leaderboard uses one personal best per account and circuit. Saved attempts remain in private records.
+
+### Release checks
+
+- [x] Ran `tools/leaderboard-qa.js` with 1,000 additional laps and `tools/driver-db-qa.js` with the complete chain of driver migrations in disposable PostgreSQL. Verified profile ownership, name collisions, paint slots, 12 leaderboards, duplicate times, retained slower laps, ties, the top 50 and the caller's own place outside the cutoff. The old integration fixture had applied only the earlier migration. Updated both the database and browser fixtures to check the new ranking contract.
+- [x] Scanned 69,002 World road intervals, 88,813,862 triangles, 294,045 anchors, 1,358 poses and 258,122 seams across three detail levels. No holes, floating anchors or obstructions. The solo, flow, controls, incidents, layout, performance and moving checks passed. Confirmed civilian traffic, preserved old storage, solo restart, branch and summit travel, recovery and circuit AI on return.
+- [x] Checked local file launch and clean and upgrade service worker installs. Used an archive of the actual v52 Git commit for the upgrade. Both v60 installs cached 56 entries and loaded offline.
+- [x] The first run passed 122/123. The runner's screenshot directory was missing, so the multiplayer check stopped writing its lobby capture. Recreated the output directory and reran the full serial hardware suite without optional captures.
+- [x] Final hardware-backed run passed 123/123 with no skips in 286.2 s using `APEX_GPU=1 node --test --test-concurrency=1 tests/*.test.js`. The local two-peer coordinator passed collision, reconnect, results and rematch checks. Send/receive rates were 80/82 Hz for the host and 82/81 Hz for the guest.
+- [x] `tools/driver-qa.js` passed with a disposable database, simulated sign-in, the real game UI, 180 paint combinations, per-driver rankings, account and screen changes, keybindings, split play and cameras. The Supabase dry run selected only `20270101082205_leaderboard_personal_bests.sql` with no seeds or roles.
+
+### Circuit frame measurements
+
+Edge 159.0.4402.78 using Intel UHD Graphics 0x8A56, ANGLE D3D11, 1366 × 768, DPR 1 on the 60 Hz PC. Used the interactive loader, both mirrors and automatic shadows. Each row uses five opening seconds followed by 45 measured seconds. Grid and split both have 32 cars. Singapore uses Night Rain. Classic and Silverstone use Sunny. Times are milliseconds except the last column. GPU p95 is sampled every 30 rendered frames. Fallback excludes the intentional Cinematic 30 FPS cap.
+
+| Circuit | View | Mode | Frames | FPS | p50 | p95 | p99 | Worst | GPU p95 | Load | Fallback s |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| singapore | solo | Adaptive | 2638 | 58.6 | 16.7 | 17 | 33 | 350.3 | 14.26 | 9877 | 0.0 |
+| singapore | grid | Adaptive | 2547 | 56.6 | 16.7 | 17.1 | 33.4 | 333.1 | 16.61 | 5352 | 0.0 |
+| singapore | split | Adaptive | 2518 | 55.9 | 16.7 | 33.2 | 33.8 | 117.9 | 16.47 | 515 | 0.0 |
+| classic | solo | Adaptive | 2669 | 59.3 | 16.7 | 16.8 | 17.4 | 166.5 | 13.09 | 2617 | 0.0 |
+| classic | grid | Adaptive | 2694 | 59.9 | 16.6 | 16.9 | 17.2 | 35.1 | 13.14 | 352 | 0.0 |
+| classic | split | Adaptive | 2545 | 56.5 | 16.7 | 17.3 | 49.3 | 300 | 16.86 | 319 | 0.0 |
+| silverstone | split | Adaptive | 2630 | 58.4 | 16.7 | 17 | 33.3 | 66.5 | 15.17 | 10608 | 0.0 |
+| silverstone | split | Performance | 2628 | 58.4 | 16.7 | 16.9 | 33.4 | 116.5 | 14.76 | 108 | 0.0 |
+| silverstone | split | Cinematic | 1337 | 29.7 | 33.3 | 33.5 | 49.8 | 183.3 | 22.21 | 2859 | 0.0 |
+
+### Moving World measurements
+
+1280 × 720, cockpit, mirrors enabled, automatic quality. The test relocates the car to each station, then drives at least 750 m. Cold is the longest of the first eight frames after relocation. The remaining columns exclude those eight. Times are milliseconds. Abrupt jumps between regions were expensive. The largest cold interval was 1.17 s. The worst subsequent interval was 133.2 ms in the city. No forced recoveries.
+
+| Start m | Frames | FPS | p50 | p95 | p99 | Worst | Cold | Recoveries |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 380 | 900.0 | 59.8 | 16.7 | 16.9 | 17.3 | 49.7 | 149.7 | 0.0 |
+| 4180 | 794.0 | 60.0 | 16.7 | 16.9 | 17.3 | 33.2 | 366.3 | 0.0 |
+| 7820 | 2138.0 | 57.9 | 16.7 | 17.1 | 33.5 | 133.2 | 516.0 | 0.0 |
+| 79000 | 546.0 | 51.3 | 16.7 | 33.4 | 34.9 | 50.4 | 1115.6 | 0.0 |
+| 128440 | 1414.0 | 58.7 | 16.7 | 17.3 | 33.3 | 66.4 | 799.1 | 0.0 |
+| 179200 | 841.0 | 57.8 | 16.7 | 17.1 | 33.9 | 116.2 | 1165.2 | 0.0 |
+| 184260 | 941.0 | 59.8 | 16.6 | 17.4 | 17.9 | 33.5 | 782.6 | 0.0 |
+
+These results include occasional long frames and do not guarantee locked refresh. Short stationary World probes ranged down to 40.6 FPS during first load. Phones, gamepads and other viewport sizes used browser emulation. The tests used a local multiplayer coordinator, simulated account sign-in and a real peer connection on this PC. Physical devices, separate networks and interactive Google sign-in were not exercised. Logs and captures stay outside the repo in the local apex-release-qa-v60 folder.
+
+## Circuit graphics v60 – local qualification
+
+This work covers the 12 existing circuits only. The baseline is a full working copy at `734090f` including the pre-existing, uncommitted changes. The circuit data and art reference register is in [CIRCUIT-REFERENCES.md](CIRCUIT-REFERENCES.md). Local audit logs, before/after images, the file digest manifest and the baseline copy are under `%USERPROFILE%/apex-circuit-qa-734090f`. The capture directory and test databases stay outside the release.
+
+### Driver controls and rendering
+
+- Open **Settings → Graphics**. Adaptive starts at the detected device tier and follows browser refresh when it can. Performance starts at Low. Cinematic targets 30 FPS. The 120 Hz simulation, automatic gears and network cadence are independent.
+- **Advanced Graphics** stores circuit choices under `apexCircuitGraphics1`. Load-time texture detail and filtering update on the next load. Rendering scale, dynamic resolution, frame cap, monitor, distance, scenery motion, anti-aliasing, shadows, reflections, ambient contact shading, shafts, bloom, field of view, rain, spray, blur and wet rays are local. Temporary protection has separate state. Individual Off choices take precedence.
+- The default 70% shutter blends restrained movement at city speeds into stronger peripheral streaks on fast straights. It uses speed in km/h with a smooth cap at 310, camera travel, viewing direction and elapsed time. The centre, nearby cockpit geometry, board and car masks protect detail. Each driver has independent motion state. Mirrors, lens droplets and HUD are composed separately. Reduced motion and 0% suppress camera blur. Keep the rolling wheels and steering animations. An extra radial wheel pass would make steering less clear.
+- The main renderer remains WebGL on Three.js r128 with classic scripts. Mesh detail, instancing, area culling, repeated geometry, crossed foliage, timed animation and painted surfaces carry the scene. Standard materials with per-vertex finish separate glass, brushed alloy and masonry. Asphalt shading uses track-distance coordinates, tyre wear and a precomputed sky visibility field. The pavement remains flat against the original physics surface.
+- The offline lighting bake uses triangle rays. The optional live effect intersects up to eight nearby scenery bounds on wet fragments. It is a limited software shader effect. The ordinary wet reflection camera remains independent. Screen-space reflection samples use the upper reflection tiers. Reduced detail and unavailable WebGL 2 fall back to ordinary rendering. No system clock changes, engine migration, frame generation or new motion capture.
+
+### Reference hardware and timing method
+
+Edge 159.0.4402.78, ANGLE Intel UHD Graphics 0x8A56, D3D11, driver 30.0.100.9864, 1366 × 768 at 60 Hz, DPR 1. Headless hardware-backed browser on the PC. These are browser animation intervals, including both views, HUD, shadow, lens, mirror and post passes. They are not physical panel scanout measurements. Timings are milliseconds. CPU p95 covers the render function. GPU p95, where present, is an asynchronous WebGL timer sample every 30 draws. A dash means unavailable or unmeasured. Geometry, texture and program counts are resource indicators, not VRAM usage.
+
+**Read the tables** using Sunny for Classic and Night Rain for Marina Bay. The starting cars were Evija and Nevera R. Solo has one driver, grid has 32 cars and one view, split has 32 cars and two views. L/M/H/E/U denote Low through Ultra, followed by drawing-buffer width and seconds of use including the opening segment. Heights follow the viewport ratio with integer rounding. States shorter than 100 ms are omitted from the detail column. Fallback excludes intentional Cinematic pacing.
+
+### Before and first implementation pass
+
+The original audit used synchronous initialization and automatic graphics. The reported first interval could include shader preparation. Samples used approximately 60 seconds following a nominal four-second opening interval. The implementation audit used the interactive loader, both cockpit mirrors where applicable, Low shadows, a separate opening five seconds and at least 60 seconds of subsequent racing. Both ran on the same PC with fixed race setup and AI input in the player slots. These are separate sessions. Changes in load path, warm caches and active quality prevent attributing any FPS difference to a single effect.
+
+
+| Scene | Mode | View | Load / first | Start p95 | FPS | p50 | p95 | p99 | Worst | CPU p95 | GPU p95 | Fallback s | Detail and resolution |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| singapore | Original | solo | 693 / 4179 | 4179.1 | 59.2 | 16.7 | 16.9 | 17.3 | 216.5 | 8.9 | — | 0.0 | L1120 17.4s · M1344 4.9s · M1366 12.3s · H1366 12.3s · E1366 14.7s · U1366 3.5s |
+| singapore | Original | grid | 2577 / 5557 | 5561.2 | 56.3 | 16.7 | 16.9 | 33.3 | 1248.7 | 10.2 | — | 0.0 | U1366 6.0s · L1120 14.7s · M1344 8.1s · M1366 22.6s · H1366 12.3s · E1366 1.2s |
+| singapore | Original | split | 141 / 1046 | 66.5 | 52.4 | 16.7 | 33.3 | 50.1 | 482.8 | 19.3 | — | 0.0 | E1366 1.8s · L1366 0.2s · L918 56.4s · M1102 6.4s |
+| classic | Original | solo | 263 / 1702 | 16.8 | 58.6 | 16.7 | 16.9 | 17.3 | 616 | 9.3 | — | 0.0 | M1102 7.4s · M1238 4.9s · M1366 12.3s · H1366 12.3s · E1366 28.3s |
+| classic | Original | grid | 38 / 77 | 17 | 53.6 | 16.7 | 33.3 | 50.2 | 199.7 | 21.1 | — | 0.0 | E1366 55.1s · U1366 9.7s |
+| classic | Original | split | 52 / 156 | 33.4 | 52.9 | 16.7 | 33.3 | 49.9 | 116.3 | 21.9 | — | 0.0 | E1366 11.1s · H1366 41.4s · M1366 12.3s |
+| singapore | Adaptive | split | 12157 / 12242 | 66.6 | 32.3 | 33.2 | 50.3 | 132.8 | 366.2 | 38.2 | — | 34.5 | L918 3.8s · L840 4.9s · L762 4.9s · L684 4.9s · L655 46.6s |
+| singapore | Adaptive | grid | 670 / 701 | 66.2 | 31.6 | 33.2 | 50.1 | 166.7 | 745.4 | 31.8 | — | 36.5 | L1120 3.8s · L1024 5.3s · L929 4.9s · L834 4.9s · L739 46.2s |
+| singapore | Adaptive | solo | 3849 / 3969 | 17.4 | 59.4 | 16.7 | 16.9 | 17.2 | 83.3 | 8.9 | — | 0.0 | L1120 13.7s · M1366 52.5s |
+| singapore | Performance | split | 440 / 470 | 33.4 | 58.2 | 16.7 | 16.9 | 33.3 | 166.6 | 16.6 | — | 0.0 | L918 66.2s |
+| singapore | Performance | grid | 368 / 392 | 33.3 | 59.8 | 16.7 | 16.9 | 17.1 | 50 | 9.8 | — | 0.0 | L1120 51.4s · L1024 14.8s |
+| singapore | Performance | solo | 328 / 351 | 16.9 | 60.1 | 16.7 | 16.8 | 17 | 17.4 | 8.8 | — | 0.0 | L1120 66.2s |
+| singapore | Cinematic | split | 3199 / 3235 | 49.8 | 29.6 | 33.3 | 33.6 | 49.9 | 216.6 | 19.5 | — | 0.0 | M1366 64.7s |
+| singapore | Cinematic | grid | 495 / 523 | 33.6 | 29.9 | 33.3 | 33.7 | 49.3 | 132.8 | 10.9 | — | 0.0 | M1366 11.0s · H1366 53.8s |
+| singapore | Cinematic | solo | 530 / 553 | 33.5 | 29.9 | 33.3 | 33.7 | 33.9 | 149.8 | 7.6 | — | 0.0 | M1366 11.0s · H1366 53.9s |
+| classic | Adaptive | split | 2061 / 2098 | 16.8 | 59.9 | 16.7 | 16.8 | 16.9 | 50 | 10.8 | — | 0.0 | L918 66.3s |
+| classic | Adaptive | grid | 412 / 437 | 17 | 60 | 16.6 | 16.9 | 17.1 | 33.5 | 8.2 | — | 0.0 | L1120 11.2s · M1366 54.9s |
+| classic | Adaptive | solo | 343 / 364 | 16.9 | 60 | 16.7 | 16.8 | 17.1 | 33.5 | 7.6 | — | 0.0 | L1120 13.7s · M1366 52.5s |
+| classic | Performance | split | 315 / 342 | 33.2 | 59.9 | 16.7 | 16.8 | 16.9 | 33.4 | 11.5 | — | 0.0 | L918 66.3s |
+| classic | Performance | grid | 391 / 415 | 16.9 | 60.1 | 16.7 | 16.9 | 17.1 | 17.5 | 7.7 | — | 0.0 | L1120 66.2s |
+| classic | Performance | solo | 326 / 348 | 17 | 60 | 16.6 | 17.1 | 17.2 | 33.1 | 5.1 | — | 0.0 | L1120 65.5s |
+| classic | Cinematic | split | 1977 / 2012 | 33.6 | 29.9 | 33.3 | 33.7 | 33.8 | 216.4 | 16 | — | 0.0 | M1366 64.7s |
+| classic | Cinematic | grid | 138 / 169 | 33.7 | 29.8 | 33.3 | 33.7 | 33.9 | 249.7 | 10.5 | — | 0.0 | M1366 11.1s · H1366 54.0s |
+| classic | Cinematic | solo | 786 / 964 | 33.7 | 29.9 | 33.3 | 33.7 | 33.9 | 133.2 | 6.6 | — | 0.0 | M1366 13.5s · H1366 51.4s |
+
+
+### Regression checks
+
+- [x] Keep the original working copy for measurement and compare the six route runtime files, three route QA tools, preview and route tests against their SHA-256 manifest.
+- [x] Load, drive and change cameras in 216 combinations with `node tools/circuit-audit.js matrix`. This first sweep used direct initialization and five draws per scene. Cold shader preparation is included. Do not use those short samples for FPS claims.
+- [x] Check settings reachability at 640 × 360, 844 × 390, 1024 × 560, 1366 × 768 and 2560 × 1080, including keyboard Off, saved mode, reset and the original route menu. Test 0, 70 and 100% blur with a stationary and moving split driver at 0, 60, 150, 200, 250 and 310 km/h and reverse roles. Check cuts, reset, pause and reduced motion.
+- [x] Test the ray switch at eleven stationary Marina Bay locations. Eight produced visible differences, totalling 17,751 pixels with summed RGB change above three. Two identical Off frames produced zero differences. The largest difference was 9,800 pixels near 420 m. Keep this deliberately subtle effect opt-in.
+- [x] Run `tools/circuit-laps.js` through Playwright. All 36 accelerated laps ended with every driver completing all 64 sampled sectors. 780 valid finishes, zero resets and no lost contexts. Include both full 32-car views. The Nürburgring run traversed the complete road.
+- [x] Run `node tools/scenery-qa.js --laps`. All 28 sampled laps passed across the 12 venues, including repeated visits to Singapore and Shanghai at different detail tiers, with cockpit, chase and rear view.
+- [x] Run `node tools/camera-qa.js` and `node tools/tunnel-qa.js`. Camera switches added zero shader programs. The portal checks passed in dry and wet conditions.
+- [x] Run `node tools/file-qa.js` and `node tools/cache-qa.js` with the saved v59 source. Direct file entry and restart, upgrade and new v60 installation passed. Each offline run loaded the garage from 56 cached entries.
+- [x] First serial suite with hardware acceleration enabled passed 120/122. Both failures were missing globals when the shader loader ran alone. Guarded the optional circuit state in the loader and reran the affected tests, 34/34 passed. The two-peer coordinator exercised real WebRTC, temporary network loss, synchronized racing, updated paint, results and rematch.
+
+### Additional qualification
+
+- [x] Full default `node --test tests/*.test.js` passed 121/122 in 527 s. The multiplayer E2E script timed out after 30 seconds waiting for its local one-lap race to start. With hardware acceleration and `--test-concurrency=1`, all 122 passed in 333 s. The startup timeout matters on this memory-constrained machine. Serial testing avoids concurrent games competing for resources.
+- [x] Rechecked the conditions UI, both mirrors, storm behaviour and 72 circuit/weather pairings. The previous menu test assumed the 12 circuits started the list. Updated the test to check the existing route entry followed by the existing circuit order. The rendering audit still selects only circuit IDs.
+- [x] Exercised unsupported WebGL features, framebuffer allocation failure, shader link failure and a real WebGL context loss/restore. Early fault injection affected Three's own checks. Narrowed the test to inject at the circuit pass. Repeated the controls, persistence, protection, motion, rays and recovery checks successfully.
+- [x] Tested local WebRTC data channels with 2, 4, 6, 8 and 8 simulated participants. In that order, the 240-frame captures averaged 60.1, 56.0, 57.9, 59.5 and 59.5 FPS. The p95/p99 pairs were 16.9/17.2, 33.1/33.3, 17.9/33.4, 17.1/18.9 and 16.8/18.0 ms. The simulation ran at 119.8–120.4 Hz. The harness's Medium label refers to the legacy option. These circuit runs used Adaptive. No physical second device, cross-network test or public release.
+- [x] Verified the saved route settings and original behaviour in fresh sessions and after heavy circuit use. In the wet route check the reflection target was 384 × 216 in both cases. Both drivers' blur and the experimental box count were zero. The active circuit flag was false. Route data, mode and UI remain on the original implementation.
+
+### Short frame tests
+
+`node tools/circuit-frames.js` at 1280 × 720 with mirrors and Low shadows. These six-second samples are sensitive to warm-up. The long runs below give more representative pacing. Drawing dimensions are end-of-sample values.
+
+| Venue | Mode | View | End tier | Buffer | FPS | p50 | p95 | p99 | Worst | Warmup worst |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| singapore | Performance | solo | L | 1049 × 590 | 60.1 | 16.7 | 16.8 | 17 | 17 | 83.3 |
+| singapore | Performance | split | L | 787 × 442 | 51.2 | 16.7 | 33.2 | 50 | 366.3 | 66.6 |
+| singapore | Adaptive | solo | L | 1049 × 590 | 59.2 | 16.7 | 16.9 | 33.2 | 33.4 | 17.1 |
+| singapore | Adaptive | split | L | 787 × 442 | 36.5 | 17 | 50.1 | 99.9 | 166.6 | 50.2 |
+| singapore | Cinematic | solo | M | 1280 × 720 | 29.5 | 33.3 | 34.5 | 50.1 | 66.4 | 50.1 |
+| singapore | Cinematic | split | M | 1171 × 658 | 26.2 | 33.3 | 50 | 232.8 | 316.4 | 83.6 |
+| classic | Performance | solo | L | 1049 × 590 | 60.1 | 16.6 | 16.9 | 17 | 17.2 | 66.6 |
+| classic | Performance | split | L | 860 × 484 | 52.9 | 16.7 | 16.9 | 49.9 | 416.4 | 83.3 |
+| classic | Adaptive | solo | L | 1049 × 590 | 59.2 | 16.7 | 16.8 | 33.3 | 50.5 | 33.5 |
+| classic | Adaptive | split | L | 860 × 484 | 59.6 | 16.6 | 16.8 | 17.3 | 33.4 | 33.3 |
+| classic | Cinematic | solo | M | 1280 × 720 | 29.4 | 33.3 | 33.6 | 50 | 133.3 | 49.9 |
+| classic | Cinematic | split | M | 1280 × 720 | 30 | 33.3 | 33.6 | 33.7 | 33.7 | 33.9 |
+
+### Extended drive and repeated changes
+
+The Adaptive endurance run included 24 starts, 23 changes, a five-second opening segment and 50 seconds of measured racing per start. Two passes used the same setup and circuit order. All used 32 cars with cockpit mirrors and automatic shadows. Singapore, Monaco, Suzuka, Nürburgring, Shanghai and COTA used Night Rain. All other venues used Sunny. The test sampled 65,442 sustained frames. First corner detection uses the first absolute curvature above 0.004 per metre after 100 m and took 6.98–15.80 s. Corner timing was added after the two initial pilot runs.
+
+All 24 stints completed without a crash or context loss. **8/24** met all three checks of at least 58 FPS, p95 ≤ 18.5 ms and p99 ≤ 33.4 ms. **18/24** had at least one sustained interval above 100 ms. Silverstone split was slow on both visits. Several stalls occurred near the same sections of Suzuka and Silverstone. This evidence does not isolate shader, CPU scheduling or GPU stalls. Repeatedly reducing pixel count alone did not restore full speed. The renderer reported 279–751 geometries, 57–120 textures and 80–116 programs across different venues and car pools. Compare fixed setups separately to judge retention.
+
+| Scene | Mode | View | Load / first | Start p95 | FPS | p50 | p95 | p99 | Worst | CPU p95 | GPU p95 | Fallback s | Detail and resolution |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| singapore | Adaptive | split | 10502 / 10707 | 49.9 | 51.8 | 16.7 | 33.4 | 50 | 199.4 | 25.4 | 21.37 | 0.0 | L918 3.7s · L840 29.0s · L762 4.8s · L684 17.4s |
+| classic | Adaptive | grid | 2927 / 2970 | 33.4 | 58.9 | 16.7 | 17 | 33.2 | 183.2 | 12.7 | 13.18 | 0.0 | L1120 15.9s · L1024 29.0s · M1366 10.2s |
+| monaco | Adaptive | split | 5637 / 5681 | 35.1 | 41.3 | 16.8 | 33.5 | 49.9 | 216.9 | 22.7 | 17.56 | 21.8 | L918 3.8s · L840 4.8s · L762 4.9s · L684 4.8s · L655 36.6s |
+| spa | Adaptive | split | 3122 / 3160 | 33.8 | 58.1 | 16.7 | 17.1 | 33.4 | 83.2 | 19.1 | 16.37 | 0.0 | L918 14.0s · L840 41.0s |
+| suzuka | Adaptive | grid | 3711 / 3741 | 16.8 | 56.7 | 16.7 | 17.1 | 33.6 | 366.3 | 12.8 | 13.61 | 0.0 | L1120 23.4s · M1366 29.0s · M1249 2.6s |
+| silverstone | Adaptive | split | 3793 / 3849 | 83.2 | 39.1 | 17 | 33.9 | 66.6 | 199.7 | 28.6 | 23.51 | 22.0 | L918 3.8s · L840 4.8s · L762 4.8s · L684 4.8s · L655 36.7s |
+| nurburgring24h | Adaptive | split | 4184 / 4216 | 33.4 | 58.9 | 16.7 | 16.9 | 33.2 | 81.9 | 15.1 | 13.74 | 0.0 | L918 23.6s · L840 31.4s |
+| sepang | Adaptive | grid | 2139 / 2167 | 18.1 | 59.8 | 16.6 | 16.9 | 17.2 | 66.5 | 9.8 | 14.57 | 0.0 | L1120 15.9s · M1366 39.1s |
+| shanghai | Adaptive | split | 3425 / 3458 | 17.1 | 57.2 | 16.7 | 17 | 33.4 | 399.4 | 16.6 | 14.57 | 0.0 | L918 38.1s · L840 16.9s |
+| bahrain | Adaptive | split | 2157 / 2189 | 17.3 | 59.9 | 16.6 | 16.8 | 17 | 49.9 | 12.6 | 13.61 | 0.0 | L918 55.0s |
+| cota | Adaptive | grid | 3073 / 3100 | 17.1 | 53.6 | 16.7 | 33.2 | 66.4 | 349.3 | 17.3 | 13.85 | 0.0 | L1120 11.0s · M1366 21.8s · M1249 4.8s · L929 4.9s · L834 4.8s · L739 7.6s |
+| interlagos | Adaptive | split | 2069 / 2099 | 34.1 | 57.6 | 16.7 | 17.2 | 33.6 | 100.2 | 17.4 | 15.19 | 0.0 | L918 28.5s · L840 26.6s |
+| singapore | Adaptive | split | 3299 / 3330 | 33.2 | 57.6 | 16.7 | 17 | 33.6 | 117.5 | 16.8 | 15.94 | 0.0 | L918 40.5s · L840 14.5s |
+| classic | Adaptive | grid | 1602 / 1629 | 18.3 | 59.1 | 16.7 | 16.9 | 17.5 | 299.7 | 10.4 | 13.79 | 0.0 | L1120 13.5s · M1366 41.5s |
+| monaco | Adaptive | split | 4908 / 4948 | 33.4 | 59.1 | 16.7 | 17 | 33.2 | 49.9 | 17.4 | 16.57 | 0.0 | L918 55.0s |
+| spa | Adaptive | split | 2871 / 2901 | 17.1 | 49.2 | 16.7 | 33.5 | 66.7 | 416.5 | 24.7 | 21.62 | 0.0 | L918 37.6s · L840 4.8s · L762 4.9s · L684 7.6s |
+| suzuka | Adaptive | grid | 5231 / 5281 | 17.7 | 50.9 | 16.7 | 33.3 | 66.7 | 466.5 | 18.7 | 12.98 | 0.0 | L1120 18.3s · L1024 14.6s · L929 14.5s · L834 7.6s |
+| silverstone | Adaptive | split | 5893 / 6081 | 66.7 | 38 | 17 | 49.1 | 83.1 | 528.1 | 30.1 | 20.95 | 22.2 | L918 4.1s · L840 4.8s · L762 4.8s · L684 4.8s · L655 36.4s |
+| nurburgring24h | Adaptive | split | 3720 / 3755 | 33.3 | 57.4 | 16.7 | 17.1 | 33.4 | 382.1 | 16.3 | 13.14 | 0.0 | L918 52.1s · L840 2.9s |
+| sepang | Adaptive | grid | 2191 / 2216 | 33 | 58.6 | 16.6 | 17.1 | 33.3 | 83.3 | 13.8 | 15.27 | 0.0 | L1120 15.9s · M1366 21.7s · M1249 17.4s |
+| shanghai | Adaptive | split | 3638 / 3700 | 33.4 | 57.7 | 16.7 | 17.1 | 33.6 | 249.5 | 17.2 | 16.15 | 0.0 | L918 38.1s · L840 16.9s |
+| bahrain | Adaptive | split | 1622 / 1650 | 33.6 | 55.8 | 16.7 | 32.6 | 49.8 | 100.2 | 19.2 | 19.16 | 0.0 | L918 54.6s · L840 0.5s |
+| cota | Adaptive | grid | 3382 / 3409 | 16.8 | 56.7 | 16.7 | 17.1 | 34.6 | 482.8 | 11.5 | 12.1 | 0.0 | L1120 11.3s · L1024 9.9s · L929 33.8s |
+| interlagos | Adaptive | split | 2698 / 2724 | 18.4 | 56 | 16.7 | 18.7 | 49.8 | 116.6 | 18.7 | 17.07 | 0.0 | L918 40.0s · L840 4.8s · L762 10.1s |
+
+### Wet effects and recovery
+
+The first seven rows are one-at-a-time changes during a 14-second Marina Bay split sample after five opening seconds, followed by three 60-second split repeats, two single-view repeats and four 60-second Cinematic checks. Low shadows were requested except in the shadow-off run. This order warms caches, so differences between rows cannot be added together. The mirror and postprocessing experiments indicate where a frame can be saved. The experimental wet ray option remained inactive throughout that particular split run because the headroom test failed. The stationary pixel comparison above forced the stable state to exercise the shader.
+
+The initial measurement harness tried to locate the corner before the course was initialized. Repeated the profiling with that lookup after track selection. The first two wet sessions kept the earlier fallback timer. The updated protection waits at least 21.6 seconds and requires three consecutive windows with spare rendering time before retrying full refresh. Tests verify that a slow scene cannot escape fallback solely through elapsed time. On the integrated GPU, Cinematic now stays on the same colour buffer format during automatic recovery. The large first-frame numbers in a cold browser include loading. Browser measurements do not guarantee a stall-free run.
+
+| Scene | Mode | View | Load / first | Start p95 | FPS | p50 | p95 | p99 | Worst | CPU p95 | GPU p95 | Fallback s | Detail and resolution |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| singapore | Adaptive | split | 17062 / 17195 | 83.3 | 33.6 | 33.1 | 66.1 | 83.3 | 190.7 | 43 | 24.88 | 0.0 | L918 3.8s · L840 4.9s · L762 4.9s · L684 4.8s · L655 0.6s |
+| singapore | Adaptive noShadow | split | 698 / 742 | 50.4 | 36.2 | 17 | 50 | 133.2 | 285.4 | 35.8 | 31.94 | 0.0 | L918 3.8s · L840 4.9s · L762 4.8s · L684 4.9s · L655 0.6s |
+| singapore | Adaptive noMirror | split | 180 / 208 | 33.7 | 42.7 | 16.7 | 35.1 | 100 | 265.2 | 27.5 | 22.88 | 0.0 | L918 3.8s · L840 4.8s · L762 4.8s · L684 4.8s · L655 0.7s |
+| singapore | Adaptive noReflection | split | 194 / 246 | 50.2 | 46 | 16.7 | 33.8 | 50 | 233 | 31 | 19.2 | 0.0 | L918 3.8s · L840 4.8s · L762 9.7s · L684 0.7s |
+| singapore | Adaptive noBlur | split | 160 / 188 | 34.7 | 46.8 | 16.7 | 34.3 | 67 | 116.5 | 30.2 | 20.03 | 0.0 | L918 3.8s · L840 4.8s · L762 4.8s · L684 5.5s |
+| singapore | Adaptive noPost | split | 122 / 153 | 33.3 | 56.7 | 16.7 | 32.8 | 33.5 | 49.9 | 20.6 | 18.55 | 0.0 | L918 3.8s · L840 15.2s |
+| singapore | Adaptive rays | split | 326 / 354 | 49.9 | 52.3 | 16.7 | 33.3 | 48.3 | 251.4 | 24.7 | 25.85 | 0.0 | L918 3.9s · L840 4.8s · L762 10.4s |
+| singapore | Adaptive | split | 11199 / 11290 | 49.7 | 42.1 | 16.7 | 33.6 | 50.1 | 581.4 | 23.1 | 19.41 | 21.8 | L918 3.8s · L840 4.9s · L762 4.9s · L684 5.3s · L655 46.0s |
+| singapore | Adaptive | split | 345 / 380 | 33.4 | 55.3 | 16.7 | 33.2 | 34.7 | 216.4 | 20.1 | 18.23 | 0.0 | L918 3.8s · L840 7.2s · L762 26.6s · L684 14.5s · L655 12.9s |
+| singapore | Adaptive | split | 359 / 390 | 48.8 | 35.4 | 33.2 | 35.9 | 83.3 | 282.9 | 28.2 | 32.82 | 34.6 | L918 3.8s · L840 4.8s · L762 4.9s · L684 4.8s · L655 46.7s |
+| singapore | Adaptive | grid | 14841 / 15198 | 66.4 | 43 | 16.7 | 33.6 | 66.6 | 216.4 | 21.4 | 21.04 | 21.7 | L1120 3.8s · L1024 4.9s · L929 4.8s · L834 9.7s · L739 41.9s |
+| singapore | Adaptive | solo | 610 / 656 | 18.3 | 59.2 | 16.7 | 16.9 | 18.2 | 167 | 10.1 | 13.43 | 0.0 | L1120 20.7s · M1366 44.3s |
+| singapore | Cinematic | grid | 10885 / 11081 | 49.9 | 29.7 | 33.3 | 33.6 | 49.1 | 216.5 | 14.3 | 20.98 | 0.0 | M1366 65.0s |
+| singapore | Cinematic | solo | 462 / 485 | 33.6 | 29.9 | 33.3 | 33.6 | 33.9 | 166.1 | 10.3 | 17.98 | 0.0 | M1366 65.0s |
+| classic | Cinematic | grid | 2517 / 2546 | 33.6 | 30 | 33.3 | 33.7 | 48.1 | 83.2 | 11.5 | 19.94 | 0.0 | M1366 65.0s |
+| classic | Cinematic | solo | 347 / 368 | 33.6 | 29.8 | 33.3 | 33.7 | 33.9 | 249.8 | 9.3 | 16.22 | 0.0 | M1366 65.1s |
+
+### Final changes and targeted measurements
+
+**Low-resolution shadows.** A draw trace on the Sunny Silverstone grid found the full-resolution car bodies and off-screen trees in the depth pass. Over nine seconds, the shadow pass alone averaged 232,062 triangles per frame. Using the existing body and tyre silhouette during the small shadow pass, grouping oaks by area and culling distant stand details brought this to 32,870. The first main view went from 209,845 to 197,420. Mirrors went from 67,182 to 57,979 per frame. These are submission counts. The profiling wrapper adds CPU overhead. The replacement restores every visibility flag and the renderer function even when the depth draw fails. An injected exception exercised that exit path in a split session. The driver sees the normal car models.
+
+**Before the shadow change.** Silverstone used Sunny and 15-second samples. Suppressing one pass at a time showed the greatest gains with mirrors or shadows off. The game keeps both available. The next three rows tested Marina Bay Night Rain solo with rays off, on and off for 16 seconds each. On the middle run the wet shader received ray boxes on 1,173 frames. The GPU p95 increased to 13.28 ms from 12.47 and 11.90 ms in the two controls. The final stationary comparison found differences at 8 of 11 locations, totalling 17,567 changed pixels. The largest change was 9,773 pixels, and the two identical control frames agreed exactly. This measures the limited box intersection shader only. Keep it optional.
+
+| Scene | Mode | View | Load / first | Start p95 | FPS | p50 | p95 | p99 | Worst | CPU p95 | GPU p95 | Fallback s | Detail and resolution |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| silverstone | Adaptive | split | 10364 / 10572 | 66.7 | 34.6 | 17.4 | 65.8 | 83.3 | 282.3 | 41 | 22.84 | 0.0 | L918 3.8s · L840 4.8s · L762 4.8s · L684 4.8s · L655 1.7s |
+| silverstone | Adaptive noShadow | split | 257 / 328 | 66.7 | 47.4 | 16.7 | 33.9 | 66.6 | 99.9 | 31.5 | 18.26 | 0.0 | L918 3.8s · L840 4.8s · L762 4.8s · L684 6.6s |
+| silverstone | Adaptive noMirror | split | 3700 / 3733 | 49.9 | 51.3 | 16.7 | 33.3 | 50 | 233.4 | 26.7 | 19.69 | 0.0 | L918 3.8s · L840 4.8s · L762 4.8s · L684 6.5s |
+| silverstone | Adaptive noPost | split | 165 / 202 | 82.9 | 36.4 | 17 | 50.1 | 99.8 | 266.7 | 41.7 | 34.93 | 0.0 | L918 3.8s · L840 4.9s · L762 4.8s · L684 4.8s · L655 1.7s |
+| silverstone | Adaptive | split | 386 / 413 | 133.6 | 42.7 | 16.7 | 50 | 83.3 | 683.1 | 40.5 | 36.63 | 0.0 | L918 4.0s · L840 5.0s · L762 4.8s · L684 4.8s · L655 1.4s |
+| singapore | Adaptive | solo | 7113 / 7259 | 16.9 | 60.1 | 16.7 | 16.9 | 17.1 | 18.3 | 8.7 | 12.47 | 0.0 | L1120 13.4s · M1366 7.6s |
+| singapore | Adaptive rays | solo | 246 / 266 | 17 | 59.7 | 16.7 | 17 | 17.1 | 83.2 | 7.8 | 13.28 | 0.0 | L1120 11.0s · M1366 10.0s |
+| singapore | Adaptive | solo | 289 / 309 | 16.9 | 60.1 | 16.7 | 16.9 | 17 | 17.6 | 8.7 | 11.9 | 0.0 | L1120 11.0s · M1366 10.0s |
+
+**After the shadow and recovery changes.** Same 1366 × 768 hardware setup and interactive loader, automatic shadows, five opening seconds and 60 measured seconds per row. Sunny for Silverstone and Night Rain elsewhere. Both Silverstone repeats improved over the endurance averages of 39.1 and 38.0 FPS. The first still required 25 seconds of fallback. The second missed the 58 FPS target by 1.1 FPS. The Marina Bay split retest reached 57.6 FPS with a 133.1 ms hitch. Suzuka and COTA reached 60.0 and 59.5 FPS. The earlier long stalls at Suzuka did not recur in this sample. These are separate starts. Thermal, cache, operating system and memory differences can affect these results. A steady 60 FPS across every full split grid remains unverified.
+
+| Scene | Mode | View | Load / first | Start p95 | FPS | p50 | p95 | p99 | Worst | CPU p95 | GPU p95 | Fallback s | Detail and resolution |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| silverstone | Adaptive | split | 10364 / 10553 | 34.2 | 43.2 | 16.8 | 33.6 | 50.1 | 183.1 | 23.9 | 18.44 | 25.1 | L918 3.7s · L840 4.8s · L762 16.9s · L684 9.7s · L655 29.9s |
+| silverstone | Adaptive | split | 499 / 535 | 66.6 | 56.9 | 16.7 | 18 | 34.9 | 83.2 | 20.8 | 17.33 | 0.0 | L918 3.8s · L840 15.3s · L762 16.9s · L684 29.0s |
+| singapore | Adaptive | split | 10955 / 11148 | 33.9 | 57.6 | 16.7 | 17.9 | 33.5 | 133.1 | 17.6 | 16.65 | 0.0 | L918 24.0s · L840 41.1s |
+| suzuka | Adaptive | grid | 10578 / 10876 | 17 | 60 | 16.6 | 16.9 | 17.3 | 33.4 | 9.2 | 13.06 | 0.0 | L1120 13.2s · M1366 51.8s |
+| cota | Adaptive | grid | 2976 / 3005 | 17 | 59.5 | 16.7 | 17 | 17.8 | 100.1 | 10.8 | 13.55 | 0.0 | L1120 11.0s · M1366 54.0s |
+
+### Final verification record
+
+- [x] **Renderer and controls** — `node tools/circuit-controls.js` passed all eight groups on hardware. In the 12-load alternating split test, the second through sixth Singapore visits held at 219 geometries, 48 textures, 61 programs and one map callback. Each Classic visit used 228 geometries, 39 textures, 53 programs and two callbacks. Both used 32 car models. The wet pass reported 3,686,400 bytes of active colour and depth attachments. No circuit target survived a return home. The route matched fresh state after a heavy race, including resolution, shadow settings, view, step, saved settings and wet reflection size.
+- [x] **Circuit geometry** — `node tools/circuit-clearance.js` compares actual road data, AI lines, collision records and selected transformed scenery triangles with the pre-change working copy. The first check found a new broadleaf crown inside the margin at Sepang station index 83. Reduced the crown span using the local barrier and nearby road sections, leaving room for wind. Rechecked 12 venues at Low and High. The check covers static structure and crowd batches and instances. It excludes road ribbons, backgrounds, moving particles and vehicles. An existing intersection count includes signs, shoulders and decorations. The acceptance criterion is no new intersections relative to the baseline.
+- [x] **Hardware regression** — After adding the new protection test, one serial run passed 122/123 with the guest receiving 44 updates per second against a minimum of 45. Without concurrent diagnostic work the complete `APEX_GPU=1 node --test --test-concurrency=1 tests/*.test.js` run passed **123/123** in 258.3 s. The host sent/received 71/66 and the guest 65/71 updates per second. No thresholds were changed.
+- [x] **Software diagnosis** — The startup timeout from the default suite reproduced in a standalone SwiftShader multiplayer test. A focused Spa run took 42.9 s to reach the countdown. On detected CPU rasterizers, circuit Auto now limits the drawing buffer, avoids automatic shadow maps and prepares the visible grid in the covered frame instead of compiling every hidden model. The same start took 24.7 s at 640 × 360 internal resolution. Both local launch modes finished the subsequent test. Its host transmit sample missed the 45 Hz threshold at 34 Hz. Software rendering is separate from Intel GPU measurements.
+- [x] **Visual review** — Saved matching start, braking and high-speed captures in both views for the original 12 circuits, plus review sheets for four game stations per circuit. The latter use 60 m/s, forward velocity aligned to the road, and five consecutive camera updates. The first pass had an incorrect chase heading in the test setup. Corrected it and regenerated the sheets. Inspected all 12 venues. Corrected outward-facing lettering below the Suzuka crossing and faded distant buildings before the rainy far plane in Shanghai and Interlagos. Verified the corrected lettering and skyline in new cockpit and chase captures. The artwork remains procedural. Onboard links and indexed references support art direction. Full playback and close photographic matching of every external source remain unverified.
+- **Coverage limits** — The 60 Hz PC is the measured hardware. Smaller and ultrawide sizes are emulated browser viewports. Physical phones, high-refresh panels, discrete GPUs, real gyro hardware, separate networks and production hosting were outside the physical validation. Display pacing follows browser callbacks. No software setting changes a monitor's physical refresh rate.
+
+### Closing checks on the final local build
+
+- [x] **216 of 216 combinations** passed the last hardware-backed matrix. Verified all 12 circuit IDs × six conditions × three modes with four locations and two views per sheet, giving 1,728 driving frames. The local viewer at `%USERPROFILE%/apex-circuit-qa-734090f/circuits.html` opens those sheets and the 72 original/Adaptive development pairs. Verified image decoding and page width at 640 and 1366 pixels.
+- [x] **Geometry comparison** passed all 24 builds. A geometry-type comparison flagged a Silverstone tree after batching changed its Three.js class label. Switched the test to compare transformed triangle coordinates. This also exposed the original loader reusing Low terrain at High quality, so the verifier now forces both versions to rebuild and checks their actual tier. Across 2,863,688 triangles in the new scenes, both versions had the same 4,980 distinct triangle and road-section intersections and no new ones. The original road and AI data and collision records agreed.
+- [x] **36 of 36 accelerated races** passed again. All 780 drivers finished, with 64 sectors covered, no resets and no context loss. Direct file launch and offline cache installation passed again with 56 entries for both the v59 upgrade and clean v60 installation. All 11 files in the protected route manifest matched their original hashes.
+- [x] **Standalone SwiftShader multiplayer** passed the final isolated rerun with the original startup limits. The host sent/received 65/56 updates per second and the guest 58/67. The default parallel suite was not repeated after the fixes. Use the final 123/123 hardware-backed serial suite for the complete regression result.
+
+## Around the World | v58 solo drive
+
+The new drive replaces the v57 mode selector, saved journeys and destination picker described in the historical reports below. Pick **Around the World → New drive** to start at Sunrise Coast. The minimap, distance remaining, time, altitude, speed, dynamic weather and civilian traffic remain. There is no saved driving progress. Old local journey slots are left untouched.
+
+- [x] Restrict World to one player at both model loading and grid creation. Keep circuit settings, multiplayer and split-screen selection independent.
+- [x] Remove the route preview, mode, difficulty, weather selector, Continue, sign-in reminder, save and replacement prompts, position, GPS dialog and shortcut, location strip and incident notices. Keep the impact effects and physical recovery.
+- [x] Remove both checkered lines and overhead signs, the summit arch and associated collision fixtures. Resume ordinary lane paint through both endpoints. Preserve directional signs at the forks.
+- [x] Check fresh launch, restart, old storage, map changes, controls, impacts, small screens, ultrawide, summit and continued driving.
+
+**Local checks** — 115/115 tests passed with no skips in 296.18 s using `APEX_GPU=1 node --test --test-concurrency=1 tests/*.test.js`, including the local coordinator, WebRTC recovery and rematch. The PWA test was repeated after the final asset versions changed.
+
+`node tools/world-qa.js solo` started with AI selected on a circuit and old data in both journey slots. Only one car model was assigned, civilian vehicles remained active, and both New drive and Restart returned to 200.0 km. The G key did not open a dialog. Both old entries stayed unchanged through a reload. Classic returned to 32 cars with position visible. The harness rejects unexpected browser dialogs. Captures are under `%TEMP%\apex-qa\world\solo-v58`.
+
+`controls` checked simulated steering, brakes, rear view, cockpit and disconnect. The player hit a sedan that took damage, and the message area remained empty. `incidents` covered fire, smoke, sound, mute and three physical recoveries. `flow` checked the 25 branches, remaining distance, reset, avalanche, ascent, results, Keep Exploring and return to Classic. `layout` checked garage, picker and HUD from 640×360 to 2560×1080. The two-view rendering probe reported p50/p95/p99 of 16.6/19.5/26.6 ms at 1024×560 and 16.5/27.0/63.7 ms at 1280×720, both at 248 calls and 620,616 triangles. The latter had a 450.4 ms spike. World remains single-player only.
+
+- [x] `node tools/file-qa.js` confirmed direct launch with the circuit selector set to AI. `node tools/cache-qa.js` with the previous v57 source checked an upgrade and fresh v58 install. Both cached 53 files and started the 200 km drive offline.
+- [x] `node --max-old-space-size=4096 tools/world-geometry-qa.js` checked 69,002 intervals, 88,813,862 triangles, 294,045 anchors, 1,358 poses and 258,122 seams across all detail levels. Zero holes, floating anchors or obstructions. Endpoint tests also probe the former fixtures on both shoulders.
+- [x] `node tools/world-qa.js city-grid` now measures one driver with civilian traffic through Dubai. Edge 159.0.4402.78, Intel UHD Graphics 0x00008A56, D3D11, 1280×720, cockpit with mirrors. After eight warmup draws, 1,203 samples averaged 59.9 fps over 750.47 m. Full-frame p50/p95/p99 were 16.7/16.9/17.2 ms. Peak 358 calls and 515,334 triangles, worst 33.3 ms, no capped draws or recoveries. The scripted relocation took up to 965.7 ms in the cold sample. No console or WebGL errors in the World browser checks. No physical phone or controller test, deployment or database changes.
+
+## Around the World | Master Execution Checklist (v56–v57 history)
+
+The new objective replaces the v55 scenery and opponent contact rules below. Keep the current uncommitted project, circuit physics and IDs, nine-field network format, classic scripts, r128, CommonJS and 120 Hz simulation. Work locally. No publication, account changes, database writes or bundled reference assets.
+
+### Inspection
+
+- [x] Read project rules, status, callers, prior QA, v55 review gallery, eleven requested captures and performance logs. The tests rewarded pass-through props and damage to rivals. The images show coarse road noise, intersecting paint, repetitive glazing, rigid foliage, tiny traffic and hard mountain facets. The clock also reverses after the desert. Epic and Ultra both exceeded 66 ms at p95 on the earlier grid run.
+
+### Phase 1 | Local playtest build
+
+- [x] Reorder the departure into clear golden Sunrise Coast, straight Golden Strait Bridge and flat inland Dubai Downtown. Remove city water, boats and shoreline. Connect right-angle blocks, T and four-way junctions, sidewalks, plazas and a stepped Burj Khalifa. Match both signal directions, stop bars and pedestrian paint to traffic logic.
+- [x] Survey widths of two-way roads and divided boulevards. Preserve continuous surfaces, distance, safe merges, altitude, start, summit and return. Check all road and terrain boundaries, objects, clearances and moving geometry.
+- [x] Generate filtered, tiled aggregate, wear, repair lines, roughness, bump and light response in memory. Smooth four-metre roadside terrain, ground materials, layered rock and distant haze. Instance shared detail and release owned assets.
+- [x] Use the same spatial anchors for solid buildings, trees, rock, cliffs, monuments, pylons and breakable furniture. Test impulses, sparks, breakage, deck and flight clearance, shallow drag, splash and deep recovery. No player damage, pursuit, elimination or incident save loss.
+- [x] Protect all race cars from civilian damage, spin, launch and fire. Check passes, queues, civilian mass, crumple, debris, smoke, fire and recovery. Validate grades, jumps, suspension and landing feedback.
+- [x] Model real-scale sedans, coupes, pickups, SUVs, vans, lorries and coaches with wheels, lighting, glazing and fleet markings. Increase useful traffic detail and density at landmarks and reduce it on exposed climbs.
+- [x] Advance route, simulation and cache versions together. Check save validation, direct file launch, offline cache, controls, HUD, GPS, camera changes, local circuit and multiplayer regressions.
+- [x] Capture, inspect, fix and recapture coast, bridge, Dubai grid, lights, fleet, solid impact and civilian crash in at least three complete Playwright passes. Record defects and measurements below.
+- [x] Measure full frames with GPU identity, p50/p95/p99, calls and triangles. Check Auto, Low, Medium and higher tiers. Target 45–60 fps on Intel UHD. Separate startup, steady driving, mirrors, shadows and split coverage.
+- [x] **Stop for the player's local drive and feedback before Phase 2.**
+
+### Phase 2 | After the playtest
+
+- [x] Survey a 200,000 m route with 20+ connected choices and consistent 200.0 km navigation. Rename all districts. Build sweeping expressways and forks, two orthogonal capitals, technical backroads and a continuous summit spiral from about km 186 to the 8,000 m observatory. Limit barriers to bridges and serious drops.
+- [x] Provide Grand Tour racing with 32 rivals and Free Roam with discovery, destination GPS, district jumps and a nonblocking summit with Keep Exploring.
+- [x] Add inland Paris, Seine quays, Champs-Élysées, Arc, Eiffel lattice, cafés, Haussmann blocks and traffic. Rebuild Erg Chebbi, Monument Valley, Sequoia, Kyoto, Como, Swiss Alps and Mont Blanc. Replace stacked cones with a wind-driven dust vortex.
+- [x] Advance light monotonically through golden hour, Paris twilight, night, aurora and summit dawn. Add slow billowing cloud banks, mist pass and cloud ocean with peak islands. Integrate localized wind, sound, particles, rain lens, avalanche powder, speed camera and radial blur.
+- [x] Update icon, versions, length and cache contracts. Repeat three or more complete capture, critique and repair cycles across all biomes and alternate roads.
+- [x] Run the entire Node suite, file, offline, geometry, flow, drive, layout, survey, events, controls, perf and moving checks. Document holes, floating objects, obstructions, browser errors, real frame distributions and unresolved limits.
+
+## Around the World | v57 local build
+
+Choose **Single Player → Around the World**. Grand Tour starts 32 rivals. In Free Roam, press **G** or tap the GPS at the top of the screen. Pick any of the 27 destinations for guidance. Visit a district or landmark to unlock travel there. A summit finish offers results, a view of the lookout or Keep Exploring. Free Roam continues after eight seconds if left alone. The race result stays saved when you explore. Revision 5 changes the road coordinates. An incompatible save is replaced only after confirmation. The two modes retain separate slots.
+
+### Survey and visual review
+
+- The main line starts at 0 m and ends at 200,000 m, 8,000 m above the start. Twenty-five alternate roads include five crossovers. Independent summation of every forward edge gives 1,073,741,824 possible forward combinations. All fall within 0.001 m of 200 km. The two 400 m runoffs are excluded. There are 21 districts. The final 14 km turns through 720 degrees with progressively tighter curvature. Both city grids have flat straight approaches, quarter turns and complementary signals. Paris has a recessed river, no sea plane.
+- Playwright captures are under `%TEMP%\apex-qa\world\phase2-N`. Each full pass comprises 45 main-road scenes and all 25 alternates. The route views use staged stations, simulation times and selected review cameras, including views across the Seine and over the cloud layer. Driving QA below runs the actual controllers.
+- Pass 1 showed a stale 120 km HUD divisor, two review cameras inside rock, a hidden waterfall, angular crowns and trunks, a thin dust column, repetitive façades and disappearing quays. Fixed progress, moved the review cameras, streamed the river in sections, added layered cutouts, a textured cascade with spray and more dust. The first geometry sweep found seven intrusions. An out-of-order heading key at the Paris approach, the end of a gallery at a fork and a pine crown were corrected.
+- Pass 2 exposed an invalid r128 fog varying. Fixed the shader and repeated the entire pass successfully. Blue haze still formed a wall beyond the Florida Keys, the water showed regular stripes, the cloud layer looked grainy and the lake was hidden. Lowered the distant terrain, varied the water normals and cloud density, opened a lakeside view, and reduced mid-distance Paris window geometry.
+- Pass 3 showed bright flat leaf panels, blank gables and solid-looking café glass. Added shaded leaf sprays, individual fern fronds, timber side walls, mullions and stone courses. Reworked snow to wrap in world coordinates. Pass 4 showed a cliff discontinuity between parallel routes at John Ford Point. The broad elevation field now weights the two sides of each ravine.
+- Pass 5 covered all 70 views again after the terrain fix. I checked the road edges at John Ford Point, the two city skylines, road paint, vehicle size, forest canopy, snow and the summit cloud layer. The previous abrupt terrain step was softened. The scene still looks stylized, particularly the repeating city frontages, distant foliage and the silhouettes of the mountain peaks. Open `%TEMP%\apex-qa\world\phase2-review.html` for the last 70 captures and eight gameplay checks. Keep the adjacent image directories with the HTML.
+- Reference photographs informed proportions and lighting only. Examples include [the Paris skyline](https://commons.wikimedia.org/wiki/File:Tour_Eiffel_-_vue_depuis_l%27Arc_de_Triomphe.jpg), [Avenue of the Giants](https://commons.wikimedia.org/wiki/File:CA_254_Avenue_of_the_Giants.jpg), [Erg Chebbi](https://commons.wikimedia.org/wiki/File:Erg_Chebbi_sunset.jpg) and [mountain sunrise](https://commons.wikimedia.org/wiki/File:Mount_Emei_-_Sunrise_above_the_clouds.jpg). All new art is original procedural geometry, shaders, in-memory textures and SVG. No reference photos, recordings or new third-party assets are redistributed.
+
+### Local verification
+
+- `APEX_GPU=1 node --test --test-concurrency=1 tests/*.test.js` passed 114/114 with no skips in 331.53 s, then 114/114 again in 231.49 s after the Auto change. Two browser clients used the local room coordinator and PeerJS for multiplayer including recovery, race results and rematch. The numerical World checks included a 5.75 m high flight over 209.35 m in 317 simulation ticks.
+- `events` took each of the 25 alternate roads in both directions, tested reversing, overtaking and faulted storage, and reloaded the avalanche. A parked minute now advances the dashboard clock by one minute in the jetty test. The saved sun position prevents the lighting from going backwards when driving in reverse. A deliberate jump in Free Roam sets the light for the selected destination.
+- `node --max-old-space-size=4096 tools/world-geometry-qa.js` checked 69,002 paved intervals, 88,817,614 triangles, 294,045 anchors across three LODs, 258,122 terrain seam samples, 1,358 moving poses and 1,497 ground tiles. Zero missing intervals, floating anchors, seam mismatches or road obstructions. Collision shapes use oriented footprints and height ranges. Details like individual twigs, mullions and balcony railings are visual.
+- `drive` integrated every tick using the player physics on a clear road with steering and pedal inputs supplied by the AI. All districts were visited. It crossed the summit at 3,127.14 simulated seconds with zero resets or discontinuities. Longest measured jump was 96.72 m. It returned through km 0 at 6,228.01 s with the finish intact. The 200.08 km recorded wheel path includes deviations from the surveyed line.
+- `gps` checked destination locks, selection, save reload, landmark discovery, travel to two districts, the small layout and isolation from Grand Tour. `flow` checked all forks, fractional reset before the line, avalanche restoration, results, exploration, separate saves and 33-car restoration with one rival already finished. `controls` covered simulated controller inputs, braking, rear, cockpit, disconnect, order and collision warnings. Discovery notices no longer overwrite impacts.
+- `signals` held a sedan at 8,376.52 m through second 29, moved on green at second 30 and crossed by second 33. `incidents` checked 0.123 m lift, 3.59 rad/s spin, fire and four active sounds for the civilian impact, no rival or player damage, persistence, mute and three recoveries. `motion` measured blur strengths of 0 at rest and 31 m/s, 0.0292 at 61 m/s and 0.0610 at 88 m/s. Pause and reduced motion returned it to zero.
+- `layout` found no clipped setup controls or HUD overlaps at 640×360 through 2560×1080. At 1024×560 the two-view test measured p50/p95/p99 of 16.5/19.0/27.5 ms. At 1280×720 it measured 16.5/19.3/20.3 ms. Both used 246 calls and 620,616 triangles. This exercises scissored rendering only. The World route remains single-player.
+- `node tools/file-qa.js` passed direct file play and autosave. `node tools/cache-qa.js` tested a v56 upgrade and a fresh v57 install. Both loaded the garage and World offline with 53 cache entries. Browser checks used local Three.js r128. These tests do not establish CDN availability, physical phone/controller behavior or separate-network multiplayer. No release, database changes or commits.
+- `survey` found zero issues across 518 camera placements and checked the lookout. `particles` inspected five animation poses per site. Counts summed across poses were 2,699 at the dust vortex, 719 at the falls, 455 in Kyoto, 3,840 in the snow, 1,500 in the mist and 1,595 above the cloud layer. After relocation to Dubai the same particle sets were empty. The avalanche body and powder appeared and cleared together. The browser harness treats page exceptions, console errors and WebGL or Three.js warnings as failures. None were recorded in the passing World runs.
+
+### Traffic and racing
+
+- `node tools/world-field-qa.js race` reproduces the long numerical race with 33 computer drivers and live traffic. Before the final lane change, 33/33 finished in 4,746.51–5,142.98 simulated seconds, with two recoveries. Its low pace near Paris exposed rivals aiming too close to the centre of the two outbound lanes. They now aim for separate lanes and hold their passing lane.
+- `node tools/world-field-qa.js` tests 88 seconds of the two congested sections with four extra vans. On the approach, median progress relative to the front start went from 1,071 to 1,651 m and the leader from 1,156 to 4,526 m. In Paris the median went from 999 to 1,377 m and the leader from 1,215 to 3,629 m. Samples below 6 m/s fell from 96 to 59 in Paris. Neither pack needed a reset or recovery. The isolated passing case clears a van without contact. The packed fields still rub and collide. Impact callbacks over 3 m/s went from 46 to 44 on approach and from 0 to 12 in Paris. A crash can generate more than one callback. The final lane change was retested in the two packed sectors, a live 33-car Dubai drive and the clear-road round trip.
+
+### Intel UHD frame times
+
+Microsoft Edge 159.0.4402.78, 1280×720, Core i3-1005G1, `ANGLE (Intel, Intel(R) UHD Graphics (0x00008A56) Direct3D11 vs_5_0 ps_5_0, D3D11)`. Playwright ran the game locally with Three.js r128. These are intervals between completed game frames including cockpit, mirrors, terrain streaming, traffic, shadows when enabled, effects and simulation. Times are in ms. Calls and triangles are per-frame maxima. Averages use elapsed frame time. A short sample can round slightly above 60 Hz.
+
+**Grand Tour start** — `WORLD_FRAMES=260 node tools/world-qa.js tiers`. Thirty warmup frames for each setting, then 260 frames with the player stationary as the 32 rivals leave the grid. Shadow maps were enabled. Build is the initial synchronous stream and render call, outside the frame sample.
+
+| Tier | fps | p50/p95/p99 | Worst | Calls | Triangles | Build |
+|---|---:|---:|---:|---:|---:|---:|
+| Auto | 59.8 | 16.7/16.9/17.2 | 32.9 | 226 | 460806 | 25 |
+| Low | 60.1 | 16.6/17.0/17.3 | 18.0 | 226 | 460806 | 19 |
+| Medium | 56.8 | 16.7/18.0/49.9 | 50.1 | 280 | 661532 | 52 |
+| High | 36.8 | 33.1/35.1/50.2 | 66.8 | 308 | 793672 | 152 |
+| Epic | 22.1 | 35.2/66.8/83.4 | 682.5 | 352 | 1392837 | 2039 |
+| Ultra | 20.4 | 33.5/99.8/333.5 | 599.1 | 383 | 1266237 | 67 |
+
+**Continuous driving** — `moving` with live traffic, then `city-grid` with 32 rivals and live traffic in Dubai. Each sector covers at least 750 m. Cold is the largest interval in the first eight draws including relocation and setup. The other times exclude those eight draws. Sectors start at the metre marks shown.
+
+| Auto | Frames | fps | p50/p95/p99 | Worst | Calls | Triangles | Cold |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 380 | 814 | 58.9 | 16.7/17.2/33.3 | 66.6 | 220 | 478781 | 149.9 |
+| 4180 | 789 | 60.0 | 16.7/16.9/17.2 | 33.2 | 193 | 372134 | 499.4 |
+| 7820 | 1238 | 58.7 | 16.7/17.2/33.3 | 85.6 | 387 | 533060 | 632.7 |
+| 79000 | 541 | 55.4 | 16.7/33.0/50.0 | 83.2 | 215 | 672168 | 899.1 |
+| 128440 | 974 | 59.4 | 16.6/17.1/32.0 | 49.9 | 309 | 1024182 | 799.3 |
+| 179200 | 628 | 59.1 | 16.7/17.2/33.2 | 49.8 | 250 | 472288 | 1082.3 |
+| 184260 | 916 | 59.3 | 16.6/17.0/18.3 | 99.9 | 174 | 660210 | 432.9 |
+| 7820, Tour | 1429 | 57.0 | 16.7/17.7/33.7 | 66.6 | 373 | 510856 | 1032.2 |
+
+| Medium | Frames | fps | p50/p95/p99 | Worst | Calls | Triangles | Cold |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 7820 | 976 | 55.7 | 16.7/33.3/49.2 | 67.2 | 369 | 527258 | 1082.1 |
+| 79000 | 552 | 55.9 | 16.7/33.2/35.3 | 50.0 | 222 | 677562 | 1198.8 |
+| 128440 | 831 | 58.0 | 16.6/17.9/33.9 | 50.1 | 284 | 688974 | 1298.8 |
+| 195800 | 594 | 59.4 | 16.7/17.0/33.1 | 33.5 | 131 | 366824 | 582.7 |
+
+Medium used `WORLD_QUALITY=Medium` and `WORLD_STATIONS=7820,79000,128440,195800` for Dubai, redwoods, Paris and the final spiral.
+
+**Stationary cockpit** — `perf` with player only and then with the Grand Tour field simulated. Only the player moves between stations. Twenty warmup frames then 100 timed draws per position. The harness uses index floor(0.99 × 100) for p99, the slowest frame of these short runs. The first glacier run with rivals had p50/p95/p99 of 16.7/66.8/183.2 ms. This table shows the complete repeat with mean fps logging added.
+
+| Metres | Solo fps | Solo p50/p95/p99 | Calls | Triangles | Tour fps | Tour p50/p95/p99 | Calls | Triangles |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 60.1 | 16.7/16.8/16.9 | 165 | 415733 | 59.4 | 16.7/17.1/33.2 | 236 | 488769 |
+| 4300 | 60.1 | 16.7/16.8/17.5 | 164 | 354049 | 58.3 | 16.6/17.1/33.4 | 164 | 354049 |
+| 8360 | 56.7 | 16.7/33.2/49.7 | 297 | 469602 | 60.0 | 16.6/16.9/17.1 | 306 | 471760 |
+| 82000 | 60.1 | 16.6/16.8/17.1 | 152 | 514570 | 57.7 | 16.7/17.1/33.5 | 152 | 514578 |
+| 128500 | 60.1 | 16.7/16.8/16.9 | 209 | 425818 | 58.9 | 16.7/17.0/33.3 | 209 | 425818 |
+| 180700 | 60.0 | 16.6/17.1/19.4 | 155 | 367404 | 57.8 | 16.7/17.5/33.4 | 155 | 367404 |
+| 184700 | 59.5 | 16.7/16.9/32.7 | 118 | 321126 | 53.6 | 16.7/33.3/50.0 | 118 | 326886 |
+
+**What changed and where it can still hitch**
+
+- The packed Dubai run initially averaged 40.8 fps and the instrumented repeat averaged 46.8 fps with 272 capped draws. A long first World load could trigger the 30 Hz cap. Auto now checks the median before applying an immediate cap on a cold World sample. Consistently slow frames still trigger fallback. The final 57.0 fps run had no capped draws or recoveries. Measured p50/p95/p99 were 5.9/10.9/17.0 ms for simulation and 5.0/11.9/16.6 ms for render submission. Submission measures CPU time in the render call. The frame table includes the actual display intervals. The tier and Free Roam driving sweeps preceded that last adjustment. The packed Tour and final stationary sweep followed it.
+- The test PC has about 3.75 GiB of usable RAM. A separate repeated relocation stress run dropped as low as 21.1 fps in a 100-frame window with a 449.3 ms worst frame across all stations. These stalls did not recur in the final stationary sweep. Rapid changes of district can still hitch. The large cold intervals include the work of explicitly moving the field or player and loading new geometry. Continuous play also missed some refreshes. Use Auto or Low on this GPU. Medium met the mean frame-rate target in the four sampled drives. High, Epic and Ultra exceeded this GPU's frame budget, and Ultra reduced quality during its sample.
+
+## Around the World | v56 Phase 1 local playtest
+
+Use Single Player → Around the World → Solo → Explore or select AI → Start race. Check the first few seconds, the straight crossing and traffic through the first five signals. The bridge district starts at 3.90 km, the glass towers at 7.68 km and Opera Square at 10.00 km. Try a lamp, then a building, then a civilian and a rival. Watch the speed, damage and steering after each impact. Please give feedback before Phase 2.
+
+**Scope and saves**. The route remains 120.0 km with 16 alternatives. Revision 4 rejects incompatible earlier coordinates. The game asks before a new drive replaces the existing slot. Solo and AI saves are separate. Simulation compatibility is apex25 and the cache is apex-v56. The extra racer belongs only to the World grid. Circuit dimensions, 120 Hz stepping and nine-float network states stay intact. No release or database work.
+
+### Visual review
+
+Playwright on Edge at 1280 × 720, with each full pass in `%TEMP%\apex-qa\world\phase1-N`. Use `node tools/world-qa.js phase1 N` for a new set. The local `phase1-review.html` contains the seventh pass. Traffic and collision positions in the stills are staged so each pass can be compared. Live traffic was tested separately.
+
+| Pass | Finding | Change checked in the following capture |
+| --- | --- | --- |
+| 1 | The road grain read better, but freight appeared sunk into the deck. Pale towers hid the landmark and the beach looked empty. | Rebased cargo, added coast villas and the timing stripe, differentiated the skyline with rounded and terraced glass towers. |
+| 2 | The spire met the GPS panel. The pale pavement and bare plaza made it hard to judge depth. | Shifted the landmark sightline. Added planted borders, entrances, shade canopies and lower-contrast paving. |
+| 3 | The tip was cropped, some bridge brackets appeared disconnected and a struck lamp vanished. | Opened the sightline on entry, removed the hanging pieces, added a short tipping animation and improved impact feedback. |
+| 4 | The tower blocked the car, the lamp tipped and the second impact came from a separate planter. Palm edges were jagged and ridges were too angular. | Replaced dense leaf geometry with filtered, alpha-tested fronds. Smoothed the indexed ridges and stitched distant tiles to four-metre borders. |
+| 5 | The stepped spire was still lost in haze. The repeated villas needed variety. | Kept the landmark visible farther away, revised glass haze, added roof detail, tinted stucco and striped parasols. Separated tinted materials after a Three r128 instancing error in the startup camera check. |
+| 6 | At the city entrance the pole crossed the speed text and two signs competed for one anchor. The packed city field averaged 43.5 fps. | Offset the panel and consolidated the name and speed. Batched paired lamps and distant wheels, retained near wheel motion, simplified distant balcony bands. |
+| 7 | Reviewed all 13 frames including both traffic directions, city limit, both light phases, freight, impact and breakage. The sign is readable. The spire is left of the GPS on approach. | The staged bridge shot fell from 141 to 113 draws and the red junction from 233 to 205. Repeated glass modules, angular foliage and sparse shoulders remain visible. The player's visual verdict is pending. |
+
+Materials use original runtime-generated data and canvas textures, including packed aggregate, bump and roughness, repair lines, glazing, fronds and signs. No downloaded imagery is shipped. Design references supplied for study include the [coast](https://commons.wikimedia.org/wiki/File:Highway_1_Big_Sur_California.jpg), [suspension bridge](https://commons.wikimedia.org/wiki/File:Akashi_Kaikyo_Bridge_Maiko_Hyogo_Japan_%2819175872663%29.jpg), [skyline](https://commons.wikimedia.org/wiki/File:Dubai_Skyline_mit_Burj_Khalifa_%2818241030269%29.jpg) and [truck](https://commons.wikimedia.org/wiki/File:Semi_Truck.jpg). There are no new third-party assets to redistribute.
+
+### Route, contact and compatibility
+
+- `node tools/world-geometry-qa.js` inspected 634 cells, 854 terrain tiles, 146,457 unique edge samples, 40,126 road intervals, 143,610 instance anchors across three detail levels and 1,148 moving poses. The final scan processed 91,531,380 triangles with zero missing pavement samples, floating anchors or intersections with the road clearance prisms. This covers surveyed geometry and sampled motion. It does not certify every particle, lens or transient effect.
+- The path test measured 1,048,576 forward combinations within 0.000005 m of 120,000 m. The city is at 26 m with zero banking, four T junctions and one four-way node. Steering arcs connect perpendicular straights. Clear sunrise precedes the straight 4.04–6.94 km bridge deck. Two-way sections and divided sections have distinct widths, with tapers at transitions and extra room on the summit terrace.
+- `drive` advanced every clear-road physics tick, reached all 19 districts, finished in 1,982.83 s with no resets or discontinuities, showed the summit and results, then returned through km 0 at 3,929.34 s with the recorded finish intact. `events` drove all 16 alternatives both ways, idled for ten minutes at the jetty and checked invalid saves, storage failure, avalanche timing and overtake order. `survey` checked 358 camera positions with no findings and checked summit parking.
+- `signals` held a civilian at 8,376.52 m on red through second 29. It moved on green at second 30 and crossed 8,400 m by second 33. The racing driver is free to proceed. Eight civilian types include a 16.48 m, 22.4 t box lorry built as one rigid body. On Low up to seven near rigs retain independent wheels out to 80 m. Mid detail extends to 245 m.
+- `incidents` and the numerical tests check civilian-only dents, mass, spin, vertical motion, fire and wreck recovery. A sedan reached full damage, 0.123 m lift and 3.59 rad/s of spin. A rival took no damage, lift or fire. A 28 m/s tower hit rebounded to −8.03 m/s in the screenshot scenario. Prop contact uses oriented footprints with height bounds, so ornate façades and tree canopies are approximate. Both posts of a broken gantry clear together. Viaduct rendering and collision share the lower-road clearance rule.
+- Terminal speeds on +18%, flat and −18% grades were 75.6, 82.1 and 88.3 m/s respectively. A crest produced airborne flight, suspension landing and feedback. Shallow water dragged and splashed before deep-water recovery. Water, rail and cliff incidents left the race and save usable.
+- An earlier v56 numerical field simulation with live traffic and an AI driver in the player's place finished 33/33 in 2,494.99–2,857.26 s. Contacts and recoveries occurred, including near the bridge entrance. The shoulder check now looks ahead for a narrowing or rail. A focused passing test cleared the van without touching it or stopping. The complete field simulation predates the final lane and scenery tuning. Clean passes in every encounter remain unproven.
+- `flow` restored Solo, summit, exploration, active avalanche and 33-car saves including a finished rival, plus return to Classic. `controls` checked simulated gamepad steering, braking, rear view, cockpit, disconnection, impact messaging and order. `layout` found no flagged controls at widths 640, 844, 1,024, 1,366 and 2,560. Split measurements below exercise two scissored views. The World menu is single-player only.
+- `APEX_GPU=1 node --test --test-concurrency=1 tests/*.test.js` passed 111/111 in 275.64 s with no skipped tests. The local coordinator and separate Edge peers covered room join, badges, realtime resubscription, automatic recovery from a mid-race PeerJS disconnect, results and rematch. The five-second loopback received 594 of 594 packets with zero rejects. No hosted database migration was applied.
+- `node tools/file-qa.js` passed direct World and circuit launch, autosave, settings migration and restart. `node tools/cache-qa.js` upgraded a local copy of v55 and independently installed v56 with 53 assets and a working offline garage in both cases. These checks supplied Three.js r128 from the local QA dependencies. They do not measure CDN reachability. Browser QA used disposable profiles. Physical touch, gyro, controller hardware and cross-network play were not tested.
+
+### Full-frame performance
+
+Playwright ran on Microsoft Edge 159.0.4402.78, Intel Core i3-1005G1 at 1.20 GHz, `ANGLE (Intel, Intel(R) UHD Graphics (0x00008A56) Direct3D11 vs_5_0 ps_5_0, D3D11)`. World traces used a 1280 × 720 viewport, the cockpit mirror and active shadows. Intervals include frames with mirror refreshes and shadow draws at their normal cadence. There is no claim of fixed 60 Hz.
+
+**Packed Dubai drive**. `node tools/world-qa.js city-grid` puts a full moving grid near 7.82 km and uses the normal 120 Hz controllers with civilian traffic. The following are two individual runs on the same course. FPS covers warm drawn frames. The cold column is the worst of the first eight intervals after placing the field. Counts are peaks.
+
+| City run | Warm frames | fps | p50 / p95 / p99 / max ms | Cold ms | Calls | Triangles |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| Before traffic and balcony changes | 1,747 | 43.5 | 16.7 / 33.5 / 49.7 / 133.2 | 1,099.2 | 518 | 620,822 |
+| Final v56 | 1,878 | 46.8 | 16.7 / 33.4 / 50.0 / 147.1 | 898.7 | 399 | 583,622 |
+
+The player advanced 750.09 m in both runs. The 33 racers occupied stations 8,226.97 to 9,255.86 m at the end with zero recoveries and no racer damage. Auto met the 45 fps average on the second run. Long frames remain visible. This short test does not establish a 45 fps minimum or sustained performance on all presets.
+
+**AI grid by quality**. `WORLD_FRAMES=240` and `node tools/world-qa.js tiers` measured 240 frames after 30 warm-up frames per preset. These v56 captures preceded the final skyline, culling and fleet changes. The car stayed on the starting grid as rivals drove away. Build covers the explicit first stream and render after applying the preset. It excludes page and garage loading. Draw and triangle pairs are median and peak.
+
+| Preset | fps | p50 / p95 / p99 / max ms | Build ms | Calls | Triangles |
+| --- | ---: | --- | ---: | --- | --- |
+| Auto | 56.1 | 16.7 / 33.1 / 33.6 / 33.8 | 15 | 158 / 256 | 367,882 / 537,490 |
+| Low | 59.1 | 16.6 / 17.1 / 33.2 / 33.4 | 26 | 158 / 250 | 367,882 / 537,468 |
+| Medium | 58.6 | 16.7 / 17.4 / 33.2 / 34.8 | 100 | 195 / 317 | 480,542 / 721,456 |
+| High | 26.5 | 33.4 / 66.4 / 99.9 / 149.9 | 131 | 254 / 338 | 708,456 / 911,458 |
+| Epic | 27.9 | 33.3 / 50.6 / 66.7 / 699.9 | 2,014 | 348 / 385 | 1,150,853 / 1,240,041 |
+| Ultra | 28.4 | 33.4 / 51.4 / 66.8 / 133.1 | 120 | 296 / 441 | 1,013,468 / 1,327,239 |
+
+**Auto moving and two-view checks**. Six Solo `moving` windows, each at least 750 m, plus the two-view portion of `layout`. The first eight intervals are separated from moving percentiles. Two-view measurements exclude five warm-up frames. Peak calls and triangles cover both views together. These are v56 development samples before the last traffic batching change.
+
+| Window | Frames | p50 / p95 / p99 / max ms | Cold max ms | Peak calls | Peak triangles |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Coast 380 m | 788 | 16.7 / 18.1 / 33.6 / 50.0 | 166.6 | 300 | 579,897 |
+| Bridge 4,180 m | 994 | 16.7 / 17.0 / 33.3 / 150.5 | 366.2 | 309 | 442,990 |
+| Dubai 7,820 m | 2,263 | 16.7 / 32.6 / 33.8 / 83.5 | 815.8 | 620 | 700,688 |
+| Grove 53,500 m | 675 | 16.7 / 17.0 / 17.5 / 33.4 | 466.1 | 299 | 1,306,716 |
+| Viaduct 99,200 m | 610 | 16.7 / 18.9 / 33.5 / 49.9 | 1,248.7 | 324 | 701,466 |
+| Avalanche 110,480 m | 720 | 16.7 / 33.3 / 51.6 / 153.4 | 1,182.1 | 196 | 545,328 |
+| Two views, 1,024 wide | 120 | 16.8 / 25.6 / 36.4 / 45.1 | — | 319 | 853,558 |
+| Two views, 1,280 wide | 120 | 16.4 / 19.0 / 24.2 / 24.5 | — | 316 | 824,012 |
+
+**Location stress**. `perf` sampled 100 draws after 20 warm-up draws at each station, with the player repositioned and the AI state carried forward. The p99 estimator here selects the maximum of 100. This earlier v56 test caught a 366.5 ms bridge stall and 30 Hz Auto fallback after abrupt map jumps. The packed drive above is a separate continuous measurement.
+
+| Station | Solo p50 / p95 / p99 ms | Solo peak calls / triangles | AI p50 / p95 / p99 ms | AI peak calls / triangles |
+| --- | --- | --- | --- | --- |
+| 0 | 16.7 / 17.3 / 32.0 | 199 / 488,343 | 16.7 / 33.6 / 50.0 | 278 / 563,851 |
+| 4,300 | 16.7 / 33.3 / 66.7 | 264 / 421,090 | 16.7 / 83.3 / 366.5 | 264 / 419,812 |
+| 8,360 | 16.7 / 33.3 / 33.7 | 441 / 577,788 | 33.3 / 50.1 / 67.0 | 454 / 579,730 |
+| 55,000 | 16.7 / 17.0 / 33.3 | 215 / 635,288 | 33.3 / 33.4 / 47.8 | 215 / 635,740 |
+| 100,700 | 16.7 / 33.3 / 50.0 | 166 / 433,040 | 33.3 / 49.6 / 49.9 | 166 / 433,040 |
+| 110,920 | 16.6 / 16.8 / 17.7 | 117 / 429,738 | 33.3 / 49.6 / 50.0 | 117 / 438,874 |
+
+**Phase 1 is ready for a local playtest.** Phase 2 remains pending. Earlier v53–v55 records below describe older builds.
+
+## Around the World | v53 local checks
+
+The globe in Single Player opens an original point-to-point route from Palm Beach to Crown Peak. Six side roads leave the 120 km route at 8, 24, 41, 62, 69 and 82 km. They return to their own junction. The timer runs on a side trip. Official course distance follows the three-dimensional centreline. Driven distance follows the vehicle. The route remains outside the twelve circuit IDs, network map list, driver lap records and leaderboards. The code generates its own meshes, markings and sound effects. No reference photos are bundled.
+
+### Road first
+
+- [x] `node --test tests/world.test.js` measured the centreline from the original four-metre segments and again by subdividing them at one-metre intervals. Both agreed with 120,000 m within 1 mm. The grid and stopping area are outside that distance. The highest absolute grade measured 9.422%. The only main-road crossover has about 86 m between decks near km 99.8 and 101.16.
+- [x] Dry-road `tools/grid-sim.js` ran the 32-car field at 120 Hz on Redline. All finished between 1,552.07 and 1,576.59 seconds with three contacts and no resets. Separate solo runs with each of the 24 vehicle profiles and the same AI inputs finished in 1,552.07 seconds without resets or impacts. The game shares its core acceleration, grip and braking model across cars.
+- [x] All 24 profiles launched on the steepest grade. Downhill braking from 40 m/s to below 1 m/s on that grade took 16.44, 18.88 and 23.30 m respectively at 100%, 86% and 68% braking effectiveness. Recovery tests covered a car approaching from behind, both viaduct levels and a point just short of the summit.
+- [x] `node tools/world-geometry-qa.js` sampled five lateral positions at all 30,907 cross sections, including the approach, runoff and branches. The first scan found overhanging trees, end stops and rock intrusions, including at Steam Fields. After corrections, 518 cells and 2,648,187 static triangles yielded zero missing pavement samples and zero intrusions in the 0.12–5.6 m clearance interval. Separate tests check water level and road height. This is a discrete survey. It cannot establish that every visible detail is perfectly aligned from every possible angle.
+
+### Browser runs
+
+Serve the project root with `python -m http.server 8000 --bind 127.0.0.1`. The browser scripts use Playwright Core, Three r128 and the executable specified in APEX_BROWSER. Run `node tools/world-qa.js` with the indicated mode. Captures go to the system temporary folder under `apex-qa/world`.
+
+- [x] `drive` ran a complete 32-car browser race and return trip with a steering controller at 120 Hz and sampled renders at kilometre posts. The repeat run finished 13th in 26:58.200 and recorded 120.068 km of vehicle travel. All 19 districts registered. There were no resets, route jumps or civilian cars in excluded districts during the outbound drive. The return crossed station zero facing downhill without changing the completed result or repeating the slide.
+- [x] `flow` checked stored map preferences, split exclusion, Follow Driver, both ends of every branch, the 38 km readout at Mirror Lake Jetty, uphill recovery, reloads during powder and at the result, continued exploration, a 32-car reload after one rival finished, independent saves, and a switch to Classic. Reload comparisons include the vehicle coordinates, RNG states, simulation time, finishing order and civilian positions.
+- [x] `layout` examined the picker and race setup at 640×360, 844×390, 1024×560, 1366×768 and 2560×1080. Playwright CLI drove the local picker, start, finish and downhill return. The first screenshot survey exposed visible hillside undersides at bridge landings. The updated geometry wraps the land into abutments.
+- [x] `survey` sampled both chase and cockpit camera heights at every kilometre plus boundaries, bridge and tunnel ends and landmarks. All 356 camera samples cleared the road and were within the gallery height. This complements visual review of the rendered frames.
+
+- [x] `events` drove along all six spurs at about 12 m/s and used recovery to face the return leg. It verified a ten-minute stop at the jetty, an AI overtake while parked at the pier, preservation of the prior save on write failure, rejection of damaged JSON or incompatible versions, and reloading on each deck of the crossover. In a muted low-quality 77 m/s approach, the snow changed to powder and cleared in both camera modes. The slide did not retrigger after reset.
+- [x] `controls` fed synthetic gamepad inputs to the live world. Acceleration, steering, braking, rear view, cockpit and disconnect passed. Contact at a closing speed of 45 m/s against a city car generated traffic feedback and left the standings unchanged. The powder cloud also reached a stationary car on the bridge.
+
+### Regression coverage
+
+- [x] `node --test tests/*.test.js` passed all 98 tests, including the local two-browser multiplayer case with reconnect and rematch. The last visual refinements at the quay, beach and river were checked separately with the geometry and browser surveys.
+- [x] `node tools/file-qa.js` loaded the world from disk, accelerated and saved a solo drive. Classic, restart, Marina Bay and four other venues passed. `node tools/cache-qa.js` checked cache v53 and offline start. The local tests used Three.js r128 via APEX_LOCAL_THREE. Simulation compatibility moved to apex22. No network fields or database schema changed.
+- [x] `node tools/vehicle-controls-qa.js`, `node tools/results-qa.js` and `node tools/recovery-qa.js` passed separately. A record history assertion in recovery initially failed under load and passed in isolation. The checks include touch, simulated orientation, split screen, mirrors, spectator fallback and a graphics context loss.
+- [ ] Physical mobile devices, real gamepads and cross-network multiplayer were unavailable for verification. This was a local test with a local coordinator. No production accounts, release or database writes were required.
+
+### Frame measurements
+
+Edge 159.0.4402.78 reported ANGLE Intel UHD Graphics 0x00008A56, Direct3D 11. These local 1280×720 cockpit measurements include rendering the mirrors and shadows. Automatic quality settled at level 0. `perf` used 100 warm frame intervals per location. AI measurements away from the grid have the rivals simulated outside camera range. Times are milliseconds.
+
+| Scene | p50 | p95 | p99 | Peak calls |
+| --- | ---: | ---: | ---: | ---: |
+| Solo beach | 16.7 | 16.7 | 16.8 | 72 |
+| AI start | 16.7 | 16.9 | 17.7 | 181 |
+| Solo grove | 16.7 | 16.9 | 18.3 | 143 |
+| AI grove | 16.7 | 16.9 | 33.4 | 143 |
+| Solo viaduct | 16.7 | 16.8 | 16.9 | 145 |
+| AI viaduct | 16.7 | 16.8 | 17.1 | 145 |
+| Solo avalanche approach | 16.6 | 17.0 | 17.2 | 97 |
+| AI avalanche approach | 16.7 | 17.0 | 17.9 | 97 |
+
+The table shows the final run. With this percentile index and 100 samples, p99 is the largest warm interval. An earlier run included a 316.4 ms frame on the AI grid. The repeat measurement did not reproduce that stall. The highest count in the final run was 300,414 triangles at the AI start. Geometry counts ranged from 67 to 139 in Solo and 211 to 278 with rivals. Textures stayed at 13 and 33 respectively. The longer race accumulated additional sign and vehicle textures and reached the beach again with 157 geometries and 58 textures.
+
+The first moving survey saw a 150.1 ms outlier in the grove. The loader now prepares the starting area before countdown. Forest cells use half the ordinary section length, and the renderer preloads one extra distant section per frame. The following `moving` runs each covered 750 m of continuous driving with cockpit mirrors. The first eight frames after forced relocation were measured separately. Individual spikes still exceed both frame targets.
+
+| Stretch | Frames | p50 | p95 | p99 | Max | Cold max | Peak cells | Peak calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Grove | 646 | 16.6 | 16.8 | 17.2 | 33.4 | 233.1 | 23 | 152 |
+| Viaduct | 666 | 16.7 | 16.8 | 17.5 | 49.8 | 133.2 | 32 | 186 |
+| Avalanche | 763 | 16.7 | 16.9 | 33.2 | 149.8 | 149.8 | 11 | 103 |
+
 ## Ranked laps, Classic nights and competitive AI | v52 local checks
 
 ### Records and race setup
@@ -1788,3 +2298,193 @@ Same device, browser, Medium, Monaco, 1366 × 768, shadows and live mirrors as a
 | Night | Split | Repeat | 32.8 | 33.2 | 49.9 | 50.2 | 680 | 539363 |
 
 - [x] Relative to 9acf2dd, Night split p95 changed from 66.6 to 66.5 ms and Night Rain split remained at 50.0 ms. Neither exceeded the 10% slowdown threshold. The first Night solo p95 was 50.0 ms against a 33.9 ms baseline, prompting the repeat at identical settings. Solo p95 returned to 33.3 ms. The long Night frames varied between runs and remain a performance limitation.
+
+## Around the World · 8,000 m edition · execution checklist
+
+The latest steering supersedes the earlier pursuit and survival design. Prior measurements describe other builds. A check below requires evidence on this edition. Reference photography is for study only. Generate the assets and audio locally.
+
+### Contracts and state
+
+- [x] Preserve local Solo and 32-car AI modes, classic scripts, direct launch, CommonJS numerical tests, Three.js r128, SI, XZ, Y up, radians and fixed 120 Hz simulation independent of rendering and network cadence.
+- [x] Keep circuit physics and automatic gears, IDs, packet layout of nine Float32 fields, existing circuit split and online modes. Advance WorldRoad revision, compatibility and service-worker cache. Match script versions and cache assertions.
+- [x] Remove World patrol vehicles, infractions, pursuit logic, roadblocks, hostile maneuvers, sirens, capture UI, elimination, retirement and loss screens from runtime, saves and fixtures. Keep unrelated engine telemetry.
+- [x] No incident deletes progress. Preserve independent local saves, safe restore, incompatible data handling, storage denial, restart, pause, backgrounding, quitting and post-finish exploration.
+- [x] Ignore static props physically. Player takes no dents, fire, smoke, damage, vehicle recoil or collision slowdown. Keep tactile collision and camera feedback.
+- [x] Apply 3D mass and closing-speed impulses, rotation, launches, progressive local crumpling, debris, sparks, hood smoke and fire to traffic and AI targets only. Check deck separation, mesh isolation, secondary impacts and recovery.
+- [x] Recover water, abyss and out-of-bounds falls safely for all vehicles. Check clear placement, heading, elevation, fade, no repeated trap, no finish credit and no run interruption.
+
+### Roads, movement and navigation
+
+- [x] Independently survey 120,000 m main route excluding grid and runway. Check Palm Beach 0 m and Crown Peak 8,000 m. Enumerate all legal forward choices across 15+ interconnected alternate roads. Report actual length range, including cross-links. Verify 120.0 km starting readout and consistent remaining distance on every approach.
+- [x] Distinct coastal loops, village streets, canyon floor and mesa ridge, forest drives, mountain and glacial passes. Sharp bends, linked S-curves, drifts, hairpins and decreasing-radius corners off highways. No perpendicular highway exits. Validate ramp tangents, widths, bank, grades and safe smooth Y merges. Preserve urban T streets.
+- [x] Straight red Vermilion Gate span at 11.4–14.3 km with suspension cables, towers, structural supports and ocean.
+- [x] Guardrails exclusively on drops, bridges and viaducts. Check sparks, smooth deflection, airborne clearance and no player damage. Leave plains, sand, grass, dirt, gravel and snow open with material grip, rumble and plumes.
+- [x] GPS minimap, destination and upcoming junction arrows, rerouting, signed alternatives on each approach, readable overhead and roadside signs, correct progress on loops, finish crossing and return to beach.
+- [x] Grade-aware uphill acceleration and speed by power and mass, downhill gravity and braking, dramatic valleys and final climb. Verify all profiles on extreme grades.
+- [x] Real ballistic crest jumps, vertical velocity, pitch and roll momentum, hang time, suspension landing, impact audio, dust and sparks. Preserve longest jump through save and finish.
+- [x] Dense brisk traffic in Palm Beach, city, divided highways, Blossom Town and valleys. Two-way, divided and one-way lane discipline, sparse high-pass traffic, wheel rotation, brake lights, hazards and turn cues.
+- [x] Working urban T intersections, synchronized red, amber and green, stop lines, crosswalks, stopping and restarting civilians, no player restrictions.
+- [x] Rivals brake on approach, check oncoming vehicles, adjacent lanes and shoulders and pass slower traffic decisively. Exercise full field, overtakes, damaged targets, branching, hazards and summit progress.
+
+### Districts, sky and effects
+
+- [x] Clear warm sunrise on Palm Beach in every weather seed, dunes, shore foam, boardwalk, piers, swaying palms, boats and light breeze. No beach rain.
+- [x] Sunny Harbour City, lit towers, lamps, trams, ships and city signage. Sunny bridge, Seven Isles and Cape Breakers with exposed coastal cliffs and brisk crosswinds.
+- [x] Sunset over Skeleton Shore dunes and Cathedral Mesa red rock. Strata, arches, canyon routes, dune detail, moving grains and wind-driven dust devils.
+- [x] Sunny Green Cut, Cathedral Grove and Blossom Town with waterfalls, timber crossing, dense redwoods, dappled shadows, green leaves, cherry petals, lanterns and markets. Ember Pass and Copper Valley landmarks, storm and traffic transitions.
+- [x] Reflective Mirror Lake, Bell Pass, Hanging Road and Staircase. Clear starfield and animated aurora over high passes, Blue Glacier ice, Avalanche Gallery snow sheds, localized storms and physical avalanche slabs, rolling boulders, powder and rumble.
+- [x] Slow continuous route lighting. Mountain cloud layers hugging ridges, approximately 30 seconds of translucent cloud crossing at driving pace, clear guardrail visibility, emergence above illuminated valleys, island peaks and golden summit sunrise over cloud ocean.
+- [x] Spatially coherent gentle, sheltered, gusty and exposed winds. Speed-dependent fair steering forces, layered wind audio, moving foliage, petals, sand, ice crystals, snow and angled rain. Verify mute, pause, attenuation and cleanup.
+- [x] Integrate circuit rain geometry, storm clouds, lightning, reflective wet roads and createLens droplets outside clear districts. No frozen artifacts.
+- [x] Sculpted continuous high-detail terrain and landmarks, glowing summit arch, observatory or monument, lookout. Shared THREE.LOD and InstancedMesh, tier scaling, stitched tiles, bounded streaming and disposal on unload.
+- [x] Speed and camera-based directional blur above 120 km/h, stronger descent and jump cues, before mirrors, lens and HUD. Disable at low speed, stop, pause, menu and reduced motion.
+
+### Player flow and acceptance evidence
+
+- [x] Garage preview communicates 0 m Palm Beach to 8,000 m Crown Peak, 120 km network and sky sequence. Clear launch onto sunrise grid.
+- [x] Nonblocking summit celebration with altitude, routes visited, top speed and longest jump. Optional overlook sweep and immediate Keep Exploring with parking and descent on alternate roads.
+- [x] Extend numerical, geometry and browser checks. Run node --test tests/*.test.js, node tools/file-qa.js, node tools/cache-qa.js and node tools/world-geometry-qa.js after final edits. Cover deterministic ticks, saves, damage, rails, recovery, grade, flight, climate, junctions, lights, traffic and AI.
+- [x] Survey every road, junction, support and LOD for openings, seams, floating anchors, moving-object envelopes, road clipping and overhead clearance. Require zero findings. Check negative fixtures.
+- [x] Serve via python -m http.server 8000, use isolated Playwright CLI and run every tools/world-qa.js mode. Capture console, page and WebGL warnings. Verify navigation, all connections, full ascent and descent, settings, camera changes, mirrors, rear view, controller, keyboard, touch and gyro.
+- [x] Inspect screenshots of Garage, all 19 districts, junctions and signs, bridge alignment, traffic lights, animated foliage, sand, aurora, rain, snow, cloud entry and exit, summit, blur, target deformation and flames. Verify readability and clipping from 640×360 through ultrawide, plus two QA cameras at split dimensions.
+- [x] Exercise map swaps, actual split circuits, local-coordinator multiplayer join, countdown, reconnect, results and rematch. No database writes or release.
+- [x] Measure Graphics.stats whole-frame intervals, p50, p95, p99, max, calls, triangles, GPU and browser, effective quality, scale, misses, memory, cells, pools and audio lifetime. Separate cold transitions from warm and moving workloads, include mirrors, shadows and split. Tune Auto and Low through Ultra for 16.7 ms and 33.3 ms fallback. Document repeat runs and limitations in QA.md. Keep generated output in TEMP.
+
+### World v55 verification record
+
+The tests used the local Windows checkout, a disposable browser profile and an HTTP server on port 8000. Node v26.13.0 loaded the CommonJS test entry points. The Playwright runs used Microsoft Edge 159.0.4402.78 with ANGLE on Intel UHD Graphics (0x00008A56, Direct3D11 vs_5_0 ps_5_0). The browser harness serves Three.js r128 locally and isolates third-party services. Measurements below belong to this machine.
+
+#### Route and simulation
+
+- The World route revision is 3. The service worker uses `apex-v55` and the simulation compatibility tag is `apex24`. Car IDs, circuit IDs and the nine Float32 fields are unchanged. No new redistributable assets are required.
+- The survey starts at 0 m and ends at 8,000 m. The main line, 16 alternatives and three intermediate links give 524,288 directed forward combinations. Summing the actual 3D segments gives 119,999.999995 to 120,000.000005 m after excluding 400 m at each end. Reversing, exploring and repeated loops can add distance to the odometer. The Palm Beach screen showed **120.0 km** and **0 m**. Vermilion Gate remains level at 42 m on a straight centreline between km 11.4 and 14.3.
+- The non-street joins passed the tangent dot product threshold of 0.99. The two perpendicular ends of Dock Street are on the urban street section. Ferry Pier is one-way. No covered road moved vertically onto another deck during the recovery tests.
+- The steepest sampled grade was 31.74% on the network. The 40 m/s downhill braking check measured 17.25, 19.93 and 24.90 m at the three tested grip settings. The dedicated handling test matched the original circuit physics over 1,520 ticks for each car.
+- An isolated 32-driver run of `tools/grid-sim.js` with living traffic, difficulty 3 and a 3,300 s ceiling finished 32/32. Every driver passed all 59 gates. Finish times ranged from 2,605.11 to 2,972.19 s. The run logged 75 automatic recoveries. The separate six-second passing test required the rival to signal, stay above 6 m/s, clear a moving van by over 10 m and finish without damage or recovery.
+- A sedan approaching the Harbour City signal at 14 m/s settled at 5,376.73 m before the 5,380 m crossing. It stayed stopped through red, restarted at second 30 and crossed 5,400 m by second 33. A ten-minute parking test on the lake route held position while the clock advanced seven game minutes.
+- The impact test covered both operand orders, a sedan, a bus, an AI racer and a separated deck. The browser captured both the collision and the launched, burning target. The player retained 64.52 m/s from 65 m/s with no dent, fire or damage. Ambient and target audio had three active voices, then zero on mute and after exit. Water, drop and bridge recoveries all retained the running state and local save. The recovery timer regression test advances burnt civilians and rivals through exactly one return to the road.
+- The speed pass measured 0 at rest and below threshold, 0.0292 at 61 m/s and 0.0610 at 88 m/s, with 0 on pause and with reduced motion. These numbers are shader strengths.
+
+#### Visual review
+
+The capture set covers the garage, all 19 districts, all 16 alternate roads, Palm Beach grid, signs, intersections, signals, crosswalk, tram, straight bridge, foliage, dunes, canyon, storm cockpit, snow, avalanche, aurora, mist crossing, cloud sea, arch, observatory, overlook, impact and blur. The test captures and raw timing logs are in `%TEMP%\apex-qa\world`. Keep that evidence outside the repository.
+
+Playwright CLI used a separate profile for keyboard acceleration, camera, rear view and settings. Synthetic TouchEvents switched throttle from 1 to 0 on release. Opposite simulated orientation samples produced steering of +0.96 and −1. Physical phones, gyros and gamepads were unavailable. Real World gameplay remains local Solo or AI. The two-camera World rendering test is separate from the playable split-screen circuit regression.
+
+#### Route traversal, recovery and resource lifetime
+
+- `node tools/world-geometry-qa.js` passed. It visited 630 cells, 862 terrain tiles, 39,850 pavement intervals, 73,394 seam vertices, 135,627 anchored instances, 1,274 moving poses and 92,814,593 triangles across LODs 0, 1 and 2. It found **0 holes, 0 floating anchors and 0 obstructions**. These counts cover the survey, not a single rendered frame. The intersection fixture detected a pole penetrating the road and excluded the raised version. The support fixture rejected a suspended tram. Scene disposal left no children.
+- The camera survey checked 356 samples with zero findings. The browser drove 31 permitted alternate directions, including the one-way pier, and restored separate Solo and 32-car AI runs. Reload checks covered damaged targets, a live avalanche, results and exploration. Switching back to Classic restored its lap HUD.
+- The fixed-step browser drive reached the summit in 1,894.99 s of simulation time with zero automatic resets. Its trip counter read 120,191.91 m, the top speed was 81.09 m/s and the longest jump was 226.50 m. All 19 districts registered. After Keep Exploring, the car drove back through the start in the opposite direction at 3,748.02 s. A separate test parked at the summit and checked the panorama.
+- In a second Playwright CLI session, five consecutive loops visited the beach, city, bridge, grove, town, storm, glacier, summit and beach again. On returns 2 through 5 the renderer consistently reported 135 geometries, 15 textures, 5 live road cells, 32 terrain tiles and 21 fleet slots. The final three loops each peaked at 146 geometries, 15 textures, 12 cells, 32 tiles and 24 fleet slots. On exit, 45 geometries and 13 textures remained for the application and no Journey voices were active. The console reported 0 errors and 0 warnings.
+- `node tools/file-qa.js` passed for local World driving and autosave, circuit starts, settings migration and restart. `node tools/cache-qa.js` passed both the v52 upgrade and fresh v55 installation, with 53 cached files each. Both offline checks opened the garage and started World.
+
+#### Responsive layout and streaming
+
+The garage and map picker passed the overflow checks at widths of 640, 844, 1024, 1366 and 2560 pixels. The in-car HUD and GPS passed bounds and overlap checks at 640 × 360, 844 × 390, 1024 × 560, 1280 × 720, 1920 × 1080 and 2560 × 1080. Both scissored views rendered together for 120 samples after five warmups. The single HUD in those captures belongs to the diagnostic driver.
+
+| Two-view diagnostic | p50 ms | p95 ms | p99 ms | Max ms | Calls | Triangles |
+|---|---|---|---|---|---|---|
+| 1024 × 560 | 16.5 | 19.5 | 24.3 | 30.6 | 213 | 408,485 |
+| 1280 × 720 | 16.6 | 22.9 | 32.2 | 42.8 | 213 | 408,485 |
+
+Each moving run drove at least 750 m in cockpit view with mirrors. The cold column is the maximum of the first eight intervals after a direct relocation. The remaining samples include normal tile loads during travel. Draw counts, triangle counts and cells are peaks. Memory gives the final geometry and texture counts.
+
+| Start | Frames | Cold ms | p50 ms | p95 ms | p99 ms | Max ms | Calls | Triangles | Cells | Memory |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Grove km 53.5 | 585 | 399.5 | 16.7 | 16.9 | 17.2 | 50.0 | 217 | 523,208 | 12 | 148 / 15 |
+| Staircase km 99.2 | 713 | 333.0 | 16.7 | 16.9 | 17.6 | 33.4 | 270 | 395,126 | 26 | 198 / 13 |
+| Gallery km 110.48 | 877 | 216.5 | 16.7 | 16.9 | 17.1 | 17.3 | 163 | 326,402 | 11 | 171 / 13 |
+
+#### Short cockpit comparisons
+
+`perf` uses 100 intervals after 20 settling frames per site, with mirrors, shadows and a 60 Hz rendering target. Auto selected Low. Both `perf` and `moving` use the zero-based floor of sample count times quantile. With 100 intervals the reported p99 is the maximum. Calls and triangles include the settling frames. The short AI run had a 250.6 ms stall at the gallery.
+
+| Mode and station | p50 ms | p95 ms | p99 / max ms | Peak calls | Peak triangles |
+|---|---|---|---|---|---|
+| Solo grid | 16.7 | 16.8 | 16.9 | 152 | 301,712 |
+| Solo km 55 | 16.7 | 16.8 | 17.0 | 184 | 482,898 |
+| Solo km 100.7 | 16.7 | 16.8 | 17.1 | 157 | 287,558 |
+| Solo km 110.92 | 16.7 | 16.8 | 16.8 | 124 | 277,518 |
+| AI grid | 16.7 | 16.9 | 83.2 | 220 | 378,090 |
+| AI km 55 | 16.7 | 17.2 | 83.2 | 183 | 472,934 |
+| AI km 100.7 | 16.7 | 16.8 | 33.2 | 157 | 287,558 |
+| AI km 110.92 | 16.7 | 33.3 | 250.6 | 124 | 279,302 |
+
+#### Whole-frame performance at 1280 × 720
+
+The long profiles used cockpit view and mirrors, including shadow passes when active. Each Auto scene ran three times with 30 settling frames and 600 measured frames per run. Each fixed preset used one 600-frame run on the AI grid after 30 settling frames. The Auto grid and the preset grid include a full 32-car field. Other Auto rows use Solo with civilian traffic. The forest run moves through streaming boundaries. The fire scene starts with a burning SUV.
+
+Frame times are milliseconds between drawn frames from Graphics.stats. Percentiles use nearest rank on the pooled warm samples. Miss counts are strict comparisons to 16.7 and 33.3 ms, including frame pacing jitter. Calls and triangles are median / peak totals across passes.
+
+| Scene or preset | p50 | p95 | p99 | Max | Misses >16.7 / >33.3 | Calls | Triangles |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Auto · Grid | 16.6 | 17 | 33.3 | 50.1 | 699 / 18 | 131 / 228 | 264,539 / 412,999 |
+| Auto · City | 16.6 | 16.9 | 17.1 | 17.7 | 734 / 0 | 156 / 247 | 402,584 / 503,097 |
+| Auto · Forest | 16.7 | 16.9 | 17.5 | 316.4 | 708 / 7 | 132 / 216 | 316,732 / 523,200 |
+| Auto · Viaduct | 16.6 | 17 | 17.1 | 17.4 | 720 / 0 | 98 / 181 | 156,228 / 302,828 |
+| Auto · Storm | 16.7 | 17 | 17.2 | 67 | 723 / 1 | 76 / 143 | 114,818 / 216,138 |
+| Auto · Avalanche | 16.6 | 17 | 17.2 | 17.5 | 769 / 0 | 70 / 120 | 149,650 / 288,080 |
+| Auto · Fire | 16.7 | 17 | 17.1 | 17.5 | 725 / 0 | 133 / 230 | 254,774 / 366,918 |
+| Auto · Aurora | 16.6 | 17 | 17.1 | 49.9 | 726 / 1 | 90 / 158 | 139,868 / 261,748 |
+| Low | 16.7 | 17.5 | 33.5 | 116.5 | 279 / 13 | 131 / 228 | 265,099 / 413,003 |
+| Medium | 16.7 | 17.8 | 33.4 | 99.8 | 274 / 16 | 165 / 290 | 463,583 / 666,879 |
+| High | 16.8 | 34 | 50 | 149.7 | 372 / 102 | 206 / 335 | 606,239 / 1,145,567 |
+| Epic | 33.1 | 66.7 | 133.2 | 682.5 | 461 / 243 | 315 / 381 | 1,093,656 / 1,501,910 |
+| Ultra | 33 | 66.5 | 116.2 | 283.1 | 453 / 211 | 211 / 418 | 913,957 / 1,530,420 |
+
+The next table separates the initial synchronous stream and render time from the first 30 intervals. Scene setup can reuse existing cells. Scale is the multiplier on the preset pixel ratio. Shadows use 0 for off and 1 for on. The six peak counts are geometries / textures / road cells / terrain tiles / fleet slots / Journey voices.
+
+| Scene or preset | Setup ms | Settling max ms | Level | World detail | Scale | Target Hz | Shadows | Peak counts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Auto · Grid | 9.9–13 | 83.2 | Low | Low | 1 | 60 | 1 | 234 / 33 / 5 / 36 / 0 / 2 |
+| Auto · City | 5.7–362.9 | 382.9 | Low | Low | 1 | 60 | 1 | 162 / 15 / 10 / 30 / 20 / 2 |
+| Auto · Forest | 25.3–299.5 | 316.4 | Low | Low | 1 | 60 | 1 | 151 / 15 / 12 / 39 / 5 / 2 |
+| Auto · Viaduct | 4.1–386.6 | 382.8 | Low | Low | 1 | 60 | 0–1 | 128 / 12 / 20 / 30 / 3 / 2 |
+| Auto · Storm | 4.5–407.5 | 415.9 | Low | Low | 1 | 60 | 0 | 126 / 16 / 11 / 32 / 7 / 2 |
+| Auto · Avalanche | 3.6–272.2 | 266.4 | Low | Low | 1 | 60 | 0–1 | 115 / 12 / 7 / 33 / 1 / 2 |
+| Auto · Fire | 4.6–250.5 | 283 | Low | Low | 1 | 60 | 1 | 140 / 12 / 7 / 32 / 11 / 3 |
+| Auto · Aurora | 4–265.8 | 266.4 | Low | Low | 1 | 60 | 0–1 | 115 / 13 / 6 / 31 / 2 / 2 |
+| Low | 13.1 | 66.6 | Low | Low | 1 | 60 | 1 | 234 / 33 / 5 / 36 / 0 / 2 |
+| Medium | 57.6 | 99.9 | Medium | Medium | 1 | 60 | 1 | 391 / 43 / 5 / 40 / 1 / 2 |
+| High | 44.2 | 265.2 | High | High | 1 | 60 | 1 | 545 / 53 / 5 / 46 / 1 / 2 |
+| Epic | 1654.1 | 1664.8 | Epic | Epic | 1 | 60 | 1 | 733 / 61 / 6 / 60 / 3 / 2 |
+| Ultra | 334.9 | 399.8 | Ultra | Medium–Ultra | 0.8–1 | 60 | 1 | 728 / 61 / 6 / 79 / 3 / 2 |
+
+Each Auto repeat below gives p50 / p95 / p99 in ms.
+
+| Scene | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| Grid | 16.6 / 17 / 17.3 | 16.6 / 17 / 33.4 | 16.6 / 17 / 33.3 |
+| City | 16.6 / 16.9 / 17 | 16.6 / 16.9 / 17.1 | 16.6 / 16.9 / 17.1 |
+| Forest | 16.7 / 17 / 33.4 | 16.7 / 16.9 / 17.1 | 16.6 / 16.9 / 17.1 |
+| Viaduct | 16.7 / 16.8 / 16.8 | 16.7 / 16.8 / 17.1 | 16.6 / 17.1 / 17.2 |
+| Storm | 16.6 / 16.9 / 17.1 | 16.7 / 16.9 / 17.3 | 16.7 / 17.1 / 17.2 |
+| Avalanche | 16.7 / 17 / 17.1 | 16.6 / 17.1 / 17.2 | 16.6 / 17.1 / 17.2 |
+| Fire | 16.7 / 16.9 / 17.1 | 16.6 / 17 / 17.1 | 16.7 / 17 / 17.1 |
+| Aurora | 16.7 / 16.9 / 17.1 | 16.7 / 16.9 / 17.1 | 16.6 / 17.1 / 17.2 |
+
+#### Performance interpretation and coverage
+
+Across all 14,400 measured Auto frames, p50 was **16.6 ms**, p95 **17.0 ms** and p99 **17.2 ms**. Of these, 5,804 intervals exceeded 16.7 ms and 27 exceeded 33.3 ms. Auto selected Low on this Intel UHD device. The first forest pass included a 316.4 ms interval as the tile count went from 33 to 34. The two forest repeats peaked at 17.7 and 17.3 ms. The storm peaked at 67.0 ms. The 32-car grid had 18 intervals over 33.3 ms. The 60 Hz goal was close in typical driving, with visible stalls still possible. Manual High, Epic and Ultra exceeded 33.3 ms at p95 on this machine. Ultra reduced its detail and pixel scale under load. Use Auto here.
+
+The render path shares instanced prototypes, batches vehicle trim, limits dense shadow casters, reuses nearby vehicles and defers distant tile work. Direct jumps to far locations still construct nearby cells immediately. The measured frames include HUD work, mirror draws and visible weather. The time values describe presented draw intervals in a headless hardware-backed browser, without GPU timer queries. They do not establish performance on a discrete GPU or phone.
+
+All 14 `node tools/world-qa.js` modes exited successfully. The first group covered `visual`, `controls`, `motion`, `signals`, `incidents`, `drive`, `events`, `survey` and `flow`. The isolated performance group covered `layout`, `moving`, `perf`, `tiers` and `stress`. No page error, console error, Three.js warning, WebGL warning or blocked RaceHealth state was reported. The local gallery `world-review.html` links 62 screenshots in the evidence directory. Raw `stress.json` and `tiers.json` include setup and settling frames.
+
+The existing road order places Skeleton Shore and Cathedral Mesa before Cathedral Grove and Blossom Town. The local sky follows the district, so the desert has sunset light and the grove returns to daylight. The timed journey uses the independent simulation clock. Summit sunrise follows the night climb and cloud crossing. Route lengths refer to forward choices between junctions. Backtracking and free exploration remain unrestricted.
+
+#### Full regression suite
+
+- `node --test --test-concurrency=1 tests/*.test.js` passed **106/106** with no skips in 227.88 s, including all 16 World tests. Two prior concurrent runs of `node --test tests/*.test.js` timed out in multiplayer, first at leader removal and then while waiting for the W11 roster update. The serial run passed both checks with the original timeouts.
+- The local-coordinator Edge test used two browser processes and real PeerJS WebRTC. The five-second loopback delivered 600 of 600 packets, with no drops or rejections and p95 latency of 1.70 ms. The two-client test covered roster and paint changes, synchronized launch, local and remote models, driving, collision feedback, missed coordinator updates, reconnection, lap results, rematch and removal. Single-player and actual circuit split tests passed. Live cross-network and authenticated production play were outside this local run.
+- No database, production deployment or external asset changes were made.
+- The final default command `node --test tests/*.test.js` also passed **106/106** in 215.99 s with 0 failures, 0 skipped tests and the multiplayer checks enabled. The earlier timing failures remain a reason to use serial runs when diagnosing intermittent browser failures.
+
+## 2027-01-01 — One leaderboard position per driver per circuit
+
+- [x] Run `node tools/leaderboard-qa.js` with `@electric-sql/pglite` on NODE_PATH. The isolated fixture uses the new migration with stubbed auth and profiles. Eight prior Classic times produced one position. Another 1,000 slower attempts left the best unchanged and all 1,008 distinct times remained. Faster and equal laps, a rejected zero time, profile rename, Spa, tie ordering, anonymous top 50 and signed-in rank 52 passed.
+- [x] Driver and PWA tests passed. A 1,000-time offline import synchronized in two batches of 500. Identical millisecond times on the same circuit for one driver remain idempotent. Previously discarded laps cannot be restored.
+- [x] Edge HTTP cache check passed with 53 files in apex-v59 and offline garage launch. Direct file QA passed at 1366×768, including restart, circuit swaps and Around the World.
+- [ ] Hosted rollout remains separate. The leaderboard RPC changes when migration `20270101082205_leaderboard_personal_bests.sql` is applied. No hosted database changes during QA.
+- [x] Serial regression suite with APEX_GPU=1 passed 116/116 in 1,352.3 seconds with zero skips, including local coordinator multiplayer E2E and split-screen.

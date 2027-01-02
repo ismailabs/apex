@@ -214,9 +214,12 @@ const {database,id}=require('./driver-db-qa');
       assert.equal(await p.locator('.trackHero h3').textContent(),ordered[i]);
       assert(await p.evaluate(()=>document.activeElement.matches('#trackRail [aria-pressed=true]')));
       assert.equal(await p.locator('.medal').count(),3);
+      const names=await p.locator('.lapRow strong').allTextContents();
+      assert.equal(new Set(names).size,names.length,'One place per driver at '+ordered[i]);
       if(i===0){
-        assert.deepEqual((await p.locator('.lapRow strong').allTextContents()).slice(0,2),['Mika','Mika']);
-        assert.match(await p.locator('.lapRow').nth(1).textContent(),/0:33\.600/);
+        assert.equal(names[0],'Mika');
+        assert.match(await p.locator('.lapRow').first().textContent(),/0:33\.442/);
+        assert.doesNotMatch((await p.locator('.lapRow').allTextContents()).join(' '),/0:33\.600/);
         assert.match(await p.locator('.trackHero').textContent(),/0:33\.442.*#1/);
         await snap('ranked-classic');
       }
@@ -248,7 +251,7 @@ const {database,id}=require('./driver-db-qa');
     await click('#settingsBtn');
     for(const label of ['Graphics','Controls','Camera','HUD']){
       await click('[data-tab='+label+']');
-      if(label==='Graphics')for(const b of await p.locator('.qualityLevels button').all())await b.click();
+      if(label==='Graphics')for(const b of await p.locator('.qualityLevels button:visible').all())await b.click();
       if(label==='Controls')for(const b of await p.locator('.inputChoices button').all())await b.click();
       await snap('small-'+label);
     }
@@ -256,9 +259,10 @@ const {database,id}=require('./driver-db-qa');
     await p.setViewportSize({width:1366,height:768});
     await p.evaluate(()=>{pickMap(1);pick(1);$('opponents').value='solo'});
     await click('#settingsBtn');await click('[data-tab=Graphics]');await click('#optionsGraphics .restore');
-    assert.equal(await p.evaluate(()=>Graphics.prefs.quality),await p.evaluate(()=>Graphics.defaults.quality));
-    await p.getByRole('button',{name:'Medium',exact:true}).click();
-    assert.equal(await p.evaluate(()=>Graphics.prefs.quality),'Medium');
+    assert.equal(await p.evaluate(()=>CircuitFX.prefs.quality),await p.evaluate(()=>CircuitFX.defaults.quality));
+    if(!await p.isVisible('#circuit-quality'))await click('.circuitOptions summary');
+    await p.selectOption('#circuit-quality','Medium');
+    assert.equal(await p.evaluate(()=>CircuitFX.prefs.quality),'Medium');
     await snap('settings');await click('#settingsClose');
     await click('#goBtn');await p.waitForSelector('#loading:not([hidden])');await snap('loading');
     await p.waitForFunction(()=>S==='race');

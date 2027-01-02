@@ -85,7 +85,7 @@ test('Failed sync keeps pending changes until the same account retries',async()=
   assert.equal(other.paint(0,'laferrari'),4);assert.equal(other.status,'saved');
 });
 
-test('Guest and offline laps retain distinct board times through reload and mid-save finishes',async()=>{
+test('Guest and offline laps retain distinct lap times through reload and mid-save finishes',async()=>{
   const storage=store(),guest=create(storage);
   for(const ms of [33442,33600,35200])assert(guest.lap('classic','laferrari',ms));
   assert(!guest.lap('classic','laferrari',33600));
@@ -124,4 +124,17 @@ test('A pre-upgrade guest record survives a faster lap before sign-in',async()=>
   d.connect(async(_,args)=>{runs=structuredClone(args.p_patch.runs);return merge(base(),args.p_patch)});
   d.session({id:'a'});await tick();
   assert.deepEqual(runs.classic.map(lap=>lap.ms),[33442,33600]);
+});
+
+test('Offline lap history spans sync batches and retains one personal best',async()=>{
+  const d=create(store()),sizes=[];
+  for(let i=0;i<1000;i++)d.lap('classic','w16',33000+i);
+  let saved=base();
+  d.connect(async(_, {p_patch})=>{
+    sizes.push(p_patch.runs.classic.length);
+    return saved=merge(saved,p_patch);
+  });
+  d.session({id:'a'});await tick();
+  assert.deepEqual(sizes,[500,500]);
+  assert.equal(d.data.laps.classic.ms,33000);
 });

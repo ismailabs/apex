@@ -14,19 +14,22 @@ const only=process.argv[2],run=name=>!only||only===name;
   const p=await browser.newPage({hasTouch:touch,isMobile:touch,viewport:{width:1280,height:720},serviceWorkers:'block'});
   p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   p.on('console',m=>{if(/THREE.WebGLProgram|NaN|skipped:/.test(m.text()))errors.push(m.text().slice(0,300))});
+  if(process.env.APEX_LOCAL_THREE)await p.route('**/three.min.js',r=>r.fulfill({path:require.resolve('three'),contentType:'application/javascript'}));
   p.setDefaultTimeout(60000);
   await p.goto(process.env.APEX_URL||'http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active);
-  await p.evaluate(()=>{
+  await p.evaluate(mode=>{
+   CircuitFX.set('mode',mode);
+   if(CircuitFX.prefs.mode!==mode)throw Error('Unknown mode '+mode);
    window.startCheck=(idx,id,split=false,car=11)=>{
     if(S!=='menu')quitToHome();
     setMode(split);pickMap(idx);pick(car);if(split){pickP2(car);$('splitRivals').value='duel';$('splitRivals').onchange()}
     $('opponents').value='solo';$('condition').value=id;
-    Graphics.prefs.quality='Medium';Graphics.save('quality');init();S='race';
+    init();S='race';
     MIR.single=MIR.p1=MIR.p2=true;paused=true;setCam(2);
    };
    window.drawCheck=()=>{renderer.info.reset();for(const c of cars)syncModel(c,.016);clock+=.016;updateHUD();render(1/60)};
-  });
+  },process.env.APEX_MODE||'Adaptive');
   return p;
  };
  const shot=(p,name)=>p.screenshot({path:path.join(out,name+'.jpg'),quality:90});
@@ -62,10 +65,13 @@ const only=process.argv[2],run=name=>!only||only===name;
    await p.selectOption('#opponents','ai');
    await shot(p,'setup'+width+(touch?'t':''));
    await click('#chooseMap');
-   assert(await p.evaluate(()=>[...$('mapList').querySelectorAll('button')].every((b,i)=>
-    b.id==='m'+circuitMenu[i]&&b.querySelector('small').textContent===circuitDistances[circuitMenu[i]]&&
-    b.querySelector('img').height>10&&b.scrollHeight<=b.clientHeight+1&&
-    !/\bturns?\b/i.test([b.textContent,b.title,b.getAttribute('aria-label')].join(' ')))));
+   assert(await p.evaluate(()=>{
+    const order=[WORLD_INDEX,...circuitMenu],buttons=[...$('mapList').querySelectorAll('button')];
+    return buttons.length===order.length&&buttons.every((b,i)=>
+      b.id==='m'+order[i]&&b.querySelector('small').textContent===circuitDistances[order[i]]&&
+      b.querySelector('img').height>10&&b.scrollHeight<=b.clientHeight+1&&
+      !/\bturns?\b/i.test([b.textContent,b.title,b.getAttribute('aria-label')].join(' ')));
+   }));
    await click('#m2');
    await p.keyboard.press('Escape');
    assert(await p.evaluate(()=>selectedMap===2&&$('picker').hidden&&$('settingsPanel').hidden));
@@ -132,7 +138,8 @@ const only=process.argv[2],run=name=>!only||only===name;
     return [activeMap.id,weather.id,pl.handling.grip,!!mapGroup.getObjectByName('Circuit lights'),lampCount,+peak.toFixed(2),renderer.info.render.calls,renderer.getContext().getError()];
    },[idx,id]);
    console.log(...row);
-   const lamps=idx>=8||[1,2,7].includes(idx),night=id.startsWith('night');
+   const night=id.startsWith('night');
+   const lamps=idx>=8||[1,2,7].includes(idx)||(idx===0&&night);
    assert.equal(row[1],id);assert.equal(row[2],['rain','nightRain'].includes(id)?.75:1);
    assert.equal(row[3],lamps&&night);assert.equal(!!row[4],lamps);assert.equal(row[5]>0,lamps&&night);
    assert(row[6]>20&&!row[7]);

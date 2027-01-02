@@ -4143,7 +4143,7 @@ function vehicleLOD(m,distance,view=0){
  // Separate histories prevent a distant split-screen camera from changing
  // the other player's thresholds. Hysteresis damps oscillation at each boundary.
  const near=(threshold,tier)=>range<=threshold*(last>=tier?1.11:1);
- const tier=distance===0?(q>=3?3:2):q===4&&!load&&near(7,3)?3:near(close,2)?2:near(far,1)?1:0;
+ const tier=typeof world!=="undefined"&&world&&distance>0&&q===0?distance<20?1:0:distance===0?(q>=3?3:2):q===4&&!load&&near(7,3)?3:near(close,2)?2:near(far,1)?1:0;
  (m.levels??=[])[view]=tier;
  if(tier>=2&&!!m.ultra!==(tier===3)){
   for(const part of m.detail)exteriorResolution(part,tier===3);
@@ -4156,4 +4156,269 @@ function setVehicleDetail(m,detail,far){
   m.distant.visible=far;
   m.midCar.visible=!detail&&!far;
   for(const part of m.detail)part.visible=detail;
+}
+
+// World damage is local to the actor. Never edit the garage template or a
+// shared geometry in place. Replay the compact hit history on LOD changes.
+function resetWorldDents(model){
+ if(!model?.crush)return;
+ for(const [part,d] of model.crush){
+  if(part.geometry===d.copy)part.geometry=d.base;
+  d.copy.dispose()
+ }
+ model.crush.clear();model.crush=null;model.lastDents=null
+}
+function applyWorldDents(model,hits){
+ if(!hits?.length||model.lastDents===hits.at(-1)&&model.dentTier===model.ultra)return;
+ model.lastDents=hits.at(-1);model.dentTier=model.ultra;
+ const cache=model.crush??=new Map(),root=model.group;
+ root.updateWorldMatrix(true,true);
+ const inverse=root.matrixWorld.clone().invert(),v=new THREE.Vector3();
+ function panel(mesh){
+  if(!mesh.isMesh||mesh.userData.fixed||mesh.userData.fine||mesh.material?.transparent||
+    mesh.material?.userData?.fine||!mesh.geometry.attributes.position)return;
+  const mat=inverse.clone().multiply(mesh.matrixWorld),back=mat.clone().invert();
+  let record=cache.get(mesh);
+  if(record&&record.copy!==mesh.geometry){record.copy.dispose();record=null;cache.delete(mesh)}
+  if(record?.last===hits.at(-1))return;
+  const base=record?.base||mesh.geometry;
+  const attr=base.attributes.position;
+  for(let j=0;j<attr.count;j++){
+   v.fromBufferAttribute(attr,j).applyMatrix4(mat);
+   let changed=false;
+   for(const hit of hits){
+    const d=((v.x-hit.x)*root.scale.x)**2+((v.z-hit.z)*root.scale.z)**2+(v.y-.65)**2;
+    const f=Math.max(0,1-d/2.35)**2;
+    if(!f)continue;
+    const crush=hit.depth*f*(.87+.13*Math.cos(v.y*39+v.z*21));
+    v.x-=hit.nx*crush;v.z-=hit.nz*crush;v.y+=Math.sin(v.x*17+v.z*8)*crush*.14;changed=true
+   }
+   if(!changed&&!record)continue;
+   if(!record){
+    record={base,copy:base.clone()};mesh.geometry=record.copy;cache.set(mesh,record)
+   }
+   v.applyMatrix4(back);record.copy.attributes.position.setXYZ(j,v.x,v.y,v.z)
+  }
+  if(record){
+   record.last=hits.at(-1);record.copy.attributes.position.needsUpdate=true;
+   record.copy.computeVertexNormals();record.copy.computeBoundingSphere()
+  }
+ }
+ if(model.bodyPanel)panel(model.bodyPanel);
+ else{
+  const skip=new Set([...(model.wheels||[]),...(model.pivots||[]),...(model.glass||[]),model.cockpit?.root,model.contact]);
+  function walk(obj){
+   if(!obj||skip.has(obj))return;
+   if(obj.isMesh)panel(obj);
+   for(const child of obj.children)walk(child)
+  }
+  walk(model.body);walk(model.midCar);walk(model.distant?.children[0])
+ }
+}
+function createWorldFleet(root){
+ const materials=new Map(),geometries=new Map(),visible=new Map(),pool=new Map();
+ const colors=[0x326492,0xba3c2a,0xc8cfd3,0x726c65,0xf3b62a,0x31434f];
+ function material(color,lit=false){
+  const k=color+':'+lit;
+  if(!materials.has(k))materials.set(k,lit?new THREE.MeshBasicMaterial({color}):
+   new THREE.MeshPhongMaterial({color,shininess:58,specular:0x383e45,side:THREE.DoubleSide}));
+  return materials.get(k)
+ }
+ function geom(key,make){
+  if(!geometries.has(key))geometries.set(key,make());
+  return geometries.get(key)
+ }
+ // Bake rigid trim once per prototype. Keep the deformable shell, moving
+ // wheel assemblies and switchable lamps independent of this static batch.
+ const trimMaterial=new THREE.MeshPhongMaterial({vertexColors:true,shininess:48,side:THREE.DoubleSide});
+ function trim(parent,key,keep){
+  const pieces=parent.children.filter(o=>o.isMesh&&!keep.has(o)&&!o.material.isMeshBasicMaterial);
+  if(pieces.length<2)return;
+  const batch=geom('trim:'+key,()=>{
+   const pos=[],colors=[],normals=[],idx=[],v=new THREE.Vector3(),normal=new THREE.Matrix3();
+   for(const mesh of pieces){
+    mesh.updateMatrix();normal.getNormalMatrix(mesh.matrix);
+    const g=mesh.geometry,start=pos.length/3,{position,normal:n}=g.attributes;
+    for(let i=0;i<position.count;i++){
+     v.fromBufferAttribute(position,i).applyMatrix4(mesh.matrix);pos.push(v.x,v.y,v.z);
+     v.fromBufferAttribute(n,i).applyNormalMatrix(normal);normals.push(v.x,v.y,v.z);
+     const c=mesh.material.color;colors.push(c.r,c.g,c.b)
+    }
+    for(const i of g.index.array)idx.push(start+i)
+   }
+   const g=new THREE.BufferGeometry();
+   for(const [k,a] of [['position',pos],['color',colors],['normal',normals]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,3));
+   g.setIndex(idx);g.computeBoundingSphere();return g
+  });
+  parent.remove(...pieces);parent.add(new THREE.Mesh(batch,trimMaterial))
+ }
+ function build(kind,tier,coat){
+  const spec=Dynamics.street[kind],L=spec.length/2,W=spec.width/2,H=spec.height;
+  const bus=kind==='coach',semi=kind==='lorry',truck=kind==='truck'||semi;
+  const pickup=kind==='pickup',tall=bus||truck||kind==='van',fast=kind==='coupe';
+  const key=kind+tier,group=new THREE.Group(),model={group,wheels:[],signals:[],rear:[],head:[]};
+  const boxGeo=geom('box',()=>new THREE.BoxGeometry());
+  function part(geo,color,x=0,y=0,z=0,lit=false,parent=group){
+   const m=new THREE.Mesh(geo,material(color,lit));m.position.set(x,y,z);parent.add(m);return m
+  }
+  function box(x,y,z,l,h,w,color,lit=false,parent=group){
+   const m=part(boxGeo,color,x,y,z,lit,parent);m.scale.set(l,h,w);return m
+  }
+  // Sample rounded rectangular cross sections along a cubic profile.
+  function shell(name,sections){
+   return geom(key+name,()=>{
+    const n=[24,14,10][tier],rows=[26,13,8][tier],pos=[],idx=[];
+    const spline=new THREE.CatmullRomCurve3(sections.map(([x,y,r])=>new THREE.Vector3(x,y,r)));
+    for(let j=0;j<=rows;j++){
+     const p=spline.getPoint(j/rows),bottom=name==='shell'?.21:H*.53;
+     const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),.3);
+     for(let k=0;k<n;k++){
+      const a=k*Math.PI*2/n,f=curve(Math.sin(a))*.5+.5;
+      pos.push(p.x*L,bottom+(p.y*H-bottom)*f,p.z*W*curve(Math.cos(a))*(1-(name==='glass'?.13:.03)*f));
+      const i=j*n+k,b=j*n+(k+1)%n;
+      if(j<rows)idx.push(i,i+n,b,b,i+n,b+n)
+     }
+    }
+    for(let k=1;k<n-1;k++)idx.push(0,k+1,k,n*rows,n*rows+k,n*rows+k+1);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setIndex(idx);g.computeVertexNormals();return g
+   })
+  }
+  const r=truck||bus?.51:tall||pickup||kind==='suv'?.405:fast?.35:.36;
+  let axles=[-.65*L,.65*L];
+  if(truck||bus){
+   const cab=bus?2.4:semi?3.05:2.62,body=2*L-cab-.38;
+   axles=semi?[-L+1.5,-L+2.76,-L+4.02,L-4.7,L-3.42,L-1.08]:bus?[-L+2.7,-L+3.99,L-2.2]:[-L+1.52,-L+2.84,L-1.18];
+   box(0,.64,0,2*L-.21,.52,W*1.62,0x20252b);
+   model.bodyPanel=box(L-cab/2,(H+.31)/2,0,cab,H-.57,W*1.95,coat);
+   box(L-.04,H*.657,0,.14,H*.34,W*1.81,0x162c38).rotation.z=.1;
+   box(L+.038,H*.32,0,.1,H*.27,W*1.3,0x101722);
+   for(let k=0;k<5;k++)box(L+.092,H*(.218+k*.049),0,.028,.04,W*1.17,0x92a0a4);
+   box(L,.53,0,.16,.22,W*1.89,0x535962);
+   box(L-cab*.56,H-.12,0,cab*.92,.22,W*1.83,0xe5e5e2);
+   const cx=-L+body/2;
+   box(cx,(H+1)/2,0,body,H-1,W*1.96,bus?coat:0xe7e5dc);
+   box(cx,.86,0,body,.23,W*1.99,0x59616b);
+   box(-L,.55,0,.15,.21,W*1.8,0x383e43);
+   for(const s of [-1,1]){
+    box(L-cab*.42,H*.671,s*W*.984,cab*.73,H*.31,.04,0x203d51);
+    box(L-.16,H*.61,s*(W+.095),.2,.47,.19,0x222735);
+    box(L-cab*.64,H*.452,s*W,.31,.058,.04,0xadb3ad);
+    box(cx,H-.06,s*W,body,.09,.08,0x989fa1);
+    if(bus){
+     box(cx,H*.675,s*W,body,H*.4,.08,0x183848);
+     for(let j=0;j<9;j++)box(cx+body*(j/9-.5),H*.675,s*(W+.047),.069,H*.4,.03,0x141d28)
+    }else{
+     box(cx,1.24,s*W,body,.34,.044,0x164261);
+     box(cx,1.52,s*W,body,.09,.044,0xef6a28);
+     for(let j=0;j<3;j++)box(cx+j*.62-.62,2.58,s*W,.45,1.42,.06,j?0x13516a:0xff6024).rotation.z=-.58;
+     box(-L-.042,2.44,s*W*.86,.07,H-1.1,.067,0x596371);
+     box(-L-.055,2.41,s*.33,.083,H-1.22,.044,0x757e85);
+     for(let j=0;j<3;j++)box(-L-.076,1.33+j*1.04,s*W*.74,.08,.094,.33,0x8c9ba5)
+    }
+    box(-L-.07,1.24,s*W*.64,.055,.15,.66,0xf84224)
+   }
+   box(-L-.05,2.48,0,.07,H-1,.057,0x4a5057);
+   box(-L-.04,H-.095,0,.08,.13,W*1.98,0x344553)
+  }else{
+   model.bodyPanel=part(shell('shell',[[-1,.48,.89],[-.94,.59,.99],[-.6,.62,1],[.1,.59,.98],[.68,.56,1],[.96,fast?.37:.49,.93],[1,.34,.8]]),coat);
+   const rear=pickup?-.34:tall||kind==='suv'?-.97:fast?-.82:-.74,front=tall?.94:.62;
+   part(shell('glass',[[rear,.58,.88],[rear+.14,.94,.94],[rear+.26,1,.94],[front-.34,.98,.92],[front,.58,.84]]),0x19354a);
+   const roofStart=rear+.19,roofEnd=front-.3;
+   box((roofStart+roofEnd)*L*.5,H*.975,0,(roofEnd-roofStart)*L,.063,W*1.57,coat);
+   if(pickup)box(-L*.655,H*.617,0,L*.61,.05,W*1.64,0x19222c);
+   if(tall)box(-.33*L,(H+.49)/2,0,1.31*L,H-.53,W*1.91,coat);
+   for(const s of [-1,1]){
+    const pillars=fast?2:3;
+    for(let j=0;j<pillars;j++)box(L*(roofStart+(roofEnd-roofStart)*j/(pillars-1)),H*.763,s*W*.84,.088,H*.405,.085,coat);
+    box(L*(front-.13),H*.69,s*W,.19,.113,.24,coat);
+    if(tall)box(-L,H*.746,s*.445,.055,.69,.81,0x233744);
+    if(pickup)box(-L*.665,H*.67,s*W*.92,L*.62,.26,.13,coat);
+    box(0,.28,s*W,L*.98,.115,.08,0x25272b);
+    box(.33,H*.61,s*W,.235,.044,.046,0x989fa0);
+    box(-L*.99,.31,s*W*.61,.11,.094,.17,0x161e25)
+   }
+   box(L,.38,0,.07,.208,W*1.2,0x10151b);
+   if(tier<2)for(let j=-3;j<=3;j++)box(L+.041,.38,j*.126,.018,.174,.021,0x818890);
+   box(-L,.32,0,.08,.143,W*1.64,0x25292e)
+  }
+  box(-L-.086,truck||bus?.6:.5,0,.045,.135,.48,0xffedbf);
+  const lampH=truck||bus?.77:tall?.86:H*.433;
+  for(const s of [-1,1]){
+   for(const x of axles){
+    const z=s*(W-.083);
+    // Keep independent rolling assemblies up close. At distance the
+    // subpixel spokes, arches, rubber and rims share the chassis draw.
+    const wheel=tier?group:new THREE.Group();
+    if(!tier){group.add(wheel);wheel.position.set(x,r,z);model.wheels.push(wheel)}
+    const wx=tier?x:0,wy=tier?r:0,wz=tier?z:0;
+    const tyre=geom('tire'+kind+tier,()=>new THREE.CylinderGeometry(r,r,.237,tier===0?24:tier===1?14:9));
+    part(tyre,0x13171b,wx,wy,wz,false,wheel).rotation.x=Math.PI/2;
+    part(geom('rim'+key,()=>new THREE.CylinderGeometry(r*.65,r*.65,.25,tier?11:20)),0x616c73,wx,wy,wz,false,wheel).rotation.x=Math.PI/2;
+    if(tier<2){
+     part(geom('arch'+key,()=>new THREE.TorusGeometry(r*1.073,.041,4,tier?8:14,Math.PI)),0x20232a,x,r,s*(W+.022));
+     for(let j=0;j<5;j++)box(wx,wy,wz+s*.13,.038,r*1.22,.025,0xd0d5d7,false,wheel).rotation.z=j*Math.PI/5
+    }
+   }
+   for(const end of [-1,1])model.signals.push({side:s,mesh:box(end*(L+.09),lampH,s*W*.86,.091,.096,.12,0xff9700,true)});
+  }
+  function pair(name,x,z,dx,dy,dz,color){
+   const geometry=geom('lamps:'+name+kind,()=>{
+    const src=boxGeo.attributes.position,idx=boxGeo.index.array,pos=[];
+    for(const side of [-1,1])for(const k of idx)pos.push(src.getX(k)*dx,src.getY(k)*dy,src.getZ(k)*dz+side*z);
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));return g
+   });
+   model[name].push(part(geometry,color,x,lampH,0,true))
+  }
+  pair('head',L+.016,W*.61,.155,.113,W*.46,0xf2f6ff);
+  pair('rear',-L-.064,W*.6,.103,.129,W*.48,0xed1722);
+  const shadow=part(geom('shadow',()=>new THREE.PlaneGeometry()),0x14161a,0,.033,0,true);
+  shadow.scale.set(spec.length*.97,spec.width*.93,1);shadow.rotation.x=-Math.PI/2;
+  const keep=new Set([model.bodyPanel]);
+  trim(group,key+':'+coat,keep);
+  for(const wheel of model.wheels)trim(wheel,'wheel:'+key+':'+Math.sign(wheel.position.z),keep);
+  return model
+ }
+ function release(id,m){
+  visible.delete(id);root.remove(m.group);m.group.visible=false;resetWorldDents(m);
+  if(!pool.has(m.key))pool.set(m.key,[]);
+  if(pool.get(m.key).length<2)pool.get(m.key).push(m)
+ }
+ function update(c,traffic,w,b,h,t){
+  const list=[];
+  for(const car of traffic){
+   const d=(car.x-c.x)**2+(car.z-c.z)**2+(car.groundY-c.groundY)**2;
+   if(d<b.range*b.range)list.push({car,d:Math.sqrt(d)})
+  }
+  list.sort((a,b)=>a.d-b.d);
+  for(const m of visible.values())m.used=false;
+  for(const [index,{car,d}] of list.entries()){
+   const tier=index<b.vehicles&&d<b.trafficNear?0:d<b.trafficMid?1:2;
+   const coat=colors[car.id%colors.length];
+   const key=car.kind+':'+tier+':'+coat;
+   let m=visible.get(car.id);
+   if(m&&m.key!==key){release(car.id,m);m=null}
+   if(!m){
+    m=pool.get(key)?.pop()||build(car.kind,tier,coat);m.key=key;root.add(m.group);visible.set(car.id,m)
+   }
+   m.used=m.group.visible=true;
+   const i=car.idx;
+   m.group.position.set(car.x,car.groundY+.025,car.z);
+   m.group.rotation.set(Math.atan(w.bank[i])*car.travel,-car.a,Math.atan(w.slope[i])*car.travel,'YXZ');
+   for(const wheel of m.wheels)wheel.rotation.z=-t*car.spd/wheel.position.y;
+   for(const lamp of m.rear)lamp.material=material(car.brake||car.wreck?0xff3035:0x990819,true);
+   for(const lamp of m.head)lamp.material=material(h.hour<7||h.hour>17||h.roof||h.rain>.25?0xf2f6ff:0xb8d4e2,true);
+   for(const {mesh,side} of m.signals)mesh.visible=(car.wreck||car.signal===side)&&t%1<.5;
+   if(car.airborne)m.group.rotation.set(car.airRoll,-car.a,car.airPitch,'YXZ');
+   if(car.dents?.length)applyWorldDents(m,car.dents);else if(m.crush)resetWorldDents(m)
+  }
+  for(const [id,m] of visible)if(!m.used)release(id,m)
+ }
+ function dispose(){
+  for(const [id,m] of visible)release(id,m);
+  for(const list of pool.values())for(const m of list)root.remove(m.group);
+  pool.clear();trimMaterial.dispose();for(const m of materials.values())m.dispose();for(const g of geometries.values())g.dispose()
+ }
+ return {update,dispose,visible,size:()=>visible.size+Array.from(pool.values()).reduce((n,a)=>n+a.length,0)}
 }

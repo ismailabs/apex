@@ -51,7 +51,7 @@ window.Paddock=(()=>{
     const el=document.createElement(tag);el.className=style||'';el.textContent=value;parent.append(el);return el;
   };
   function prompt(){
-    $('loginPrompt').hidden=local||!ready||dismissed||!!Driver.id||!page.hidden;
+    $('loginPrompt').hidden=selectedMap===WORLD_INDEX||local||!ready||dismissed||!!Driver.id||!page.hidden;
     if(!$('loginPrompt').hidden)hideInstallNotice();
   }
   $('promptDismiss').onclick=()=>{dismissed=true;prompt();scheduleInstallNotice()};
@@ -304,7 +304,7 @@ window.Paddock=(()=>{
   });
   if(!local)setTimeout(()=>{if(!ready){ready=true;prompt();if(!page.hidden)status()}},5000);
   navigate();
-  return {close,badge,get active(){return !page.hidden},connect(service){
+  return {close,badge,refreshPrompt:prompt,get active(){return !page.hidden},connect(service){
     api=service;Driver.connect(api.driverRpc);
     if(!page.hidden&&!Driver.id)open(tab);
   },session};

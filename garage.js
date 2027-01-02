@@ -235,7 +235,8 @@ window.Garage=(()=>{
       if(!splitMode||tray.index!==carIndex(tray.slot))finishPaint(tray,false);
       else tray.sync();
     }
-    const car=CARS[selected],map=APEX_MAPS.LIST[selectedMap];
+    const car=CARS[selected],map=localMap(selectedMap);
+    Journey.menu();
     if(current!==cache[selected]||!current){
       useCar(selected);views[0].angle=0;views[0].idleAt=performance.now()+2000;
     }
@@ -427,6 +428,8 @@ window.Garage=(()=>{
       painting?.344:portrait?.31:.463,painting?.214:.26,painting||portrait?0:-.187,painting?.082:portrait?-.06:.027);
   }
   function online(enabled){
+    if(enabled&&selectedMap===WORLD_INDEX)pickMap(lastCircuit);
+    $('m'+WORLD_INDEX).hidden=enabled||splitMode;
     if(!shop.hidden)closePanel();
     if(!picker.hidden)close();
     if(enabled){
@@ -459,6 +462,7 @@ window.Garage=(()=>{
     $(id).onclick=()=>{
       if(id==='model'&&me)inspect(me);
       $('online').inert=true;
+      $('m'+WORLD_INDEX).hidden=splitMode||id==='roomCircuit'||!$('online').hidden;
       focus=$(id);picker.dataset.list=show;picker.hidden=false;picker.classList.toggle('difficulty',show==='diffList');$('pickTitle').textContent=title;
       for(const child of $('start').children)child.inert=child!==picker;
       for(const el of picker.querySelectorAll('.lv'))el.style.display=el.id===show?'grid':'none';
@@ -474,7 +478,7 @@ window.Garage=(()=>{
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?choices.at(-1):choices[0]).focus()}
   });
   picker.addEventListener('click',e=>{
-    if(!picker.hidden&&e.target.closest('.lv button')&&(picker.dataset.list.startsWith('carList')||focus===$('roomCircuit')))close();
+    if(!picker.hidden&&e.target.closest('.lv button')&&(picker.dataset.list.startsWith('carList')||focus===$('roomCircuit')||e.target.closest('#m'+WORLD_INDEX)))close();
   });
   // Inert controls cannot receive the click behind the backdrop. Require
   // both ends of the same pointer gesture outside before dismissing.
@@ -584,11 +588,13 @@ window.Garage=(()=>{
   function tab(name){
     for(const [k,p] of Object.entries(panels)){p.hidden=k!==name;p.button.setAttribute('aria-pressed',k===name)}
   }
+  const circuitSelected=()=>S==='menu'?selectedMap!==WORLD_INDEX:!world;
   function reflect(){
     for(const [key,input] of Object.entries(inputs)){
-      if(input.type==='checkbox')input.checked=prefs[key];else input.value=prefs[key];
+      if(input.type==='checkbox')input.checked=prefs[key];else input.value=key==='mapView'&&selectedMap===WORLD_INDEX?'follow':prefs[key];
     }
-    $('perf').hidden=!prefs.fps;qualityState();
+    if(circuitSelected())inputs.fps.checked=CircuitFX.prefs.monitor;
+    $('perf').hidden=!inputs.fps.checked;qualityState();
   }
   for(const [name,ids,settings,help] of [
     ['Graphics',['fsSettingsBtn'],{quality:'Rendering quality'},'Choose Auto for smoother racing. Higher settings sharpen cars, reflections and shadows but need more GPU power.'],
@@ -608,10 +614,13 @@ window.Garage=(()=>{
       row.append(input);p.append(row);
       if(key==='quality')for(const v of ['Auto',...Graphics.presets])input.add(new Option(v,v));
       else if(key==='mapView'){
-        input.add(new Option('Full circuit','circuit'));
+        input.id='mapStyle';input.add(new Option('Full circuit','circuit'));
         input.add(new Option('Follow driver','follow'));
       }else input.type='checkbox';
       input.addEventListener('change',()=>{
+        if(key==='fps'&&circuitSelected()){
+          CircuitFX.set('monitor',input.checked);reflect();graphicsUI();return;
+        }
         prefs[key]=input.type==='checkbox'?input.checked:input.value;
         Graphics.save(key);reflect();dirty=true;
       });
@@ -619,7 +628,13 @@ window.Garage=(()=>{
     for(const id of ids)p.append($(id));
     if(Object.keys(settings).length){
       const reset=document.createElement('button');reset.className='restore';reset.textContent='Restore defaults';
-      reset.onclick=()=>{for(const key in settings)prefs[key]=Graphics.defaults[key];reflect();Graphics.save();dirty=true};
+      reset.onclick=()=>{
+        for(const key in settings){
+          if(key==='fps'&&circuitSelected())CircuitFX.set('monitor',false);
+          else if(key!=='mapView'||selectedMap!==WORLD_INDEX)prefs[key]=Graphics.defaults[key];
+        }
+        reflect();Graphics.save(circuitSelected()?'mapView':undefined);dirty=true;
+      };
       p.append(reset);
     }
   }
@@ -637,6 +652,76 @@ window.Garage=(()=>{
   function qualityState(){
     for(const b of details.children)b.setAttribute('aria-pressed',b.textContent===prefs.quality);
     note.textContent=tips[inputs.quality.selectedIndex]||'';
+  }
+  // Preserve the existing controls and preferences when the open route is selected.
+  const graphics=panels.Graphics,help=graphics.querySelector('p'),originalHelp=help.textContent;
+  const resetGraphics=graphics.querySelector('.restore'),resetOriginal=resetGraphics.onclick;
+  const modes=document.createElement('div'),advice=document.createElement('p'),advanced=document.createElement('details');
+  modes.className='qualityLevels circuitModes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Circuit graphics mode');
+  advice.className='qualityNote';
+  advanced.className='circuitOptions';
+  const summary=document.createElement('summary');summary.textContent='Advanced Graphics';advanced.append(summary);
+  const fields={},blurValue=document.createElement('output'),rayNote=document.createElement('p');
+  rayNote.id='rayHelp';rayNote.className='rayHelp';
+  for(const mode of CircuitFX.modes){
+    const btn=document.createElement('button');
+    btn.textContent=mode;btn.onclick=()=>{CircuitFX.set('mode',mode);graphicsUI()};
+    modes.append(btn);
+  }
+  for(const [key,[title,options]] of Object.entries(CircuitFX.settings)){
+    const row=document.createElement('label');row.className='gopt';
+    const label=document.createElement('span');label.textContent=title;row.append(label);
+    const input=fields[key]=document.createElement(options?'select':'input');
+    input.id='circuit-'+key;
+    if(options)for(const name of options)input.add(new Option(name,name));
+    else{
+      input.type='range';input.min=0;input.max=100;
+      label.append(' ',blurValue);
+      input.oninput=()=>blurValue.textContent=input.value==='0'?'Off':input.value+'%';
+    }
+    input.onchange=()=>{CircuitFX.set(key,options?input.value:Number(input.value));graphicsUI()};
+    row.append(input);advanced.append(row);
+  }
+  advanced.append(rayNote);fields.rays.setAttribute('aria-describedby',rayNote.id);
+  const monitor=document.createElement('input'),monitorRow=document.createElement('label');
+  monitor.type='checkbox';monitorRow.className='gopt';monitorRow.append('Performance monitor',monitor);
+  monitor.onchange=()=>{CircuitFX.set('monitor',monitor.checked);reflect()};
+  advanced.append(monitorRow);
+  help.after(modes,advice,advanced);
+  resetGraphics.onclick=()=>{
+    if(advanced.hidden)return resetOriginal();
+    CircuitFX.set('reset');graphicsUI();
+  };
+  function graphicsUI(){
+    const open=!circuitSelected();
+    details.hidden=note.hidden=!open;
+    modes.hidden=advice.hidden=advanced.hidden=open;
+    help.textContent=open?originalHelp:'Choose a circuit mode. Tune individual effects in Advanced Graphics.';
+    if(open){reflect();return}
+    const fx=CircuitFX.prefs;
+    for(const btn of modes.children)btn.setAttribute('aria-pressed',btn.textContent===fx.mode);
+    for(const [key,input] of Object.entries(fields))input.value=fx[key];
+    inputs.fps.checked=monitor.checked=fx.monitor;fields.blur.oninput();
+    const reason=CircuitRender.reason();
+    fields.rays.disabled=!!reason;
+    rayNote.textContent=reason||(fx.reflection==='Off'?'Enable wet reflections to use experimental rays.':
+      fx.rays==='On'&&S!=='menu'?(!weather.wet?'Available on wet circuits.':CircuitFX.rayReady?'Tracing nearby scenery on wet asphalt.':'Waiting for a steady frame rate.'):
+      'Optional ray intersections for wet roads. Falls back under load.');
+    advice.textContent=({Performance:'Prioritizes quick response and a high frame rate.',Adaptive:'Adjusts detail as you race. Under load, saved choices may be reduced temporarily.',Cinematic:'Richer lighting and reflections with a 30 FPS target.'})[fx.mode];
+    if(S!=='menu'&&CircuitFX.active){
+      const q=CircuitFX.tier('reflection');
+      advice.textContent+=' Now running '+Graphics.presets[Graphics.level()]+' · '+Math.round(Graphics.pixelRatio()*100)+'% scale · '+(q<0?'Reflections off':Graphics.presets[q]+' reflections')+(CircuitFX.pressure?' · Protection active':'');
+      if(CircuitFX.pressure){
+        const reduced=[];
+        for(const [key,[title]] of Object.entries(CircuitFX.settings)){
+          if(fx[key]==='On'&&['ao','aa','shafts','bloom','crowd','rays'].includes(key)&&
+             (key==='rays'||!CircuitFX.enabled(key)))reduced.push(title+' off');
+          if(['shadow','distance','spray'].includes(key)&&Graphics.presets.indexOf(fx[key])>CircuitFX.tier(key))
+            reduced.push(title+' '+Graphics.presets[CircuitFX.tier(key)]);
+        }
+        if(reduced.length)advice.textContent+=' · '+reduced.join(' · ');
+      }
+    }
   }
   // Direct links let touch users reach the gyro settings without scrolling past the key lists.
   const choices=document.createElement('div');choices.className='inputChoices';
@@ -665,6 +750,6 @@ window.Garage=(()=>{
     }
     return roots;
   }
-  return {panelOpen,closePanel,closeSplitPaint,syncKeys,online,refresh,render,park,tab,refreshRoof,updateLobby,clearLobby,inspect,gpuRoots,invalidate:()=>dirty=true};
+  return {panelOpen,closePanel,closeSplitPaint,syncKeys,online,refresh,render,park,tab,graphicsUI,refreshRoof,updateLobby,clearLobby,inspect,gpuRoots,invalidate:()=>dirty=true};
 })();
 Garage.refresh();

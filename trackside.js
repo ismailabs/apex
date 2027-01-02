@@ -5,7 +5,7 @@ function buildTrackside(ctx){
  const {THREE:G,track:t,mapDef:{id},scene,tex,night,disposeList}=ctx;
  const {station,at,T,Y,left,right}=t;
  const steel=0x626d79,white=0xf1eee4,slate=0x27323e,glass=0x38586d,red=0xc8272b;
- const pos=[],rgb=[],ix=[],labels=[],bulbs=[],lit=[],color=new G.Color();
+ const pos=[],rgb=[],finish=[],ix=[],labels=[],bulbs=[],lit=[],color=new G.Color();
  const V=G.Vector3,up=new V(0,1,0);
  function point(d,l,h,x=0){
   const i=station(d),[a,b]=at(i,l);
@@ -24,7 +24,12 @@ function buildTrackside(ctx){
  }
  function quad(a,b,c,d,paint){
   const k=pos.length/3;color.setHex(paint);
-  for(const v of [a,b,c,d]){pos.push(v.x,v.y,v.z);rgb.push(color.r,color.g,color.b)}
+  const pane=paint===glass||paint===0x254259||paint===0x435363||paint===0x24515e||paint===0x1b3148||paint===0x839eab;
+  const metal=paint===steel||paint===0xb8c4c8||paint===0x687480||paint===0xc0c4c5;
+  for(const v of [a,b,c,d]){
+   pos.push(v.x,v.y,v.z);rgb.push(color.r,color.g,color.b);
+   finish.push(pane?1:metal?.5:0);
+  }
   ix.push(k,k+1,k+2,k,k+2,k+3);
  }
  function solid(a,b,c){
@@ -173,6 +178,13 @@ function buildTrackside(ctx){
   for(let d=-204;d<36;d+=30){
    const {p,block}=frame(d);
    block(0,12,-30,.72,29,.72,white);
+   // Folded fabric under the canopy, with a dark leading edge and seams.
+   for(let j=-3;j<3;j++){
+    const edge=(k,z)=>p(5*k,13.32+1.4*Math.cos(k*.524)+(-16-z)*.094,z);
+    quad(edge(j,-16.2),edge(j+1,-16.2),edge(j+1,-28),edge(j,-28),j%2?0xb9c9c7:0xf1eee2);
+    beam(edge(j,-16.2),edge(j,-28),.13,steel);
+    beam(edge(j,-16.2),edge(j+1,-16.2),.21,slate);
+   }
    for(let k=-1;k<=1;k++)beam(p(0,26,-30),p(15*k,14.1,-16),.19,white);
    beam(p(0,26,-30),p(0,12,-43),.37,steel);
    if(night)for(let j=0;j<2;j++){
@@ -266,6 +278,13 @@ function buildTrackside(ctx){
    block(0,9.1,0,9,1,30,0x535357);
    for(const side of [-1,1]){
     block(0,8.53,side*9.1,8.65,.19,1.22,0x272d38);
+    block(0,8.44,side*4.85,8.48,.16,.21,steel);
+    block(0,7.78,side*13.82,8.45,.22,.4,0x443c32);
+    block(0,4.28,side*14.06,8.48,.12,.24,0xe2c499);
+    if(d%24===0){
+     block(0,5.8,side*13.98,1.8,.86,.15,0x08775e);
+     block(0,5.8,side*13.87,1.12,.12,.12,white);
+    }
     block(0,3.4,side*15,1.18,10,1.2,0xb8b0a1);
     block(0,4.5,side*15.38,8.32,9,.47,0x9d968b);
    }
@@ -275,6 +294,10 @@ function buildTrackside(ctx){
    const v=(x,h)=>point(d+x,side*14.18,h);
    for(const [a,b,c] of [[.2,1.6,slate],[1.6,1.87,0xb97739],[1.87,4.85,0xb9afa1],[4.85,7.5,0x6e6b66]])
     quad(v(0,a),v(4,a),v(4,b),v(0,b),c);
+   // Warm arcs from each luminaire fade between fixtures.
+   const litTile=(x,y)=>point(d+x,side*14.14,y);
+   const level=(d-1560)%16;
+   quad(litTile(0,4.94),litTile(4,4.94),litTile(4,7.45),litTile(0,7.45),level===0?0xb29870:level===8?0x665e55:0x897962);
    if(d%16===0)lightPane(v(0,2),v(.45,2),v(.45,3.25),v(0,3.25),0xffc473);
    const k=(x,h)=>point(d+x,side*5.6,h);
    quad(k(0,8.33),k(4,8.33),k(4,8.53),k(0,8.53),slate);
@@ -341,6 +364,16 @@ function buildTrackside(ctx){
    for(let k=-14;k<14;k++){
     if(t.clearOf(ridge(k).x,ridge(k).z)<100)continue;
     quad(ridge(k,-90),ridge(k),ridge(k+1),ridge(k+1,-90),[0x32543c,0x476759,0x5f7770][j]);
+   }
+  }
+  // Break up the straight ridge contour with two bands of fir crowns.
+  for(let row=0;row<2;row++){
+   const {p}=frame(865);
+   for(let k=-140;k<140;k++){
+    const x=610+row*130,z=k*4.9;
+    const foot=58+row*36+22*Math.sin(k*.034+row)+8*Math.sin(k*.18),tip=foot+9+5*Math.sin(k*7.13);
+    if(t.clearOf(p(x,foot,z).x,p(x,foot,z).z)<105)continue;
+    quad(p(x,foot-2,z-4),p(x,tip,z),p(x,tip,z),p(x,foot-2,z+4),row?0x3f5c50:0x264b38);
    }
   }
   const pits=frame(0).p;
@@ -430,6 +463,11 @@ function buildTrackside(ctx){
   suites((u,v)=>bridge.p(-3.18,9.05+2.7*v,52*u-26),17,1,45);
   bridge.block(0,10.2,0,6,4,54,slate);
   bridge.block(-3,10.4,0,.24,2.7,52,0x839eab);
+  for(let j=-25;j<=25;j+=2.5){
+   bridge.block(-3.24,10.4,j,.14,2.8,.12,steel);
+   bridge.block(0,8.12,j,6.1,.17,.24,0x596876);
+  }
+  for(const y of [9,11.8])bridge.block(-3.29,y,0,.26,.21,52,white);
   for(let j=-8;j<=8;j++)beam(bridge.p(-3.25,9,j*3),bridge.p(-3.25,11.8,j*3+(j%2?3:-3)),.21,white);
   bridge.block(0,12.3,0,7,.42,54,white);
   for(const s of [-1,1])bridge.block(0,4,s*24,5,9,3,steel);
@@ -444,6 +482,11 @@ function buildTrackside(ctx){
    quad(floor(0,-t.width[i]+.33),floor(0,1.4),floor(.074,1.4),floor(.074,-t.width[i]+.33),0x363932);
    for(let k=0;k<4;k++)block(0,k*.55,l+k*.5,4.2,.58,1.6,k%2?0x665641:0x514736);
    if(d%16===0)block(0,1.64,l-.96,.36,2.5,.45,white);
+   // Paired inner patches stay flush with the existing concrete.
+   for(const z of [-3.85,-2.25]){
+    const a=.18+.08*Math.sin(d*37);
+    quad(floor(.3,z-a),floor(3.5,z-a*.55),floor(3.5,z+a),floor(.3,z+a*.74),d%8?0x5b5751:0x625d55);
+   }
    if(d%32===0)mast(d,l+4,8,[0x15181a,red,0xffcd31]);
   }
   for(let d=-100;d<195;d+=36){
@@ -512,11 +555,19 @@ function buildTrackside(ctx){
   }
   for(const d of [6,64,130,926,990,1080])nationalFlag(d,d<200?15:-left[station(d)]-7,d<200?18:10,'JP');
   const bridge=frame(4930);
+  for(let x=-17;x<19;x+=3){
+   bridge.block(x,-1.31,0,.25,.4,16.7,0x33444b);
+   for(const side of [-1,1]){
+    bridge.block(x,-1.12,8.62*side,.51,.69,.24,0x5c9589);
+    bridge.block(x,-1.42,8.66*side,.59,.1,.38,white);
+   }
+  }
   for(const s of [-1,1]){
    bridge.block(0,-.6,s*8.98,42,1,.28,0x207058);
    bridge.block(0,-1.11,s*8.97,42,.18,.4,white);
    for(let j=-20;j<=20;j+=4)bridge.block(j,-.63,s*9.17,.23,1,.18,white);
-   sign(4930,s*9.24,-.59,14,.91,'SUZUKA   •   JAPAN','#126047','#fff',s);
+   // Outward facing fascia is read from the lower track.
+   sign(4930,s*9.24,-.59,14,.91,'SUZUKA   •   JAPAN','#126047','#fff',-s);
   }
   // Projecting white V2 decks and the stacked red-and-white pit fascia.
   for(let d=-96;d<=192;d+=24){
@@ -648,8 +699,28 @@ function buildTrackside(ctx){
  geometry.setAttribute('position',new G.Float32BufferAttribute(pos,3));
  geometry.setAttribute('color',new G.Float32BufferAttribute(rgb,3));
  geometry.setIndex(ix);geometry.computeVertexNormals();
- const material=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
- if(ctx.gp)ctx.surface(geometry);
+ // One physically based material for the entire architecture batch. The
+ // finish attribute distinguishes brushed metal, glass and rough masonry.
+ geometry.setAttribute('finish',new G.Float32BufferAttribute(finish,1));
+ const material=new G.MeshStandardMaterial({vertexColors:true,side:G.DoubleSide,roughness:.86});
+ material.customProgramCacheKey=()=>night?'venue-night':'venue-day';
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float finish; varying float coating;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\ncoating=finish;');
+  shader.fragmentShader='varying float coating;\n'+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.86,.19,coating);')
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=.58*(1.-abs(coating*2.-1.));')
+   .replace('#include <tonemapping_fragment>',`
+    if(coating>.01){
+     vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+     float skyMix=smoothstep(-.23,.35,refl.y);
+     float edge=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
+     vec3 skyTint=${night?'mix(vec3(.08,.12,.17),vec3(.2,.27,.42),skyMix)':'mix(vec3(.17,.23,.24),vec3(.58,.76,.89),skyMix)'};
+     gl_FragColor.rgb=mix(gl_FragColor.rgb,skyTint,coating*(.23+.36*edge));
+    }
+    #include <tonemapping_fragment>`);
+ };
+ if(ctx.gp||id==='silverstone')ctx.surface(geometry);
  const landmark=new G.Mesh(geometry,material);landmark.name=id+' architecture';
  landmark.receiveShadow=true;scene.add(landmark);disposeList.push(geometry,material);
  if(labels.length){
@@ -657,7 +728,7 @@ function buildTrackside(ctx){
   const atlas=tex(1024,128*labels.length,(g,w)=>{
    labels.forEach(({corners,bg,fg,text},i)=>{
     g.fillStyle=bg;g.fillRect(0,i*128,w,128);
-    g.fillStyle=fg;g.font='italic 800 79px Arial';g.textAlign='center';g.textBaseline='middle';
+    g.fillStyle=fg;g.font='800 79px Arial';g.textAlign='center';g.textBaseline='middle';
     if(text.country)paintFlag(g,w,i*128,text.country);
     else g.fillText(text,w/2,i*128+66,w-46);
     const k=pts.length/3;
@@ -692,9 +763,9 @@ function buildTrackside(ctx){
   };
   // Keep the stands themselves as landmarks. Skip subpixel spectators
   // outside both drivers' ranges, including when drawing the second view.
-  if(ctx.gp)ctx.surface(geo,ctx.quality==='low'?330:550);
+  if(ctx.gp||id==='silverstone')ctx.surface(geo,ctx.quality==='low'?330:550);
   const fans=new G.Mesh(geo,mat);fans.name='Spectators';fans.layers.set(1);
-  fans.onBeforeRender=()=>{phase.value=clock*3};
+  fans.onBeforeRender=()=>{if(CircuitFX.enabled('crowd'))phase.value=clock*3};
   scene.add(fans);disposeList.push(geo,mat);
  }
  lightCircuit(ctx,bulbs);
@@ -728,11 +799,15 @@ function lightCircuit(ctx,bulbs){
   const inside=tunnel?Math.max(0,Math.min(1,(i-a+2)/5,(b-i+2)/5)):0;
   for(let j=0;j<2;j++){
    const [x,z]=at(i,width[i]*(j?1:-1));
-   let peak=0;
+   let peak=0,spill=0;
    if(night)for(const lamp of lamps){
     const r2=(x-lamp.x)**2+(z-lamp.z)**2;
-    if(r2<3600)peak=Math.max(peak,1/(1+r2/(lamp.y-t.Y[i]>20?1040:310)));
+    if(r2<3600){
+      const energy=1/(1+r2/(lamp.y-t.Y[i]>20?1040:310));
+      spill+=energy*energy;peak=Math.max(peak,energy);
+    }
    }
+   peak=peak*.8+.2*Math.min(1,Math.sqrt(spill*.51));
    levels[i*2+j]=tunnel?inside*(night?1.05*peak:-.29)+(1-inside)*peak*1.18:peak*(id==='singapore'?1.48:1.68);
   }
  }

@@ -20,8 +20,9 @@ Apex GP brings the feel of Grand Prix and hypercar racing into an accessible bro
 - **Race against AI** — race in a field of 32 including one or two local players. Choose Ignition, Slipstream, Apex, Redline or Overdrive.
 - **Play online** — create or join a room and race with other players, with support for up to 8 players in an online room.
 - **Play locally** — use split-screen multiplayer on a shared device.
-- **Circuit leaderboards** — each distinct lap time can earn a place, even for the same driver. The profile keeps your fastest lap per circuit. New accounts get a unique Racer number. You can change it in Profile.
-- **Configure your race** — type 1–50 laps or use the − and + buttons and switch from Auto graphics to Low, Medium, High, Ultra or Epic.
+- **Circuit leaderboards** — each driver ranks once per circuit with their fastest valid lap. Other distinct times stay in private lap history. New accounts get a unique Racer number. You can change it in Profile.
+- **Drive Around the World** — choose New drive in Single Player to explore 200 km from Sunrise Coast to Crown Peak with civilian traffic, alternate roads and changing weather. Each drive starts at the coast.
+- **Configure your race** — type 1–50 laps or use the − and + buttons. For circuits, choose Performance, Adaptive or Cinematic under Settings → Graphics. Advanced Graphics includes motion blur, resolution, shadows and experimental wet reflections.
 - **Choose how you control the car** — use a keyboard, gamepad, touch controls or mobile gyroscope steering.
 - **Race with sound and race information** — read the centred tachometer, speed, gear and lap times. Under HUD, choose Full circuit or Follow driver. Split screen gives each player a map.
 
@@ -75,7 +76,9 @@ The game is intentionally kept straightforward to run and explore. The main game
 | `circuits.js`, `assets/` | Local circuit coordinates and previews. See [data licence](CIRCUIT-LICENSE.md). Regenerate outlines with `node tools/previews.js` |
 | `vehicles.js`, `dynamics.js` | Original car meshes, levels of detail, dimensions and engine telemetry |
 | `effects.js` | Pooled tyre smoke, impact debris and exhaust jets |
-| `graphics.js`, `sound.js` | Adaptive graphics, preferences and original Web Audio synthesis |
+| `graphics.js`, `circuit-fx.js`, `circuit-render.js` | Rendering budgets, circuit graphics options and camera effects. See [circuit art references](CIRCUIT-REFERENCES.md) |
+| `world-*.js` | Around the World road network, traffic, terrain, scenery, weather and solo drive |
+| `sound.js` | Original Web Audio synthesis |
 | `maps.js` | Circuit definitions, track-data generation, environments, weather and map outlines |
 | `net.js` | Supabase integration, online room state, shared race clock and peer networking bridge |
 | `net-codec.js` | Multiplayer snapshot encoding, validation, interpolation and race-position ranking |

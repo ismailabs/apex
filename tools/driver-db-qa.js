@@ -21,6 +21,7 @@ async function database(seed=false){
    insert into public.room_players values ('${id(81)}','Existing');
    insert into apex_drivers.records(driver,track,ms,car) values ('${id(80)}','classic',45000,'w11');`);
  await db.exec(fs.readFileSync('supabase/migrations/20261230060356_ranked_laps_and_driver_names.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20270101082205_leaderboard_personal_bests.sql','utf8'));
  const call=async(user,name,args={})=>{
    const result=await db.transaction(async tx=>{
      if(user)await tx.query('insert into auth.users values ($1) on conflict do nothing',[user]);
@@ -61,7 +62,8 @@ if(require.main===module)(async()=>{
   assert.deepEqual((await save(1,{paints:{'1:jesko':null}})).paints,{'0:jesko':3});
   await save(1,lap(99000));await save(2,lap(98500));await save(3,lap(100000));
   const publicBoard=await board();
-  assert.deepEqual(publicBoard.map(x=>[x.rank,x.ms]),[[1,98500],[2,99000],[3,100000],[4,107500],[5,108000]]);
+  assert.deepEqual(publicBoard.map(x=>[x.rank,x.ms]),[[1,98500],[2,99000],[3,100000]]);
+  assert.equal((await db.query('select count(*)::int as n from apex_drivers.records where driver=$1',[id(1)])).rows[0].n,3);
   assert(!JSON.stringify(publicBoard).includes(id(1)));
   assert.equal((await call(id(1),'apex_leaderboard'))[1].mine,true);
   assert.deepEqual((await save(2,{})).paints,{});
@@ -95,7 +97,7 @@ if(require.main===module)(async()=>{
   const personal=(await save(7,{})).laps;
   for(const track of circuits){
     const ranked=results.filter(r=>r.track===track&&r.mine);
-    assert.deepEqual(ranked.map(r=>[r.rank,r.ms,r.name]),[[1,33442,profile.name],[2,33600,profile.name]]);
+    assert.deepEqual(ranked.map(r=>[r.rank,r.ms,r.name]),[[1,33442,profile.name]]);
     assert.equal(personal[track].ms,33442);
   }
   await db.query("insert into public.room_players values($1,'Ismail Studio')",[id(6)]);
@@ -115,9 +117,13 @@ if(require.main===module)(async()=>{
   await db.exec("update public.rooms set status='racing'");
   await assert.rejects(setLaps(6,1),/race running/);
   await save(7,{runs:{classic:Array.from({length:60},(_,n)=>({car:'svj',ms:34000+n}))}});
+  assert.equal((await board()).filter(r=>r.track==='classic').length,3);
+  assert.equal((await db.query("select count(*)::int as n from apex_drivers.records where driver=$1 and track='classic'",[id(7)])).rows[0].n,62);
+  // The cutoff applies to different accounts. Give 49 more drivers faster times than driver 6.
+  for(let n=0;n<49;n++)await save(100+n,{laps:{classic:{car:'svj',ms:34000+n}}});
   assert.equal((await board()).filter(r=>r.track==='classic').length,50);
   const outside=(await call(id(6),'apex_leaderboard')).filter(r=>r.track==='classic'&&r.mine);
   assert.equal(outside.length,1);assert.equal(outside[0].rank,51);
-  console.log('Ephemeral PostgreSQL passed: grants, account isolation, validation, both paint slots, 12 multi-lap boards, unique names, room identities, lap bounds and public fields');
+  console.log('Ephemeral PostgreSQL passed for grants, account isolation, validation, both paint slots, 12 personal-best boards, lap history, unique names, room identities, lap bounds and public fields');
  }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

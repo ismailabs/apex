@@ -92,10 +92,14 @@ function buildMarinaBay(ctx,common,cityFacades){
   // Project narrow trails towards the viewer from the lit waterfront.
   // No reflection camera, dynamic textures or extra lights.
   reflections.customProgramCacheKey=()=>night?'bay-night':'bay-day';
+  const tide={value:0};
+  ctx.onTick((dt,time)=>{tide.value=time});
   reflections.onBeforeCompile=shader=>{
+    shader.uniforms.tide=tide;
     shader.vertexShader='varying vec2 bayPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbayPoint=position.xz;');
     shader.fragmentShader=`varying vec2 bayPoint;
+      uniform float tide;
       float sparkle(vec2 p){
         vec3 f=fract(vec3(p.xyx)*.1031);
         f+=dot(f,f.yzx+33.33);
@@ -112,8 +116,11 @@ function buildMarinaBay(ctx,common,cityFacades){
         vec2 view=bayPoint-cameraPosition.xz;
         float range=max(1.,length(view));
         vec2 ray=view/range;
-        float ripple=sparkle(floor(vec2(dot(bayPoint,vec2(.3,.11)),range*1.5)));
-        float bend=(sparkle(floor(vec2(range*.65,range*1.8)))-.5)*52.;
+        vec2 uv=vec2(dot(bayPoint,vec2(.34,.13)),dot(bayPoint,vec2(-.5,1.4)));
+        float swell=sin(uv.x+.81*tide+sin(.18*uv.y-.47*tide));
+        float chop=sin(3.3*uv.y-1.9*tide+swell);
+        float ripple=clamp(.52+.19*swell+.24*chop+.22*sparkle(floor(uv)),0.,1.);
+        float bend=13.*swell+9.*chop;
         vec3 glint=vec3(.07,.14,.21);
         ${night?`
         glint+=vec3(1.,.58,.2)*(trail(vec2(-1300.,594.),ray,bend)+
@@ -413,6 +420,10 @@ function buildMarinaBay(ctx,common,cityFacades){
         if(anderson&&i%3===0)along(lit,i,side*((side<0?left:right)[i]+.75),h(d),1.4,.5,.52,0xffffff);
         for(const y of [1.25,1.74])beam(from(y),to(y),.13,night?0xfeb962:0xb0b8bf);
         if(!anderson&&i%4===0)beam(from(-1),from(1.75),.21,0x96969f);
+        if(night){
+          const led=side*((side<0?left:right)[i]+.75);
+          along(lit,i,led,1.68,3.8,.06,.08,anderson?0xffe4aa:0xadeaff);
+        }
       }
       if(anderson&&h(d)>7.2&&h(d+4)>7.2){
         beam(edge(i,-1,h(d)),edge(i,1,h(d)),.24,0xa2bdd9);

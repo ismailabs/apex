@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
     }
     throw Error('Worker activation timed out, caches '+JSON.stringify(await caches.keys()));
    },version);
-   for(const file of ['index.html','circuits.js?v=48','singapore.js?v=50','venues.js?v=50','trackside.js?v=50','assets/shanghai.svg','assets/bahrain.svg','assets/cota.svg','assets/interlagos.svg','garage.js?v=49','vehicles.js?v=51','lobby-ui.js?v=52','graphics.js?v=48','effects.js?v=51','sound.js?v=42','dynamics.js?v=52','garage.css?v=52','driver.js?v=52','paddock.js?v=52','maps.js?v=52','environment.js?v=42','net-codec.js?v=46','net.js?v=52']){
+   for(const file of ['index.html','circuits.js?v=48','singapore.js?v=60','venues.js?v=60','trackside.js?v=60','assets/shanghai.svg','assets/bahrain.svg','assets/cota.svg','assets/interlagos.svg','garage.js?v=60','world-terrain.js?v=58','world-sim.js?v=58','world-art.js?v=57','world-road.js?v=58','world-scene.js?v=58','world-run.js?v=58','assets/world.svg','vehicles.js?v=57','lobby-ui.js?v=57','graphics.js?v=60','circuit-fx.js?v=60','circuit-render.js?v=60','effects.js?v=57','sound.js?v=57','dynamics.js?v=57','garage.css?v=60','driver.js?v=59','paddock.js?v=58','assets/circuit-light.js?v=60','maps.js?v=60','environment.js?v=60','net-codec.js?v=46','net.js?v=52']){
     assert(files.includes(origin+'/'+file),'uncached '+file);
    }
    assert(files.some(u=>u.endsWith('/three.min.js')),'missing cached Three.js');
@@ -71,6 +71,11 @@ const assert=require('node:assert/strict');
    await page.click('#boardBtn');
    await page.waitForSelector('#trackRail button');
    assert.equal(await page.locator('#trackRail button').count(),12);
+   await page.click('#modeSingleBtn');
+   await page.evaluate(()=>{pickMap(WORLD_INDEX);$('opponents').value='solo';syncSplitAiUI()});
+   await page.click('#goBtn');
+   await page.waitForFunction(()=>S==='race'&&!Loading.active);
+   assert.equal(await page.evaluate(()=>world.LEN),200000);
    assert.deepEqual(errors,[]);
    console.log(upgrade?'Upgrade':'Fresh install',version,files.length,'cached files, offline garage loaded');
    await ctx.close();

@@ -85,7 +85,15 @@ fs.mkdirSync(folder,{recursive:true});
       await page.waitForFunction(()=>!Loading.active&&S==='race');
       assert.deepEqual(await page.evaluate(()=>[activeMapIdx,Math.round(LEN)]),[idx,[5451,5412,5513,4309][idx-8]]);
     }
+    await page.evaluate(()=>{quitToHome();$('opponents').value='ai';pickMap(WORLD_INDEX);startRace()});
+    await page.waitForFunction(()=>!Loading.active&&S==='race');
+    assert.deepEqual(await page.evaluate(()=>[activeMap.id,LEN,cars.length,$('mapStyle').disabled]),['world',200000,1,true]);
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>pl.spd>7);
+    await page.keyboard.up('w');
+    assert.ok(await page.evaluate(()=>world.traffic.length>0&&$('rk').parentElement.hidden&&
+      !Object.keys(localStorage).some(k=>k.startsWith('apex.world.'))));
     assert.deepEqual(errors,[]);
-    console.log('Marina Bay and four new GP venues solo, direct file launch, static loader, original icon, settings migration, Classic driving and restart passed');
+    console.log('Around the World fresh drive and civilian traffic, Marina Bay and four new GP venues solo, direct file launch, static loader, original icon, settings migration, Classic driving and restart passed');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

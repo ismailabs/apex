@@ -441,3 +441,44 @@ function updateAudio(){
  try{mix(driving(),pl,onlineRaceMode?onlineRemoteCars:cars,S==='count',!!pl&&weather.covered(pl),Graphics.level(),splitRace?pl2:null)}
  catch(error){audioFault(error)}
 }
+
+// A bounded set of positional voices, owned by the active journey.
+function worldAudio(ac,output,noise){
+ const voices=new Map();
+ function drop(id,v){
+  v.source.stop();v.source.disconnect();v.filter.disconnect();v.level.disconnect();v.pan.disconnect();voices.delete(id)
+ }
+ function make(freq,q){
+  const source=ac.createBufferSource(),filter=ac.createBiquadFilter();
+  const level=ac.createGain(),pan=ac.createStereoPanner();
+  source.buffer=noise;source.loop=true;filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=q;
+  level.gain.value=0;source.connect(filter);filter.connect(level);level.connect(pan);pan.connect(output);
+  source.start();return {source,filter,level,pan}
+ }
+ function update(listener,actors,t,h={}){
+  const used=new Set(),now=ac.currentTime,wind=listener.crosswind||0;
+  function voice(id,hz,q,level,pan){
+   used.add(id);
+   if(!voices.has(id))voices.set(id,make(hz,q));
+   const v=voices.get(id);
+   v.pan.pan.setTargetAtTime(pan,now,.075);
+   v.filter.frequency.setTargetAtTime(hz,now,.12);
+   v.level.gain.setTargetAtTime(level,now,.095)
+  }
+  const gust=Math.min(1,Math.abs(wind)/20),p=Math.tanh(wind/13);
+  voice('air',165+Math.abs(wind)*39,.7,.013+gust*.27,p*.53);
+  const load=Math.min(1,listener.spd/80),buffet=.63+.27*Math.sin(t*5)+.1*Math.cos(t*13);
+  const ridge=Math.min(1,listener.groundY/4600);
+  voice('buffet',82+65*load+29*buffet,1.15,h.roof?0:buffet*(.23*gust+.09*load+.32*(h.vortex||0)),-p*.42);
+  voice('ridge',274+gust*139+Math.sin(t*1.3)*24,10,(.38+ridge*.48)*gust**2,p*.83);
+  for(const o of actors){
+   if(!o.fire||o.isP||used.size>=6)continue;
+   const dx=o.x-listener.x,dz=o.z-listener.z,d=Math.hypot(dx,dz,o.groundY-listener.groundY);
+   if(d>58)continue;
+   voice(o.actor,410+Math.sin(t*34)*250,1,.29*o.fire/(1+d*.045),
+    (dz*Math.cos(listener.a)-dx*Math.sin(listener.a))/Math.max(2,d))
+  }
+  for(const [id,v] of voices)if(!used.has(id))drop(id,v)
+ }
+ return {update,voices,dispose(){for(const [id,v] of voices)drop(id,v)}}
+}

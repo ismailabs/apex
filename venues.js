@@ -196,6 +196,11 @@ function buildVenue(ctx,kit){
    for(let j=-10;j<10;j++){
     const a=section(j*6,1),b=section((j+1)*6,1);
     for(let k=0;k<4;k++)quad(a[k],b[k],b[(k+1)%4],a[(k+1)%4],k===0?0x84909c:white);
+    beam(a[0],a[1],.35,silver);
+    for(const side of [0,1]){
+     beam(a[side],b[side],.56,steel);
+     beam(a[side],b[3-side],.22,silver);
+    }
    }
    block(-13,29,0,1,6.2,47,slate);
    sign(d,0,29,46,6,'ApexGP    上海','#bf122d','#fff',0,-13.6);
@@ -210,6 +215,7 @@ function buildVenue(ctx,kit){
     block(x,12,z,.36,29,.36,white);
     for(let k=0;k<16;k++){
      quad(rim(k),rim(k+1),p(x,20,z),p(x,20,z),k%2?white:0xd7dfe0);
+     beam(rim(k),rim(k+1),.24,steel);
      if(!(k%4))beam(rim(k),p(x,25,z),.14,white);
     }
    }
@@ -238,6 +244,12 @@ function buildVenue(ctx,kit){
    const a=k*tau/12,x=14*Math.sin(a),l=z+14*Math.cos(a);
    drum(p,x,l,41,5,6,night?0xffc352:white,.1,8);
    block(x,46.8,l,.16,6,.16,white);
+   const crown=(b,y)=>p(17*Math.sin(b),y,z+17*Math.cos(b));
+   for(const s of [-1,1]){
+    const tip=crown(a,49.5),foot=crown(a+s*tau/24,41);
+    beam(foot,tip,.27,silver);
+    if(night)lightPane(foot,tip,crown(a,49.76),crown(a+s*tau/24,41.34),0xffde95);
+   }
   }
   flag(d,z,58,10);flag(4680,-36,22);
   // Palms cast distinct silhouettes against the sand and the evening sky.
@@ -284,6 +296,7 @@ function buildVenue(ctx,kit){
     const a=i*Math.PI/6,x=s*5.9*Math.cos(a),l=z+s*5.9*Math.sin(a);
     block(x,3+i,l,3.5,.3,3.5,white);
     block(x,3.6+i,l,.15,1.32,.15,steel);
+    if(i)beam(p(x,4.2+i,l),p(s*5.9*Math.cos(a-Math.PI/6),3.2+i,z+s*5.9*Math.sin(a-Math.PI/6)),.13,steel);
    }
   }
   block(0,68,z,16,3,17,slate);
@@ -317,6 +330,8 @@ function buildVenue(ctx,kit){
    block(0,y,-34,28,3.4,18,glass);
    block(0,y+1.8,-34,30,.46,20,white);
    trim(p,0,-24,y+1.3,30,0xfde4a0);
+   for(let k=-4;k<=4;k++)block(k*3.3,y,-24.91,.19,3.4,.38,silver);
+   block(0,y-1.24,-24.4,29,.32,1.3,green);
   }
   sign(d,-34,16,16,2.8,'SÃO PAULO',base,'#fff',0,-14.1);
   for(const m of [-260,-214,-166,-118,50,198,246,284])flag(m,18,14,5);

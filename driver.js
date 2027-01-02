@@ -16,7 +16,7 @@
     if(base.profile||patch.profile)result.profile=patch.profile||base.profile;
     return result;
   }
-  // Personal bests still drive the profile. Keep all distinct board contenders
+  // Personal bests still drive the profile. Keep all distinct lap times
   // separately until acknowledged, including guest laps and offline finishes.
   function queue(base,patch){
     const result=merge(base,patch);
@@ -27,7 +27,7 @@
     for(const [track,laps] of Object.entries(incoming)){
       const byTime=new Map();
       for(const lap of [...(runs[track]||[]),...laps])byTime.set(lap.ms,lap);
-      runs[track]=[...byTime.values()].sort((a,b)=>a.ms-b.ms).slice(0,50);
+      runs[track]=[...byTime.values()].sort((a,b)=>a.ms-b.ms);
     }
     if(Object.keys(runs).length)result.runs=runs;
     return result;
@@ -79,7 +79,16 @@
     }
     async function sync(){
       if(!account||!cloud||work)return;
-      const token=version, sent=state.pending;
+      const token=version, queued=state.pending;
+      // Keep offline imports under the RPC's 64 KiB limit, even across circuits.
+      let budget=500;
+      const runs={};
+      for(const [track,laps] of Object.entries(queued.runs||{})){
+        if(!budget)break;
+        runs[track]=laps.slice(0,budget);
+        budget-=runs[track].length;
+      }
+      const sent=queued.runs?{...queued,runs}:queued;
       work=sent;clearTimeout(retry);state.status='syncing';notify();
       try{
         const data=await cloud('apex_sync_driver',{p_driver:account,p_patch:sent});
@@ -100,7 +109,7 @@
         }
         state.data=merge(data,pending);
         state.status='saved';delay=2000;persist();work=null;
-        if(sent!==pending)queueMicrotask(sync);
+        if(queued!==pending||Object.keys(pending.runs||{}).length)queueMicrotask(sync);
       }catch{
         if(token!==version)return;
         work=null;state.status='offline';

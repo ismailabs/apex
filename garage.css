@@ -969,3 +969,56 @@ body.painting #start.network #spinZone{display:block}
  #chooseMap:has(img[src$="/spa.svg"]) #outline{display:none}
  #trackRail strong{font-size:14px}
 }
+
+#mapList #m12[hidden],#start.network #m12,#start.splitMenu #m12,
+#start #gridSetup.world>:not(#chooseMap,#goBtn){display:none!important}
+#mapList #m12 svg,#gridSetup.world #chooseMap svg{stroke:currentColor;box-shadow:none;width:1em;height:1em;vertical-align:-.14em}
+#start #gridSetup.world{display:flex;max-width:clamp(560px,52vw,1040px);margin-inline:auto}
+#start #gridSetup.world #chooseMap{flex:1.6}
+#start #gridSetup.world #goBtn{flex:1}
+#worldSkip{position:fixed;z-index:12;bottom:max(2vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:600 clamp(11px,1.15vw,18px)/1.4 system-ui;letter-spacing:.04em;background:#08121ddd;color:#fff;padding:.5em 1em;border-radius:6px;white-space:nowrap}
+#worldSkip{border:1px solid #fff6;cursor:pointer}
+#worldSummary{color:#caf2ff;font-weight:600;font-size:clamp(12px,1.3vw,18px);margin:.3em}
+#worldExplore{background:#126080}
+@media(max-width:900px),(max-height:500px){
+ #start #gridSetup.world>*{padding:0 1.4vw}
+ #start #gridSetup.world .go{font-size:clamp(15px,2.3vw,19px)}
+}
+@media(max-width:490px){
+ #gridSetup.world #outline{display:none}
+ #start #gridSetup.world #chooseMap strong{white-space:normal}
+}
+
+/* Single-player expedition, then the regular four-column circuit grid. */
+#start #picker #mapList:has(#m12:not([hidden])){grid-template-rows:clamp(34px,8dvh,68px) repeat(3,minmax(0,1fr)) auto}
+#start #picker #mapList #m12{grid-column:1/-1;flex-direction:row;gap:1.3vw;background:linear-gradient(110deg,#112632,#113e4e 55%,#1d2c49);border-color:#448fa6}
+#start #picker #mapList #m12.on{box-shadow:inset 0 0 0 2px #ef3545}
+#start #picker #mapList #m12 img{flex:none;height:98%;width:auto}
+#start #picker #mapList #m12 small{color:#9febff}
+@media(max-width:560px) and (orientation:portrait){
+ #start #picker #mapList:has(#m12:not([hidden])){grid-template-rows:46px repeat(4,minmax(0,1fr)) auto}
+}
+@media(max-height:425px){
+ #start #picker #mapList:has(#m12:not([hidden])){grid-template-rows:33px repeat(3,minmax(52px,1fr)) auto}
+ #start #picker #mapList:has(#m12:not([hidden])) button b{font-size:12px;padding:1px 0}
+ #start #picker #mapList:has(#m12:not([hidden])) button small{font-size:11px}
+ #end:has(#worldExplore:not([hidden])) #podium{display:none}
+}
+#worldFade{position:fixed;inset:0;pointer-events:none;background:#eaf5ff;z-index:10}
+#summitCard[hidden],#worldFade[hidden]{display:none}
+#summitCard{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:6vh;width:max-content;max-width:96vw;text-align:center;color:#fff;background:linear-gradient(120deg,#08131ff7,#132c40eb);padding:1em 1.6em;border-top:3px solid #ffc260;border-radius:9px;font:600 clamp(12px,1.15vw,19px)/1.6 system-ui}
+#summitCard strong{display:block;font-size:1.55em}
+#summitStats{color:#cbe9ff}
+#summitCard div{display:flex;justify-content:center;gap:.65em;margin-top:.85em}
+#summitCard button{padding:.7em 1em;font:inherit;background:#244057;color:#fff;border:none;border-radius:5px;cursor:pointer}
+#summitCard button:first-child{background:#cf1732}
+#summitCard button:hover{filter:brightness(1.3)}
+.gbox .circuitModes[hidden],.gbox .qualityLevels[hidden],.gbox .circuitOptions[hidden]{display:none}
+.circuitOptions{margin:10px 0 14px;border-block:1px solid #ffffff26}
+.circuitOptions summary{padding:13px 0;cursor:pointer;font:700 18px/1.2 'Barlow Condensed',sans-serif;color:#f2f7ff}
+.circuitOptions .gopt{display:flex;align-items:center;justify-content:space-between;gap:10px;font:500 16px/1.2 'Barlow Condensed',sans-serif}
+.circuitOptions .gopt :is(select,input[type=range]){width:42%;min-width:80px;accent-color:var(--acc);border-radius:4px}
+.circuitOptions .gopt select{border:1px solid #ffffff40;min-height:34px}
+.circuitOptions output{color:#9dedf9;font-variant-numeric:tabular-nums}
+.circuitOptions .rayHelp{font:13px/1.4 Arial,sans-serif;color:#b9cce3;margin:0 0 10px}
+@media(max-width:700px){.gbox .circuitModes button{font-size:14px;min-width:0}}

@@ -16,7 +16,7 @@ async function laps(page,maps,errors){
  const steady={};
  for(const [id,q,sky] of runs){
   const result=await page.evaluate(([id,q,sky])=>{
-   Graphics.prefs.quality=q;Graphics.save('quality');
+   CircuitFX.set('quality',q);
    setMode(false);$('opponents').value='solo';$('condition').value=sky;
    pick(CARS.findIndex(c=>c.id==='evija'));pickMap(APEX_MAPS.LIST.findIndex(m=>m.id===id));
    LAPS=1;init();cd=.001;step(STEP);
@@ -52,7 +52,7 @@ async function laps(page,maps,errors){
      peak=Math.max(peak,renderer.info.render.calls);
      if(!Number.isFinite(camera.position.y)||renderer.getContext().isContextLost())throw Error('Invalid camera or context');
     }
-    return {id:activeMap.id,q:Graphics.prefs.quality,sky:weather.id,frame,peak,gl:renderer.getContext().getError(),
+    return {id:activeMap.id,q:CircuitFX.prefs.quality,sky:weather.id,frame,peak,gl:renderer.getContext().getError(),
       done:pl.done,sectors:seen.size,resets,...renderer.info.memory};
    }finally{
     K.KeyB=0;playerInput=original;respawn=reset;setCam(CAM_CHASE);quitToHome();
@@ -83,12 +83,13 @@ async function laps(page,maps,errors){
   await p.route('**/three.min.js',r=>r.fulfill({path:require.resolve('three'),contentType:'application/javascript'}));
   await p.goto('http://127.0.0.1:8000/',{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof S!=='undefined'&&!Loading.active,null,{timeout:60000});
-  const maps=await p.evaluate(()=>APEX_MAPS.LIST.map(d=>d.id).filter(id=>id!=='classic'));
+  await p.evaluate(mode=>CircuitFX.set('mode',mode),process.env.APEX_MODE||'Adaptive');
+  const maps=await p.evaluate(()=>APEX_MAPS.LIST.map(d=>d.id));
   if(dir==='--laps')return await laps(p,filter.length?filter:maps,errors);
   const quality=process.env.QUALITY||'High';
   for(const id of filter.length?filter:maps)for(const condition of (process.env.WEATHER||'night,sunny,nightRain').split(',')){
    const result=await p.evaluate(({id,condition,quality,sample})=>{
-    Graphics.prefs.quality=quality;Graphics.save('quality');
+    CircuitFX.set('quality',quality);
     setMode(false);$('opponents').value='solo';$('condition').value=condition;
     pick(CARS.findIndex(c=>c.id==='evija'));pickMap(APEX_MAPS.LIST.findIndex(m=>m.id===id));
     init();S='race';MIR.single=false;

@@ -233,14 +233,14 @@ const RaceEnvironment=(()=>{
   }
   branch(256,0,0,155,2.55);
   const boltMap=new THREE.CanvasTexture(cloudBolt);
-  const uniforms={strike:{value:new THREE.Vector2()},boltMap:{value:boltMap},
-   field:{value:field},time:{value:0},flash:{value:0},dir:{value:SUN_DIR},hor:{value:new THREE.Color()},band:{value:new THREE.Color()},
+  const uniforms={aurora:{value:0},strike:{value:new THREE.Vector2()},boltMap:{value:boltMap},
+   field:{value:field},cloudTime:{value:0},stormDrift:{value:0},time:{value:0},flash:{value:0},dir:{value:SUN_DIR},hor:{value:new THREE.Color()},band:{value:new THREE.Color()},
    zenith:{value:new THREE.Color()},cloudTint:{value:new THREE.Color()},night:{value:0},wet:{value:0}};
   const sky=new THREE.Mesh(new THREE.SphereGeometry(1800,32,16),new THREE.ShaderMaterial({
    side:THREE.BackSide,depthWrite:false,fog:false,uniforms,
    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
    fragmentShader:`uniform vec3 dir,hor,band,zenith,cloudTint;
-   uniform float night,wet,time,flash;uniform sampler2D field;
+   uniform float night,wet,time,cloudTime,stormDrift,flash,aurora;uniform sampler2D field;
    uniform vec2 strike;uniform sampler2D boltMap;
    varying vec3 d;
    float hash(vec2 p){
@@ -268,8 +268,17 @@ const RaceEnvironment=(()=>{
      float dust=noise(p)*noise(p*3.)+.34*noise(p*8.);
      c+=vec3(.15,.17,.29)*dust*gal*veil;
      c+=vec3(.82,.9,1.)*(stars(sg*92.)+(.38+gal)*stars(sg*206.))*veil;
+     if(aurora>.001){
+      for(int i=0;i<3;i++){
+       float layer=float(i),phase=az*3.+time*.14+layer*1.7;
+       float base=.088+.079*layer+.044*sin(phase)+.031*sin(3.*phase+.17*time);
+       float vertical=h-base,threads=.52+.48*noise(vec2(az*164.+time*1.4,layer*9.+time*.21));
+       float glow=smoothstep(-.032,.012,vertical)*exp(-max(0.,vertical)*8.)*threads;
+       c+=aurora*glow*mix(vec3(.065,.67,.43),vec3(.39,.12,.68),smoothstep(.01,.23,vertical));
+      }
+     }
      // Thin moonlit cirrus above the horizon glow.
-     vec2 drift=n.xz/(h+.12)*4.+time*vec2(.04,.015);
+     vec2 drift=n.xz/(h+.12)*4.+cloudTime*vec2(.04,.015);
      float cirrus=noise(drift)*.65+noise(drift*vec2(3.,7.))*.35;
      c=mix(c,vec3(.18,.23,.33),smoothstep(.48,.82,cirrus)*.54*veil);
      float moon=smoothstep(.99961,.99968,s);
@@ -277,7 +286,7 @@ const RaceEnvironment=(()=>{
      c=mix(c,vec3(.98,1.,1.)-craters,moon);
      c+=vec3(.56,.72,1.)*(.23*pow(s,115.)+.29*pow(s,950.));
     }else{
-     vec2 q=n.xz/(h+.11)*3.3+time*vec2(.055+.48*wet,.016+.12*wet);
+     vec2 q=n.xz/(h+.11)*3.3+cloudTime*vec2(.055,.016)+stormDrift*vec2(.48,.12);
      float f=.48*noise(q)+.26*noise(q*2.37)+.15*noise(q*5.8)+.08*noise(q*13.4)+.03*noise(q*29.);
      float edge=smoothstep(.45,.68,f);
      float crest=noise(q+dir.xz*.76);
@@ -334,11 +343,14 @@ const RaceEnvironment=(()=>{
   for(let i=1;i<ends.length;i+=2)ends[i]=1;
   geo.setAttribute('tip',new THREE.BufferAttribute(ends,1));
   const rain=new THREE.LineSegments(geo,new THREE.ShaderMaterial({
-   transparent:true,depthWrite:false,uniforms:{time:uniforms.time,portal:{value:new THREE.Vector3(0,0,-1)},origin:{value:new THREE.Vector3()}},
-   vertexShader:`uniform float time;uniform vec3 portal,origin;attribute float tip;varying float alpha;
+   transparent:true,depthWrite:false,uniforms:{breeze:{value:new THREE.Vector3()},time:uniforms.time,portal:{value:new THREE.Vector3(0,0,-1)},origin:{value:new THREE.Vector3()}},
+   vertexShader:`uniform float time;uniform vec3 portal,origin,breeze;attribute float tip;varying float alpha;
    void main(){
     vec3 box=vec3(40.,16.,40.),v=vec3(10.+3.*sin(time*1.7)+2.*sin(time*.63),-26.,3.4);
     vec3 drift=vec3(10.*time-1.76*cos(1.7*time)-3.17*cos(.63*time),-26.*time,3.4*time);
+    if(breeze.z>0.){
+     v.xz=vec2(breeze.x,breeze.x*.34);drift.xz=vec2(breeze.y,breeze.y*.34);
+    }
     vec3 p=mod(position*box+drift-origin+.5*box,box)-.5*box;
     float weight=fract(position.y*61.+position.x*223.);
     vec3 world=origin+p+v*(.008+.015*weight)*tip;
@@ -361,7 +373,6 @@ const RaceEnvironment=(()=>{
   const cells=new Map(),matrix=new THREE.Matrix4(),size=new THREE.Vector3(),extent=new THREE.Vector3();
   const tileKey=(x,z)=>x*65536+z;
   function collectScenery(root){
-   cells.clear();
    if(!api.wet)return;
    root.updateMatrixWorld(true);
    root.traverse(o=>{
@@ -382,22 +393,32 @@ const RaceEnvironment=(()=>{
      const color=o.material.color.clone().multiplyScalar(.44);
      if(o.instanceColor)color.multiply(new THREE.Color().fromArray(o.instanceColor.array,3*i));
      const m=new THREE.Matrix4().extractRotation(matrix).scale(size).setPosition(centre);
-     cells.get(key).push({centre,color,m});
+     const bounds=new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5),new THREE.Vector3(.5,.5,.5)).applyMatrix4(m);
+     cells.get(key).push({centre,color,m,min:bounds.min,max:bounds.max});
     }
    });
   }
+  const rayItems=[];
   function reflectScenery(driver,view){
+   rayItems.length=0;
+   const trace=typeof CircuitFX!=='undefined'&&CircuitFX.active&&CircuitFX.prefs.rays==='On'&&CircuitFX.rayReady;
    const x=Math.floor(driver.x/80),z=Math.floor(driver.z/80);
    let n=0;
    for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
     const list=cells.get(tileKey(i,j));
     if(!list)continue;
-    for(const {centre:p,m,color} of list){
+    for(const item of list){
+     const {centre:p,m,color}=item;
      if(n>=blocks.instanceMatrix.count)break;
      if((p.x-driver.x)**2+(p.z-driver.z)**2>85*85||view[2]*p.x+view[6]*p.y+view[10]*p.z+view[14]>8)continue;
+     if(trace){
+      item.distance=(p.x-driver.x)**2+(p.z-driver.z)**2;
+      rayItems.push(item);
+     }
      blocks.setMatrixAt(n,m);blocks.setColorAt(n++,color);
     }
    }
+   if(trace)CircuitRender.gather(rayItems.sort((a,b)=>a.distance-b.distance).slice(0,8));
    blocks.count=n;blocks.visible=n>0;
    if(n){
     blocks.scale.y=-1;blocks.position.y=2*carY(driver);
@@ -431,13 +452,16 @@ const RaceEnvironment=(()=>{
    let count=0;
    // Mirrors already sample the lit wet road. Skip their second, tiny vehicle reflection pass.
    if(cam===MIR.cam)return;
-   const compact=splitRace&&Graphics.level()<3;
-   const cap=compact?3:Graphics.level()<2?4:8;
+   const circuit=typeof CircuitFX!=='undefined'&&CircuitFX.active;
+   const detail=circuit?CircuitFX.tier('reflection'):Graphics.level();
+   if(detail<0)return;
+   const compact=splitRace&&detail<3;
+   const cap=compact?3:detail<2?4:8;
    cam.updateMatrixWorld();
    const view=cam.matrixWorldInverse.elements;
    function add(c){
     if(c.dnf||!c.m.group.visible||count>=cap||(c.x-driver.x)**2+(c.z-driver.z)**2>42*42||!sameDeck(driver,c))return;
-    const group=c.m.group,g=!compact&&Graphics.level()>=2&&count<2?c.m.midCar.geometry:c.m.distant.children[0].geometry;
+    const group=c.m.group,g=!compact&&detail>=2&&count<2?c.m.midCar.geometry:c.m.distant.children[0].geometry;
     const p=group.position;
     // Don't spend a reflection slot on a car behind this camera.
     if(view[2]*p.x+view[6]*p.y+view[10]*p.z+view[14]>3)return;
@@ -456,7 +480,7 @@ const RaceEnvironment=(()=>{
    for(let i=count;i<ghosts.length;i++)ghosts[i].visible=false;
    reflectScenery(driver,view);
    if(!count&&!blocks.visible)return;
-   const w=compact?256:384,h=compact?80:216;
+   const w=compact?256:circuit?[256,384,448,512,640][detail]:384,h=compact?80:w*9/16;
    if(!target){
     target=new THREE.WebGLRenderTarget(w,h);
     reflected.value=target.texture;
@@ -539,6 +563,7 @@ const RaceEnvironment=(()=>{
      float edgeNoise=depth-.5;
      float damp=smoothstep(0.,1.,exposure+edgeNoise*.65*exposure*(1.-exposure));
      outgoingLight=mix(outgoingLight,mix(outgoingLight*.55,reflection,sheen),damp);
+     if(damp>.6&&water>.25)diffuseColor.a=.5;
     }`:'')+`
      for(int i=0;i<2;i++){
       vec2 delta=surface.xz-beams[i].xy;
@@ -559,14 +584,23 @@ const RaceEnvironment=(()=>{
    beams[i].set(c.visX??c.x,c.visZ??c.z,Math.cos(a),Math.sin(a));
    heights.setComponent(i,carY(c));
   }
+  function journeyWeather(h,dt){
+   api.journey=h;api.wet=h.rain>.055&&!h.roof;
+   const b=rain.material.uniforms.breeze.value;
+   b.set(h.wind,b.y+dt*h.wind,1);rain.visible=api.wet;
+   storm.wind=h.wind;
+   if(!api.wet){storm.flash=storm.bolt=storm.rumble=0}
+  }
   function update(focus,second,dt){
-   uniforms.time.value=api.wet&&raceT>0?raceT:clock;
+   uniforms.time.value=api.journey||api.wet&&raceT>0?raceT:clock;
+   uniforms.stormDrift.value=api.journey?0:uniforms.time.value*uniforms.wet.value;
+   uniforms.cloudTime.value=api.journey?raceT*.016:uniforms.time.value;
    uniforms.flash.value=storm.flash;
    uniforms.strike.value.set(storm.bearing,storm.bolt);
    if(api.wet){
-    ambLight.intensity=api.settings.ambient+storm.flash*.69;
-    hemiLight.intensity=api.settings.hemi+storm.flash*.68;
-    geo.setDrawRange(0,2*Math.round((splitRace?.62:1)*[2100,3000,4100,5300,count][Graphics.level()]));
+    ambLight.intensity=(api.journey?ambLight.intensity:api.settings.ambient)+storm.flash*.69;
+    hemiLight.intensity=(api.journey?hemiLight.intensity:api.settings.hemi)+storm.flash*.68;
+    geo.setDrawRange(0,2*Math.round((api.journey?api.journey.rain:1)*(splitRace?.62:1)*[2100,3000,4100,5300,count][typeof CircuitFX!=='undefined'&&CircuitFX.active?CircuitFX.tier('spray'):Graphics.level()]));
    }
    if(api.night||api.wet){
     // Use the spare split-screen beam for the nearest rival in solo or online.
@@ -584,6 +618,7 @@ const RaceEnvironment=(()=>{
   let roof=null,exposure=null;
   const portals=[],point={};
   function covered(c){
+   if(api.journey)return api.journey.roof;
    return !!(roof&&c&&roof[roadPoint(c.x,c.z,c.idx,point).i]);
   }
   function wetness(c){
@@ -600,6 +635,9 @@ const RaceEnvironment=(()=>{
    c.crosswind=inside?0:storm.wind;
   }
   function set(id,tunnels=[]){
+   // Clear the outgoing circuit even when the next scene has no collection step.
+   cells.clear();rayItems.length=0;blocks.visible=false;showCars.value=0;
+   api.journey=null;rain.material.uniforms.breeze.value.set(0,0,0);uniforms.aurora.value=0;
    portals.length=0;exposure=null;
    roof=tunnels.length?new Uint8Array(N):null;
    for(const [start,end] of tunnels){
@@ -627,7 +665,7 @@ const RaceEnvironment=(()=>{
    hemiLight.color.setHex(p.sky);hemiLight.groundColor.setHex(p.ground);hemiLight.intensity=p.hemi;
    ambLight.intensity=p.ambient;sun.color.setHex(p.sun);sun.intensity=p.power;
   }
-  const api={sky,road,covered,wetness,surface,update,set,storm,reflect,collectScenery,lens,settings:presets.sunny,
+  const api={journeyWeather,reflected,showCars,sky,road,covered,wetness,surface,update,set,storm,reflect,collectScenery,lens,settings:presets.sunny,
    gpuResources:()=>[reflectionScene,lens.layer,field,boltMap,target]};
   return api;
  }

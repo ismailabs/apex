@@ -105,7 +105,7 @@ function fxDistance(c){
 }
 const smokeGrey=[.87,.9,.94],dustTan=[.72,.59,.41],ember=[1,.67,.14],chip=[.26,.24,.21];
 function impact(c,x,z,nx,nz,speed,slide=0){
- if(!c.m||fxDistance(c)>95)return;
+ if(!c.m&&!c.kind||(c.m?fxDistance(c):Math.hypot(c.x-pl.x,c.z-pl.z))>95)return;
  const q=Graphics.level(),y=carY(c)+.32;
  if(slide>6&&speed>.025&&clock>=(c.scrapeTime||0)){
   c.scrapeTime=clock+.043;
@@ -124,6 +124,7 @@ function impact(c,x,z,nx,nz,speed,slide=0){
   puff(x,y,z,c.vx*.22+nx*k+nz*lateral,1+Math.random()*6,c.vz*.22+nz*k-nx*lateral,
    .15+Math.random()*.26,.17+force*(.29+.42*Math.random()),0,i%5?ember:chip,1,1);
  }
+ if(typeof world!=='undefined'&&world&&c.isP)return;
  if(speed>10)puff(x,y,z,c.vx*.17,1.3,c.vz*.17,.47+.06*q,.48,2.88,c.surf==='road'?smokeGrey:dustTan,force*.54);
  if(speed>31)for(let i=0;i<5;i++)
   puff(x,y,z,nx*1.45,1+i*.9,nz*1.45,.11+i*.019,.5,1.6,i<2?yellow:flame,.91,2);
@@ -217,6 +218,37 @@ function attachedEffects(c,q,dt){
   }
  }
 }
+const charred=[.14,.145,.155],smoulder=[.43,.44,.46];
+function worldParticles(q){
+ const sim=world.sim,t=sim.time;
+ function smoke(c){
+  if(!c.kind||c.isP||c.damage<.4&&!c.fire||!c.spec||Math.abs(c.x-pl.x)+Math.abs(c.z-pl.z)>230)return;
+  const f=Math.cos(c.a),g=Math.sin(c.a),offset=(c.kind?.31:-.32)*c.spec.length;
+  const x=c.x+f*offset,z=c.z+g*offset,y=c.groundY+c.spec.height*.65;
+  for(let k=0;k<8+3*q;k++){
+   const p=(t*.67+k*.382)%1,size=.57+2.56*p;
+   putPoint(x+Math.cos(k*32)*.24+(pl.crosswind||0)*p*.16,y+3.6*p,z+Math.sin(k)*.27,
+    size,c.fire?charred:smoulder,(1-p)*(c.fire?.94:.49),t+k,0);
+   if(!c.fire)continue;
+   const age=(k*.72+t*2.4)%1,side=.44*Math.sin(k*2.39),height=1+c.fire*2.56;
+   putPoint(x-g*side,y+height*age,z+f*side,(1.17-age)*1.65,
+    age<.26?yellow:age<.76?flame:tipRed,1-age*.63,t*6+k,2);
+   putPoint(x-g*side,y+.32,z+f*side,1.95,flame,.47,k,3)
+  }
+ }
+ for(const c of sim.actors)if(c.damage>=.4||c.fire)smoke(c);
+ if(world.district[pl.idx]===9){
+  for(let j=0;j<64+q*24;j++){
+   const d=(j*7.43)%40,wind=pl.crosswind||0;
+   putPoint(pl.x+d*Math.cos(pl.a)+Math.sin(j+t*.7)*8,pl.groundY+9-(j*1.37+t*1.8)%9,
+    pl.z+d*Math.sin(pl.a)+Math.cos(j)*10+Math.sin(t)*wind*.29,.087,[1,.59,.75],.92,j+t,0)
+  }
+ }
+ for(const o of sim.hazards){
+  if(Math.abs(o.x-pl.x)+Math.abs(o.z-pl.z)>230)continue;
+  for(let j=0;j<6;j++)putPoint(o.x+Math.sin(j)*4,o.groundY+j*.8,o.z+Math.cos(j)*4,6+j,smokeGrey,.63,j+t,0)
+ }
+}
 function updateParts(dt){
  const q=Graphics.level(),drag=Math.exp(-1.8*dt);
  pMat.uniforms.detail.value=q;particleCount=0;
@@ -232,6 +264,7 @@ function updateParts(dt){
   else if(q>0){p.x+=Math.sin(p.spin)*dt*.64;p.z+=Math.cos(p.spin)*dt*.64}
   putPoint(p.x,p.y,p.z,p.s,p.c,p.a*Math.min(1,p.l/p.m*1.6)*(p.fadeIn?Math.min(1,(p.m-p.l)*18):1),p.spin,p.type);
  }
+ if(typeof world!=="undefined"&&world?.sim)worldParticles(q);
  // Reserve both local cars' outlets before the rest of a full wet grid.
  for(const c of cars)if(c.isP)attachedEffects(c,q,dt);
  for(const c of cars)if(!c.isP)attachedEffects(c,q,dt);
